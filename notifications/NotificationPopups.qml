@@ -1,0 +1,119 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Services.Notifications
+import QtQuick
+import QtQuick.Layouts
+import "../services"
+
+Scope {
+    NotificationServer {
+        id: ns
+        actionsSupported: true
+        bodyMarkupSupported: true
+        onNotification: (n) => {
+            n.tracked = true
+            AlertCenter.pushNotification(n)
+        }
+    }
+
+    Variants {
+        model: UIState.realScreens
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            // Toasts clásicos opcionales (UIState.notifPopups). Por defecto las
+            // notificaciones viven en el carrusel de la barra y el AlertPanel.
+            visible: UIState.notifPopups && !UIState.dnd && ns.trackedNotifications.values.length > 0
+            color: "transparent"
+            WlrLayershell.namespace: "qs-notifications"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+
+            Column {
+                anchors { top: parent.top; right: parent.right }
+                anchors.topMargin: Theme.barH + 16
+                anchors.rightMargin: 14
+                width: 360
+                spacing: 10
+
+                Repeater {
+                    model: ns.trackedNotifications
+                    Rectangle {
+                        required property var modelData
+                        property var n: modelData
+
+                        width: 360
+                        implicitHeight: nc.implicitHeight + 28
+                        color: Theme.bgShell
+                        radius: Theme.radiusLg
+                        border.color: hoverArea.containsMouse ? Theme.accent : Theme.borderCard
+                        border.width: 1
+
+                        ColumnLayout {
+                            id: nc
+                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 14 }
+                            spacing: 5
+
+                            RowLayout {
+                                Layout.fillWidth: true
+                                spacing: 8
+                                Text { text: "󰂚"; color: Theme.accent; font.family: Theme.font; font.pixelSize: 16 }
+                                Text {
+                                    text: n.appName || "Sistema"
+                                    color: Theme.fgMute
+                                    font.family: Theme.font
+                                    font.pixelSize: 11
+                                    font.bold: true
+                                    Layout.fillWidth: true
+                                }
+                                Rectangle {
+                                    width: 22; height: 22; radius: 11
+                                    color: closeArea.containsMouse ? Qt.rgba(Theme.rose.r, Theme.rose.g, Theme.rose.b, 0.2) : "transparent"
+                                    Text { anchors.centerIn: parent; text: "󰅖"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 12 }
+                                    MouseArea { id: closeArea; anchors.fill: parent; hoverEnabled: true; onClicked: n.dismiss() }
+                                }
+                            }
+
+                            Text {
+                                text: n.summary
+                                color: Theme.fg
+                                font.family: Theme.font
+                                font.pixelSize: 13
+                                font.bold: true
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                            }
+
+                            Text {
+                                visible: (n.body || "") !== ""
+                                text: n.body || ""
+                                color: Theme.fgDim
+                                font.family: Theme.font
+                                font.pixelSize: 11
+                                elide: Text.ElideRight
+                                maximumLineCount: 3
+                                wrapMode: Text.WordWrap
+                                Layout.fillWidth: true
+                            }
+                        }
+
+                        MouseArea {
+                            id: hoverArea
+                            anchors.fill: parent
+                            hoverEnabled: true
+                            z: -1
+                            onClicked: n.dismiss()
+                        }
+
+                        Timer {
+                            interval: n.expireTimeout > 0 ? n.expireTimeout : 5000
+                            running: true
+                            onTriggered: n.dismiss()
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

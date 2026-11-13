@@ -1,0 +1,231 @@
+import Quickshell
+import Quickshell.Wayland
+import QtQuick
+import QtQuick.Layouts
+import "../services"
+import "../sidebar"
+
+// Battery flyout that drops from the bar; same shape language as the side panels.
+Scope {
+    Variants {
+        model: UIState.realScreens
+
+        PanelWindow {
+            required property var modelData
+            screen: modelData
+            visible: BatteryPanelState.open || panel.progress > 0.001
+            color: "transparent"
+            WlrLayershell.namespace: "qs-battery-panel"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+
+            MouseArea {
+                id: backdrop
+                anchors.fill: parent
+                onClicked: BatteryPanelState.hide()
+                z: -1
+            }
+
+            DropReveal {
+                target: panel
+                open: BatteryPanelState.open
+                closeMs: 90
+            }
+
+            Item {
+                id: panel
+
+                readonly property real cr: 22
+                readonly property real rightGap: 10
+                readonly property real baseW: 340
+                readonly property real fullH: contentCol.implicitHeight + 28
+                readonly property color batteryColor: System.batPercent < 20 ? Theme.rose : Theme.accent
+
+                property real progress: 0
+
+                x: parent.width - width - rightGap
+                // Layer window starts right below the bar, so y=0 sits flush against it
+                y: 0
+                width: baseW * (0.55 + 0.45 * progress)
+                height: Math.max(0, fullH * progress)
+
+                // Exposed panel geometry for hover probing
+                Binding {
+                    target: BatteryPanelState
+                    property: "panelX"
+                    value: panel.parent.width - panel.baseW - panel.rightGap
+                }
+                Binding {
+                    target: BatteryPanelState
+                    property: "panelTop"
+                    value: 60
+                }
+                Binding {
+                    target: BatteryPanelState
+                    property: "panelW"
+                    value: panel.baseW
+                }
+                Binding {
+                    target: BatteryPanelState
+                    property: "panelH"
+                    value: panel.fullH
+                }
+
+                // Concave wing on the left edge only: the right edge lines up with
+                // the bar's right edge, so a second wing would fall off-screen.
+                ConcaveCorner {
+                    x: -r
+                    y: 0
+                    r: Math.min(panel.cr * panel.progress, panel.height)
+                    color: Theme.bgShell
+                }
+
+                Item {
+                    id: body
+                    anchors.fill: parent
+                    clip: true
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Theme.bgShell
+                        topLeftRadius: 0
+                        topRightRadius: 0
+                        bottomLeftRadius: panel.cr * panel.progress
+                        bottomRightRadius: panel.cr * panel.progress
+                    }
+
+                    ColumnLayout {
+                        id: contentCol
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.topMargin: 14
+                        anchors.rightMargin: 14
+                        width: panel.baseW - 28
+                        spacing: 12
+                        opacity: Math.max(0, Math.min(1, (panel.progress - 0.3) / 0.7))
+
+                        // Header
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 10
+
+                            Rectangle {
+                                width: 40; height: 40; radius: 13
+                                color: Qt.rgba(panel.batteryColor.r, panel.batteryColor.g, panel.batteryColor.b, 0.14)
+                                border.width: 1
+                                border.color: Qt.rgba(panel.batteryColor.r, panel.batteryColor.g, panel.batteryColor.b, 0.28)
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: System.batCharging ? "󰂄" : (System.batPercent < 20 ? "󰁻" : "󰁹")
+                                    color: System.batPercent < 20 ? Theme.rose : (System.batCharging ? Theme.accent : Theme.fg)
+                                    font.family: Theme.font
+                                    font.pixelSize: 19
+                                }
+                            }
+
+                            ColumnLayout {
+                                spacing: 2
+                                Text {
+                                    text: "Batería"
+                                    color: Theme.fg
+                                    font.family: Theme.font
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            Text {
+                                text: System.batPercent + "%"
+                                color: System.batPercent < 20 ? Theme.rose : Theme.fg
+                                font.family: Theme.font
+                                font.pixelSize: 22
+                                font.bold: true
+                            }
+                        }
+
+                        // Power profiles
+                        Text {
+                            text: "Perfil de energía"
+                            color: Theme.fgMute
+                            font.family: Theme.font
+                            font.pixelSize: 10
+                            font.bold: true
+                            Layout.topMargin: 2
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 8
+
+                            Repeater {
+                                model: [
+                                    { key: "power-saver", label: "Ahorro",      icon: "\uf06c" },
+                                    { key: "balanced",    label: "Equilibrado", icon: "\uf24e" },
+                                    { key: "performance", label: "Rendimiento", icon: "\uf0e7" }
+                                ]
+
+                                Rectangle {
+                                    required property var modelData
+                                    readonly property bool active: System.powerProfile === modelData.key
+
+                                    Layout.fillWidth: true
+                                    implicitHeight: 70
+                                    radius: Theme.radiusLg
+                                    color: active
+                                        ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.17)
+                                        : (modeMa.containsMouse && System.powerProfileAvailable
+                                            ? Theme.bgCardHover
+                                            : Theme.bgCard)
+                                    border.width: 1
+                                    border.color: active ? Theme.accent : Theme.borderCard
+                                    opacity: System.powerProfileAvailable ? 1 : 0.55
+                                    scale: (modeMa.containsMouse && System.powerProfileAvailable) ? 1.035 : 1.0
+
+                                    Behavior on color { ColorAnimation { duration: 160 } }
+                                    Behavior on border.color { ColorAnimation { duration: 160 } }
+                                    Behavior on opacity { NumberAnimation { duration: 160 } }
+                                    Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
+
+                                    ColumnLayout {
+                                        anchors.centerIn: parent
+                                        spacing: 3
+
+                                        Text {
+                                            text: modelData.icon
+                                            color: active ? Theme.accent : Theme.fgMute
+                                            font.family: Theme.font
+                                            font.pixelSize: 18
+                                            Layout.alignment: Qt.AlignHCenter
+                                        }
+                                        Text {
+                                            text: modelData.label
+                                            color: active ? Theme.fg : Theme.fgDim
+                                            font.family: Theme.font
+                                            font.pixelSize: 9
+                                            font.bold: true
+                                            Layout.alignment: Qt.AlignHCenter
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: modeMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        enabled: System.powerProfileAvailable
+                                        cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                        onClicked: System.setPowerProfile(modelData.key)
+                                    }
+                                }
+                            }
+                        }
+
+                    }
+                }
+            }
+        }
+    }
+}

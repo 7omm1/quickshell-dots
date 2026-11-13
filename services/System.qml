@@ -1,0 +1,547 @@
+pragma Singleton
+import Quickshell
+import Quickshell.Io
+import QtQuick
+
+Singleton {
+    id: root
+
+    property int    cpu:       0
+    property int    ram:       0
+    property int    gpu:       0
+    property int    cpuTemp:   0
+    property bool   hasGpu:    true
+    property string netSpeed:  "0 KB/s"
+    property string netType:   "offline"
+    property string netSsid:   "Desconectado"
+    property string uptime:    "—"
+    property string distro:    "Linux"
+    property string distroId:  "linux"
+    property string avatar:    ""
+    readonly property string distroGlyph: ({
+        nixos: "\uf313", arch: "\uf303", debian: "\uf306", ubuntu: "\uf31b",
+        fedora: "\uf30a", gentoo: "\uf30d", opensuse: "\uf314"
+    })[distroId] || "\uf17c"
+    property string username:  "user"
+    property string hostname:  "nixos"
+    property string kernel:    "—"
+
+    property bool   hasBattery: false
+    property int    batPercent: 100
+    property bool   batCharging: false
+    property bool   batLowNotified: false
+
+    property string powerProfile: "balanced"
+    property bool   powerProfileAvailable: false
+
+    property real   volume:     0.5
+    property bool   muted:      false
+    property real   brightness: 0.7
+
+    property bool   osdVisible: false
+    property string osdIcon:    ""
+    property real   osdValue:   0.5
+    property string osdLabel:   "50%"
+
+    // Estado Wi-Fi y Bluetooth
+    property bool   wifiEnabled: true
+    property string wifiStatus:  ""
+    property var    wifiList:    []
+    property var    savedWifi:   ({})
+    property string lastWifiSsid: ""
+    property bool   btAvailable: true
+    property bool   btPowered:   false
+    property bool   btScanning:  false
+    property string btStatus:    ""
+    property var    btDevices:   []
+
+    property real   _rx: 0
+    property real   _rt: 0
+    property bool   _initialized: false
+
+    Timer {
+        id: osdHideTimer
+        interval: 2000
+        onTriggered: root.osdVisible = false
+    }
+
+    function triggerOsd(icon, val, label) {
+        root.osdIcon    = icon
+        root.osdValue   = val
+        root.osdLabel   = label
+        root.osdVisible = true
+        osdHideTimer.restart()
+    }
+
+    function notifyLowBattery(percent) {
+        Quickshell.execDetached([
+            "notify-send",
+            "-u", "critical",
+            "-a", "Batería",
+            "-i", "battery-caution",
+            "Batería baja",
+            "Queda " + percent + "% de batería. Conecta el cargador."
+        ])
+    }
+
+    function setPowerProfile(profile) {
+        if (!root.powerProfileAvailable) return
+        if (profile !== "power-saver" && profile !== "balanced" && profile !== "performance") return
+        root.powerProfile = profile
+        root.execCmd("powerprofilesctl set " + profile)
+        powerProfileRefresh.restart()
+    }
+
+    function setVolume(newVal) {
+        const clamped = Math.max(0, Math.min(1.0, newVal))
+        root.volume = clamped
+        const pct = Math.round(clamped * 100)
+        const ico = root.muted || pct === 0 ? "󰝟" : (pct < 35 ? "󰕿" : (pct < 70 ? "󰖀" : "󰕾"))
+        triggerOsd(ico, clamped, pct + "%")
+        Audio.setOutputVolume(clamped)
+    }
+
+    function changeVolume(delta) { setVolume(root.volume + delta) }
+
+    function toggleMute() {
+        root.muted = !root.muted
+        triggerOsd(root.muted ? "󰝟" : "󰕾", root.muted ? 0 : root.volume, root.muted ? "Mute" : Math.round(root.volume * 100) + "%")
+        Audio.setOutputMuted(root.muted)
+    }
+
+    // ── Micrófono ─────────────────────────────────────────────────
+    function setMicVolume(newVal) {
+        const clamped = Math.max(0, Math.min(1.0, newVal))
+        const pct = Math.round(clamped * 100)
+        triggerOsd(Audio.inputMuted ? "󰍭" : "󰍬", clamped, "Mic " + pct + "%")
+        Audio.setInputVolume(clamped)
+    }
+
+    function changeMicVolume(delta) { setMicVolume(Audio.inputVolume + delta) }
+
+    function toggleMicMute() {
+        const next = !Audio.inputMuted
+        Audio.setInputMuted(next)
+        triggerOsd(next ? "󰍭" : "󰍬", next ? 0 : Audio.inputVolume,
+            next ? "Mic mute" : "Mic " + Math.round(Audio.inputVolume * 100) + "%")
+    }
+
+    function setBrightness(newVal) {
+        const clamped = Math.max(0.05, Math.min(1.0, newVal))
+        root.brightness = clamped
+        const pct = Math.round(clamped * 100)
+        triggerOsd("󰃠", clamped, pct + "%")
+        execCmd("brightnessctl set " + pct + "% -q")
+    }
+
+    function changeBrightness(delta) { setBrightness(root.brightness + delta) }
+
+    function scanWifi() {
+        p_wifiScan.running = true
+    }
+
+    function toggleWifiPower() {
+        const next = !root.wifiEnabled
+        root.wifiEnabled = next
+        execCmd("nmcli radio wifi " + (next ? "on" : "off"))
+        if (next) Qt.callLater(scanWifi)
+        else root.wifiList = []
+    }
+
+    function disconnectWifi(ssid) {
+        const safe = (ssid || "").replace(/'/g, "'\\''")
+        root.wifiStatus = "Desconectando..."
+        execCmd("nmcli connection down id '" + safe + "' 2>/dev/null || nmcli device disconnect wlan0 2>/dev/null")
+        Qt.callLater(scanWifi)
+    }
+
+    signal wifiAuthResult(bool ok)
+
+    function getWifiPassword(ssid) {
+        const store = root.savedWifi || {}
+        const v = store[ssid]
+        return typeof v === "string" ? v : ""
+    }
+
+    function saveWifiPassword(ssid, password) {
+        if (!ssid || !password) return
+        let copy = Object.assign({}, root.savedWifi || {})
+        copy[ssid] = password
+        root.savedWifi = copy
+        persistWifi()
+    }
+
+    function forgetWifiPassword(ssid) {
+        if (!root.savedWifi || !(ssid in root.savedWifi)) return
+        let copy = Object.assign({}, root.savedWifi)
+        delete copy[ssid]
+        root.savedWifi = copy
+        persistWifi()
+    }
+
+    function persistWifi() {
+        Quickshell.execDetached(["bash", "-c",
+            'f="${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/wifi-passwords.json"; mkdir -p "$(dirname "$f")"; umask 077; printf "%s" "$1" > "$f"; chmod 600 "$f" 2>/dev/null',
+            "bash", JSON.stringify(root.savedWifi || {})])
+    }
+
+    function connectWifiWithPassword(ssid, password, remember) {
+        if (!ssid) return
+        const rem = (remember === undefined) ? true : remember
+        const cleanPass = (password || "").trim()
+        if (cleanPass.length > 0 && cleanPass.length < 8) {
+            root.wifiAuthResult(false)
+            return
+        }
+        const sSsid = ssid.replace(/'/g, "'\\''")
+        const sPass = cleanPass.replace(/'/g, "'\\''")
+        root.lastWifiSsid = ssid
+        root.wifiStatus = "Conectando a " + ssid + "..."
+        const cmd = sPass !== ""
+            ? ("nmcli connection delete id '" + sSsid + "' >/dev/null 2>&1; nmcli -w 12 device wifi connect '" + sSsid + "' password '" + sPass + "' 2>&1")
+            : ("nmcli -w 10 connection up id '" + sSsid + "' 2>&1 || nmcli -w 10 device wifi connect '" + sSsid + "' 2>&1")
+        const p = Qt.createQmlObject('import Quickshell.Io; Process { stdout: StdioCollector {} }', root)
+        p.command = ["bash", "-c", cmd]
+        p.onExited.connect(function(code) {
+            const out = (p.stdout.text || "")
+            const ok = (code === 0 && !out.includes("Error:") && !out.includes("Secrets were required"))
+            root.wifiStatus = ok ? ("Conectado a " + ssid) : "Redes Wi-Fi"
+            if (ok) {
+                if (rem && cleanPass !== "") root.saveWifiPassword(ssid, cleanPass)
+                else if (!rem) root.forgetWifiPassword(ssid)
+            }
+            root.wifiAuthResult(ok)
+            root.scanWifi()
+            p.destroy()
+        })
+        p.running = true
+    }
+
+    function scanBluetooth() {
+        p_btScan.running = true
+    }
+
+    function startBtDiscovery() {
+        if (root.btScanning) return
+        root.btScanning = true
+        root.btStatus = "Buscando dispositivos..."
+        const p = Qt.createQmlObject('import Quickshell.Io; Process {}', root)
+        p.command = [
+            "bash", "-c",
+            "export PATH=\"/run/current-system/sw/bin:$PATH\"; " +
+            "rfkill unblock bluetooth 2>/dev/null; " +
+            "bluetoothctl power on >/dev/null 2>&1; " +
+            "bluetoothctl --timeout 6 scan on >/dev/null 2>&1"
+        ]
+        p.onExited.connect(function() {
+            root.btScanning = false
+            root.btStatus = ""
+            root.scanBluetooth()
+            p.destroy()
+        })
+        p.running = true
+        root.scanBluetooth()
+    }
+
+    function toggleBluetoothPower() {
+        const next = !root.btPowered
+        root.btPowered = next
+        if (next) {
+            startBtDiscovery()
+        } else {
+            root.btStatus = ""
+            execCmd("export PATH=\"/run/current-system/sw/bin:$PATH\"; bluetoothctl power off")
+            root.btDevices = []
+        }
+    }
+
+    function toggleBtDevice(mac, connected) {
+        if (!mac) return
+        root.btStatus = connected ? "Desconectando..." : "Conectando..."
+        const cmd = connected
+            ? ("export PATH=\"/run/current-system/sw/bin:$PATH\"; bluetoothctl disconnect '" + mac + "'")
+            : ("export PATH=\"/run/current-system/sw/bin:$PATH\"; bluetoothctl trust '" + mac + "' >/dev/null 2>&1; bluetoothctl pair '" + mac + "' >/dev/null 2>&1; bluetoothctl connect '" + mac + "'")
+        const p = Qt.createQmlObject('import Quickshell.Io; Process {}', root)
+        p.command = ["bash", "-c", cmd]
+        p.onExited.connect(function() {
+            root.btStatus = ""
+            root.scanBluetooth()
+            p.destroy()
+        })
+        p.running = true
+    }
+
+    function execCmd(cmd) {
+        const p = Qt.createQmlObject('import Quickshell.Io; Process {}', root)
+        p.command = ["bash", "-c", cmd]
+        p.running = true
+    }
+
+    Process {
+        id: p_fast
+        command: [
+            "bash", "-c",
+            // LC_ALL=C: pactl/nmcli responden en inglés aunque el locale del
+            // usuario sea es_*, si no "Mute: sí" nunca coincide con 'yes' y el
+            // poller cree que nunca hay mute (probando el desmuteo muerto).
+            "export LC_ALL=C; " +
+            "VOL=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -Po '[0-9]+(?=%)' | head -1 || echo 50); " +
+            "MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | grep -q 'yes' && echo 1 || echo 0); " +
+            "BRI=$(brightnessctl -m 2>/dev/null | grep -oE '[0-9]+%' | head -1 | tr -d '%' || echo 70); " +
+            "echo \"$VOL|$MUTE|$BRI\""
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const parts = this.text.trim().split("|")
+                if (parts.length < 3) return
+                const newVol  = (parseFloat(parts[0]) || 0) / 100.0
+                const newMute = parts[1] === "1"
+                const newBri  = (parseFloat(parts[2]) || 70) / 100.0
+
+                if (root._initialized) {
+                    if (newMute !== root.muted) {
+                        root.muted = newMute
+                        root.triggerOsd(newMute ? "󰝟" : "󰕾", newMute ? 0 : newVol, newMute ? "Mute" : Math.round(newVol * 100) + "%")
+                    } else if (Math.abs(newVol - root.volume) > 0.015) {
+                        root.volume = newVol
+                        const pct = Math.round(newVol * 100)
+                        root.triggerOsd(pct === 0 ? "󰝟" : (pct < 35 ? "󰕿" : (pct < 70 ? "󰖀" : "󰕾")), newVol, pct + "%")
+                    } else if (Math.abs(newBri - root.brightness) > 0.02) {
+                        root.brightness = newBri
+                        root.triggerOsd("󰃠", newBri, Math.round(newBri * 100) + "%")
+                    }
+                } else {
+                    root.volume     = newVol
+                    root.muted      = newMute
+                    root.brightness = newBri
+                    root._initialized = true
+                }
+            }
+        }
+    }
+
+    Process {
+        id: p_stats
+        command: [
+            "bash", "-c",
+            // LC_ALL=C: nmcli en locale es_* dice "conectado", no "connected".
+            "export LC_ALL=C; " +
+            "CPU=$(LC_ALL=C top -bn1 | awk '/Cpu\\(s\\)/{printf \"%.0f\", $2+$4}'); " +
+            "RAM=$(free | awk '/Mem/{printf \"%.0f\", $3/$2*100}'); " +
+            "GPU=$({ nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null || cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null || echo 1; } | head -n1); " +
+            "TMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1 || echo 0); " +
+            "RX=$(cat /sys/class/net/[ew]*/statistics/rx_bytes 2>/dev/null | awk '{s+=$1}END{print s+0}'); " +
+            "NET=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -1 || echo ''); " +
+            "BAT_CAP=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || echo -1); " +
+            "BAT_ST=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1 || echo ''); " +
+            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$NET|$BAT_CAP|$BAT_ST\""
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = this.text.trim().split("|")
+                if (p.length < 8) return
+                root.cpu = Math.min(100, parseInt(p[0]) || 0)
+                root.ram = Math.min(100, parseInt(p[1]) || 0)
+                const g = parseInt(p[2])
+                root.gpu = (!isNaN(g) && g >= 0) ? g : 0
+                root.cpuTemp = Math.round((parseInt(p[3]) || 0) / 1000)
+
+                const rx = parseFloat(p[4]) || 0
+                const now = Date.now() / 1000
+                if (root._rx > 0 && rx >= root._rx && (now - root._rt) > 0) {
+                    const k = ((rx - root._rx) / (now - root._rt)) / 1024
+                    root.netSpeed = k > 1024 ? (k / 1024).toFixed(1) + " MB/s" : Math.floor(k) + " KB/s"
+                }
+                root._rx = rx
+                root._rt = now
+
+                const netInfo = p[5] || ""
+                if (netInfo !== "") {
+                    const np = netInfo.split(":")
+                    root.netType = np[0] === "ethernet" ? "ethernet" : "wifi"
+                    root.netSsid = np[2] || (root.netType === "ethernet" ? "Ethernet" : "Wi-Fi")
+                } else {
+                    root.netType = "offline"
+                    root.netSsid = "Sin conexión"
+                }
+
+                const bCap = parseInt(p[6])
+                if (!isNaN(bCap) && bCap >= 0) {
+                    const charging = (p[7] === "Charging" || p[7] === "Full")
+                    root.hasBattery  = true
+                    root.batPercent  = bCap
+                    root.batCharging = charging
+
+                    // Aviso único al bajar del 20%; se rearma al cargar o superar el 25%.
+                    if (charging || bCap >= 25) root.batLowNotified = false
+                    if (bCap < 20 && !charging && !root.batLowNotified) {
+                        root.batLowNotified = true
+                        root.notifyLowBattery(bCap)
+                    }
+                }
+            }
+        }
+    }
+
+    Process {
+        id: p_powerProfile
+        command: [
+            "bash", "-c",
+            "if command -v powerprofilesctl >/dev/null 2>&1; then " +
+            "  printf '1\\n'; powerprofilesctl get 2>/dev/null || printf 'balanced\\n'; " +
+            "else printf '0\\nbalanced\\n'; fi"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = this.text.trim().split("\n")
+                root.powerProfileAvailable = (lines[0] || "0").trim() === "1"
+                const profile = (lines[1] || "balanced").trim()
+                if (profile === "power-saver" || profile === "balanced" || profile === "performance")
+                    root.powerProfile = profile
+            }
+        }
+    }
+
+    // sort -r garantiza que la red con '*' (conectada) salga primera y no sea pisada por otro AP del mismo SSID
+    Process {
+        id: p_wifiScan
+        command: [
+            "bash", "-c",
+            "RAD=$(nmcli radio wifi 2>/dev/null | grep -q 'enabled' && echo 1 || echo 0); " +
+            "echo \"RAD:$RAD\"; " +
+            "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan auto 2>/dev/null | sort -r | head -n 20"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = this.text.trim().split("\n")
+                let list = []
+                let seen = {}
+                for (let i = 0; i < lines.length; i++) {
+                    const l = lines[i]
+                    if (!l) continue
+                    if (l.startsWith("RAD:")) {
+                        root.wifiEnabled = l.substring(4).trim() === "1"
+                        continue
+                    }
+                    const parts = l.split(":")
+                    if (parts.length >= 3) {
+                        const inUse = parts[0].trim() === "*"
+                        const ssid  = parts[1].trim()
+                        const sig   = parseInt(parts[2]) || 0
+                        const sec   = (parts[3] || "").trim()
+                        if (ssid !== "" && !seen[ssid]) {
+                            seen[ssid] = true
+                            list.push({
+                                active: inUse,
+                                ssid:   ssid,
+                                signal: sig,
+                                secure: sec !== "" && sec !== "--"
+                            })
+                        }
+                    }
+                }
+                root.wifiList = list
+            }
+        }
+    }
+
+    Process {
+        id: p_wifiSaved
+        command: ["bash", "-c", 'cat "${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/wifi-passwords.json" 2>/dev/null']
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = this.text.trim()
+                if (raw === "") return
+                try {
+                    const parsed = JSON.parse(raw)
+                    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
+                        root.savedWifi = parsed
+                } catch (e) {}
+            }
+        }
+    }
+
+    Process {
+        id: p_btScan
+        command: [
+            "bash", "-c",
+            "export PATH=\"/run/current-system/sw/bin:$PATH\"; " +
+            "if ! command -v bluetoothctl >/dev/null 2>&1; then echo 'NOBT'; exit 0; fi; " +
+            "PWR=$(bluetoothctl show 2>/dev/null | grep -q 'Powered: yes' && echo 1 || echo 0); " +
+            "echo \"PWR:$PWR\"; " +
+            "bluetoothctl devices 2>/dev/null | while read -r _ mac name; do " +
+            "  [ -z \"$mac\" ] && continue; " +
+            "  CONN=$(bluetoothctl info \"$mac\" 2>/dev/null | grep -q 'Connected: yes' && echo 1 || echo 0); " +
+            "  echo \"DEV:$CONN|$mac|$name\"; " +
+            "done | sort -r"
+        ]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const raw = this.text.trim()
+                if (raw === "NOBT") {
+                    root.btAvailable = false
+                    root.btPowered = false
+                    root.btDevices = []
+                    return
+                }
+                root.btAvailable = true
+                const lines = raw.split("\n")
+                let devs = []
+                for (let i = 0; i < lines.length; i++) {
+                    const line = lines[i].trim()
+                    if (line.startsWith("PWR:")) {
+                        root.btPowered = line.substring(4) === "1"
+                    } else if (line.startsWith("DEV:")) {
+                        const p = line.substring(4).split("|")
+                        if (p.length >= 3) {
+                            devs.push({ connected: p[0] === "1", mac: p[1], name: p[2] || p[1] })
+                        }
+                    }
+                }
+                root.btDevices = devs
+            }
+        }
+    }
+
+    Process {
+        id: p_static
+        command: ["bash", "-c", "echo \"$(whoami)|$(hostname)|$(uname -r)|$({ awk '{h=int($1/3600); m=int(($1%3600)/60); printf \"%dh %02dm\", h, m}' /proc/uptime; })\""]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const p = this.text.trim().split("|")
+                if (p.length >= 4) {
+                    root.username = p[0]
+                    root.hostname = p[1]
+                    root.kernel   = p[2]
+                    root.uptime   = p[3]
+                }
+            }
+        }
+    }
+
+    Process {
+        id: p_distro
+        running: true
+        command: ["bash", "-c", ". /etc/os-release 2>/dev/null; echo ${NAME:-Linux}; echo ${ID:-linux}; [ -f $HOME/.face ] && echo $HOME/.face"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const l = this.text.trim().split("\n")
+                root.distro   = l[0] || "Linux"
+                const id      = l[1] || "linux"
+                root.distroId = id.startsWith("opensuse") ? "opensuse" : id
+                root.avatar   = l[2] || ""
+            }
+        }
+    }
+
+    Timer { interval: 700;   running: true; repeat: true; triggeredOnStart: true; onTriggered: p_fast.running = true }
+    Timer { interval: 2500;  running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
+    Timer { interval: 4000;  running: true; repeat: true; triggeredOnStart: true; onTriggered: p_powerProfile.running = true }
+    Timer { interval: 60000; running: true; repeat: true; onTriggered: p_static.running = true }
+
+    Timer { id: powerProfileRefresh; interval: 900;  onTriggered: p_powerProfile.running = true }
+
+    Component.onCompleted: { scanWifi(); scanBluetooth() }
+}

@@ -1,0 +1,14 @@
+[SddmGreeterTheme]
+Name=Quickshell
+Description=Tema SDDM a juego con Quickshell (Rose Pine)
+Author=tom
+Copyright=(c) 2026
+License=MIT
+Type=sddm-theme
+Version=1.0
+MainScript=Main.qml
+ConfigFile=theme.conf
+Theme-Id=quickshell
+Theme-API=2.0
+QtVersion=6
+Screenshot=preview.png

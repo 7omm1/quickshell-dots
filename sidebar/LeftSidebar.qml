@@ -1,0 +1,796 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Io
+import QtQuick
+import QtQuick.Layouts
+import Qt5Compat.GraphicalEffects
+import "../services"
+
+Scope {
+    id: root
+
+    // ═══ Mini tarjeta del carrusel vertical (inline component a nivel raíz) ═══
+    // Recibe `tab` (el objeto de la página) porque los ids internos del delegate
+    // no son visibles desde un componente declarado aquí.
+    component WallCardV: Rectangle {
+        id: vcard
+        property var tab: null
+        property string path: ""
+        property bool isCenter: false
+        property int navDir: 0      // -1 = arriba, 1 = abajo, 0 = centro (aplica)
+        property bool mark: false   // este fondo ya está aplicado
+        property real cardW: 220
+        property real cardH: 100
+
+        readonly property string imgSource: path
+            ? "file://" + ((tab && tab.thumbMap && tab.thumbMap[path]) || path) : ""
+
+        width: cardW; height: cardH
+        radius: isCenter ? Theme.radiusLg : Theme.radiusMd
+        color: Theme.bgSurface
+        border.color: isCenter ? Theme.borderFocus : Theme.borderCard
+        border.width: 1
+
+        layer.enabled: true
+        layer.effect: OpacityMask {
+            maskSource: Rectangle {
+                width: vcard.width; height: vcard.height; radius: vcard.radius
+            }
+        }
+
+        property int front: 0
+
+        function stashUpdate() {
+            const front = vcard.front === 0 ? vimgA : vimgB
+            const back  = vcard.front === 0 ? vimgB : vimgA
+            if (front.source.toString() === vcard.imgSource) return
+            if (back.source.toString() === vcard.imgSource) {
+                if (back.status === Image.Ready) vcard.front = 1 - vcard.front
+                return
+            }
+            back.source = vcard.imgSource
+        }
+
+        function stashReady(idx) {
+            if (vcard.front === idx) return
+            const img = idx === 0 ? vimgA : vimgB
+            if (img.source.toString() === vcard.imgSource) vcard.front = idx
+        }
+
+        onImgSourceChanged: stashUpdate()
+
+        Image {
+            id: vimgA
+            anchors.fill: parent
+            z: vcard.front === 0 ? 1 : 0
+            opacity: vcard.front === 0 ? 1 : 0
+            sourceSize.width: vcard.isCenter ? 600 : 300
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            smooth: true
+            Component.onCompleted: source = vcard.imgSource
+            onStatusChanged: if (status === Image.Ready) vcard.stashReady(0)
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+        }
+
+        Image {
+            id: vimgB
+            anchors.fill: parent
+            z: vcard.front === 1 ? 1 : 0
+            opacity: vcard.front === 1 ? 1 : 0
+            sourceSize.width: vcard.isCenter ? 600 : 300
+            fillMode: Image.PreserveAspectCrop
+            asynchronous: true
+            smooth: true
+            Component.onCompleted: source = vcard.imgSource
+            onStatusChanged: if (status === Image.Ready) vcard.stashReady(1)
+            Behavior on opacity { NumberAnimation { duration: 180 } }
+        }
+
+        // Gomita al cambiar de contenido
+        SequentialAnimation {
+            id: vgummy
+            NumberAnimation { target: vcard; property: "scale"; to: 1.08; duration: 110; easing.type: Easing.InOutSine }
+            NumberAnimation { target: vcard; property: "scale"; to: 1.0; duration: 210; easing.type: Easing.OutBack }
+        }
+        onPathChanged: if (!vgummy.running) vgummy.restart()
+
+        Text {
+            visible: vcard.isCenter
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 8 }
+            text: vcard.path ? vcard.path.split("/").pop() : ""
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: Theme.fontXs
+            font.bold: true
+            elide: Text.ElideMiddle
+            style: Text.Outline
+            styleColor: Qt.rgba(0, 0, 0, 0.7)
+        }
+
+        MouseArea {
+            anchors.fill: parent
+            cursorShape: Qt.PointingHandCursor
+            // Clic en vecino = navegar; clic en el centro = aplicar
+            onClicked: {
+                if (!vcard.tab) return
+                if (vcard.navDir !== 0) vcard.tab.navV(vcard.navDir)
+                else if (typeof vcard.tab.applyCurrent === "function") vcard.tab.applyCurrent()
+            }
+        }
+
+        // Cinta "FONDO ACTUAL" en el card que ya está de fondo
+        Rectangle {
+            visible: vcard.isCenter && vcard.mark
+            z: 5
+            anchors { top: parent.top; left: parent.left; margins: 8 }
+            implicitWidth: badgeText.implicitWidth + 16
+            implicitHeight: 20
+            radius: 10
+            color: Theme.accent
+
+            Text {
+                id: badgeText
+                anchors.centerIn: parent
+                text: "● FONDO ACTUAL"
+                color: "#0a0a0f"
+                font.family: Theme.font
+                font.pixelSize: 10
+                font.bold: true
+            }
+        }
+    }
+
+    Variants {
+        model: UIState.realScreens
+        PanelWindow {
+            id: panelWin
+            required property var modelData
+            screen: modelData
+            visible: false
+            color: "transparent"
+            WlrLayershell.namespace: "qs-leftsidebar"
+            WlrLayershell.layer: WlrLayer.Overlay
+            // OnDemand: permite recibir ENTER (Aplicar en la pestaña Wallpaper)
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+
+            Timer { id: closeTimer; interval: 350; onTriggered: { if (!LeftSidebarState.visible) panelWin.visible = false } }
+            Connections {
+                target: LeftSidebarState
+                function onVisibleChanged() {
+                    if (LeftSidebarState.visible) { panelWin.visible = true; closeTimer.stop() }
+                    else { closeTimer.restart() }
+                }
+            }
+            MouseArea { anchors.fill: parent; onClicked: LeftSidebarState.hide(); z: -1 }
+
+            Item {
+                id: panel
+
+                readonly property real cr: 22
+                readonly property real leftGap: 10
+                readonly property real baseW: 420
+                readonly property real fullH: Math.min(parent.height - Theme.barH - 20, col.implicitHeight + 36)
+
+                property real progress: 0
+                // Pestaña activa del sidebar (0 = Música, 1 = Clima, 2 = Wallpaper)
+                property int activeTab: 0
+                onActiveTabChanged: {
+                    if (LeftSidebarState.visible && activeTab === 2) panel.forceActiveFocus()
+                }
+
+                // ENTER aplica el wallpaper del carrusel (pestaña Wallpaper)
+                Keys.onReturnPressed: if (activeTab === 2) wallTab.applyCurrent()
+                Keys.onEnterPressed: if (activeTab === 2) wallTab.applyCurrent()
+
+                // Flechas también navegan el carrusel cuando está en su pestaña
+                Keys.onUpPressed: if (activeTab === 2) wallTab.navV(-1)
+                Keys.onDownPressed: if (activeTab === 2) wallTab.navV(1)
+
+                // Apertura: crece un poco de más y luego vuelve a su tamaño
+                SequentialAnimation {
+                    id: openAnim
+                    NumberAnimation { target: panel; property: "progress"; to: 1.06; duration: 260; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: panel; property: "progress"; to: 1.0;  duration: 180; easing.type: Easing.InOutQuad }
+                }
+
+                // Cierre: se recoge hacia la barra, sin rebote
+                NumberAnimation {
+                    id: closeAnim
+                    target: panel; property: "progress"
+                    to: 0; duration: 240; easing.type: Easing.InCubic
+                }
+
+                Connections {
+                    target: LeftSidebarState
+                    function onVisibleChanged() {
+                        if (LeftSidebarState.visible) {
+                            closeAnim.stop(); openAnim.restart()
+                            if (panel.activeTab === 2) panel.forceActiveFocus()
+                        } else {
+                            openAnim.stop(); closeAnim.restart()
+                        }
+                    }
+                }
+
+                x: leftGap
+                y: 0
+                width: baseW * (0.55 + 0.45 * progress)
+                height: fullH * progress
+                HoverHandler {
+                   onHoveredChanged: LeftSidebarState.panelHover = hovered
+                }
+
+                // Aleta cóncava (lado derecho) que une el panel con la barra
+                ConcaveCorner {
+                    x: panel.width; y: 0
+                    mirror: true
+                    r: Math.min(panel.cr * panel.progress, panel.height)
+                    color: Theme.bgShell
+                }
+
+                // Cuerpo: sin borde, lado izquierdo recto, esquinas inferiores redondeadas
+                Item {
+                    anchors.fill: parent
+                    clip: true
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Theme.bgShell
+                        topLeftRadius: 0
+                        topRightRadius: 0
+                        bottomLeftRadius: panel.cr * panel.progress
+                        bottomRightRadius: panel.cr * panel.progress
+                    }
+
+                    Item {
+                        anchors.fill: parent
+                        opacity: Math.max(0, Math.min(1, (panel.progress - 0.3) / 0.7))
+
+                        ColumnLayout {
+                            id: col
+                            // ancho final fijo, anclado a la izquierda: el panel lo va revelando
+                            anchors.top: parent.top
+                            anchors.left: parent.left
+                            anchors.margins: 16
+                            anchors.topMargin: 20
+                            width: panel.baseW - 32
+                            spacing: 12
+
+                            // ── Barra de pestañas estilo Firefox (cambia con el mouse) ──
+                            Rectangle {
+                                id: tabBar
+                                Layout.fillWidth: true
+                                implicitHeight: 40
+                                radius: Theme.radiusLg
+                                color: Theme.bgCard
+                                border.color: Theme.borderCard
+                                border.width: 1
+
+                                property int hoveredTab: -1
+
+                                // Pequeño delay: evita que el cursor que cruza cambie de pestaña
+                                Timer {
+                                    id: tabHoverTimer
+                                    interval: 220
+                                    onTriggered: if (tabBar.hoveredTab >= 0) panel.activeTab = tabBar.hoveredTab
+                                }
+
+                                RowLayout {
+                                    anchors { fill: parent; margins: 5 }
+                                    spacing: 5
+
+                                    Repeater {
+                                        model: [
+                                            { icon: "󰝚", label: "Música" },
+                                            { icon: "󰖙", label: "Clima" },
+                                            { icon: "󰸉", label: "Wallpaper" }
+                                        ]
+                                        delegate: Item {
+                                            id: tabItem
+                                            required property int index
+                                            required property var modelData
+                                            Layout.fillWidth: true
+                                            Layout.fillHeight: true
+
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                radius: Theme.radiusSm
+                                                color: tabItem.index === panel.activeTab ? Theme.accent
+                                                     : (tabItem.index === tabBar.hoveredTab ? Theme.bgCardHover : "transparent")
+                                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                            }
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: modelData.icon + " " + modelData.label
+                                                color: tabItem.index === panel.activeTab ? "#0a0a0f"
+                                                     : (tabItem.index === tabBar.hoveredTab ? Theme.fg : Theme.fgMute)
+                                                font.family: Theme.font
+                                                font.pixelSize: 12
+                                                font.bold: tabItem.index === panel.activeTab
+                                            }
+
+                                            HoverHandler {
+                                                onHoveredChanged: {
+                                                    if (hovered) {
+                                                        tabBar.hoveredTab = tabItem.index
+                                                        tabHoverTimer.restart()
+                                                    } else if (tabBar.hoveredTab === tabItem.index) {
+                                                        tabBar.hoveredTab = -1
+                                                        tabHoverTimer.stop()
+                                                    }
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: panel.activeTab = tabItem.index
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // ── Pestaña Clima: módulo de clima expandible ──
+                            Rectangle {
+                                id: weatherCard
+                                visible: panel.activeTab === 1
+                                property bool expanded: false
+                                property real progress: 0
+                                Layout.fillWidth: true
+                                implicitHeight: 84 + (weatherCol.implicitHeight + 28 - 84) * progress
+                                color: wHover.hovered ? Theme.bgCardHover : Theme.bgCard
+                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                radius: Theme.radiusLg
+                                border.color: expanded ? Theme.borderFocus : Theme.borderCard
+                                border.width: 1
+                                clip: true
+
+                                // Apertura tipo gelatina: crece un poco de más y vuelve
+                                SequentialAnimation {
+                                    id: weatherOpenAnim
+                                    NumberAnimation { target: weatherCard; property: "progress"; to: 1.06; duration: 260; easing.type: Easing.OutCubic }
+                                    NumberAnimation { target: weatherCard; property: "progress"; to: 1.0;  duration: 180; easing.type: Easing.InOutQuad }
+                                }
+
+                                // Cierre: se recoge sin rebote
+                                NumberAnimation {
+                                    id: weatherCloseAnim
+                                    target: weatherCard; property: "progress"
+                                    to: 0; duration: 240; easing.type: Easing.InCubic
+                                }
+
+                                onExpandedChanged: {
+                                    if (expanded) { weatherCloseAnim.stop(); weatherOpenAnim.restart() }
+                                    else          { weatherOpenAnim.stop();  weatherCloseAnim.restart() }
+                                }
+
+                                HoverHandler {
+                                    id: wHover
+                                    onHoveredChanged: weatherCard.expanded = hovered
+                                }
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.NoButton
+                                    cursorShape: Qt.PointingHandCursor
+                                }
+
+                                ColumnLayout {
+                                    id: weatherCol
+                                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14 }
+                                    spacing: 14
+
+                                    // Cabecera siempre visible
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 16
+
+                                        Text {
+                                            text: Weather.emoji
+                                            font.family: Theme.font
+                                            font.pixelSize: 36
+                                            color: Theme.accent
+                                        }
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 2
+                                            Text {
+                                                text: Weather.cityLabel !== "" ? Weather.cityLabel : "—"
+                                                color: Theme.fg
+                                                font.family: Theme.font
+                                                font.pixelSize: 17
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                text: Weather.desc !== "" ? Weather.desc : "Clima en vivo"
+                                                color: Theme.fgDim
+                                                font.family: Theme.font
+                                                font.pixelSize: 12
+                                                font.weight: Font.Medium
+                                                elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+                                        }
+                                        ColumnLayout {
+                                            spacing: 0
+                                            Text {
+                                                text: Weather.temp
+                                                color: Theme.accent
+                                                font.family: Theme.font
+                                                font.pixelSize: 27
+                                                font.bold: true
+                                                Layout.alignment: Qt.AlignRight
+                                            }
+                                            Text {
+                                                text: weatherCard.expanded ? "󰅃 ocultar" : "󰅀 detalles"
+                                                color: Theme.fgDim
+                                                font.family: Theme.font
+                                                font.pixelSize: 11
+                                                font.weight: Font.Medium
+                                                Layout.alignment: Qt.AlignRight
+                                            }
+                                        }
+                                    }
+
+                                    // Detalles desplegables (Sensación, Humedad, Viento, Mín/Máx)
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 1
+                                        color: Theme.borderSep
+                                    }
+
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: 2
+                                        rowSpacing: 6
+                                        columnSpacing: 6
+
+                                        Repeater {
+                                            model: [
+                                                { icon: "󰔏", label: "Sensación", val: Weather.feelsLike },
+                                                { icon: "󰖎", label: "Humedad",   val: Weather.humidity },
+                                                { icon: "󰖝", label: "Viento",    val: Weather.wind },
+                                                { icon: "󰔐", label: "Mín/Máx",   val: Weather.minMax }
+                                            ]
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                implicitHeight: 58
+                                                radius: Theme.radiusSm
+                                                color: Theme.bgSurface
+                                                clip: true
+
+                                                ColumnLayout {
+                                                    anchors.centerIn: parent
+                                                    spacing: 3
+                                                    Text {
+                                                        text: modelData.icon + " " + modelData.val
+                                                        color: Theme.fg
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 14
+                                                        font.bold: true
+                                                        Layout.alignment: Qt.AlignHCenter
+                                                    }
+                                                    Text {
+                                                        text: modelData.label
+                                                        color: Theme.fgDim
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.Medium
+                                                        Layout.alignment: Qt.AlignHCenter
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Separador antes del pronóstico
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 1
+                                        color: Theme.borderSep
+                                        visible: Weather.forecast.length > 0
+                                    }
+
+                                    // Pronóstico de 3 días
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        visible: Weather.forecast.length > 0
+                                        spacing: 6
+
+                                        Repeater {
+                                            model: Weather.forecast
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                implicitHeight: 68
+                                                radius: Theme.radiusSm
+                                                color: Theme.bgInput
+                                                border.color: Theme.border
+                                                border.width: 1
+                                                clip: true
+
+                                                ColumnLayout {
+                                                    anchors { fill: parent; topMargin: 6; bottomMargin: 6 }
+                                                    spacing: 2
+                                                    Text {
+                                                        text: modelData.emoji
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 18
+                                                        color: Theme.accent
+                                                        Layout.alignment: Qt.AlignHCenter
+                                                    }
+                                                    Text {
+                                                        text: modelData.day
+                                                        color: Theme.fg
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 11
+                                                        font.bold: true
+                                                        Layout.alignment: Qt.AlignHCenter
+                                                    }
+                                                    Text {
+                                                        text: modelData.range + " · 󰖌" + modelData.rain
+                                                        color: Theme.fgDim
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 10
+                                                        font.weight: Font.Medium
+                                                        elide: Text.ElideRight
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        Layout.fillWidth: true
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // ── Pestaña Música: reproductor ──
+                            Rectangle {
+                                visible: panel.activeTab === 0
+                                Layout.fillWidth: true
+                                implicitHeight: mp.implicitHeight + 28
+                                color: mpHover.hovered ? Theme.bgCardHover : Theme.bgCard
+                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                radius: Theme.radiusLg
+                                border.color: mpHover.hovered ? Theme.borderFocus : Theme.borderCard
+                                Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
+                                border.width: 1
+
+                                HoverHandler { id: mpHover }
+
+                                MediaPlayerFull {
+                                    id: mp
+                                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14 }
+                                }
+                            }
+
+                            // ── Pestaña Música: colores (temas) ──
+                            Rectangle {
+                                visible: panel.activeTab === 0
+                                Layout.fillWidth: true
+                                implicitHeight: 48
+                                color: Theme.bgCard
+                                radius: Theme.radiusLg
+                                border.color: Theme.borderCard
+                                border.width: 1
+
+                                RowLayout {
+                                    anchors { fill: parent; leftMargin: 14; rightMargin: 12 }
+                                    spacing: 7
+
+                                    Text {
+                                        text: "󰏘 " + Theme.currentTheme
+                                        color: Theme.fg
+                                        font.family: Theme.font
+                                        font.pixelSize: Theme.fontSm
+                                        font.bold: true
+                                        elide: Text.ElideRight
+                                        Layout.fillWidth: true
+                                    }
+
+                                    Repeater {
+                                        model: Theme.themeList
+                                        delegate: Rectangle {
+                                            required property var modelData
+                                            readonly property bool active: Theme.currentTheme === modelData.id
+                                            width: 18; height: 18; radius: 9
+                                            color: modelData.accent
+                                            border.width: active ? 2 : 1
+                                            border.color: active ? Theme.fg : Theme.borderCard
+                                            scale: active ? 1.18 : 1.0
+                                            Behavior on scale { NumberAnimation { duration: Theme.animFast } }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: Theme.applyTheme(modelData.id)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // ── Pestaña Wallpaper: carrusel vertical aplicable ──
+                            Rectangle {
+                                id: wallTab
+                                visible: panel.activeTab === 2
+                                Layout.fillWidth: true
+                                implicitHeight: 432
+                                radius: Theme.radiusLg
+                                color: Theme.bgCard
+                                border.color: Theme.borderCard
+                                border.width: 1
+                                clip: true
+
+                                property var walls: []
+                                property int idx: 0
+                                property real slideY: 0
+                                property real wheelAcc: 0
+                                property var thumbMap: ({})
+
+                                readonly property string cur: walls.length ? walls[idx] : ""
+
+                                function navV(dir) {
+                                    if (walls.length === 0) return
+                                    slideY = -dir * 40
+                                    slideAnimV.restart()
+                                    idx = (idx + dir + walls.length) % walls.length
+                                }
+
+                                function applyCurrent() {
+                                    if (cur === "" || WallApply.applying) return
+                                    WallApply.apply(cur)
+                                }
+
+                                // Sigue al fondo aplicado (cargue donde quedó o cambie desde otros módulos)
+                                Connections {
+                                    target: WallApply
+                                    function onAppliedChanged() {
+                                        const i = wallTab.walls.indexOf(WallApply.applied)
+                                        if (i >= 0) wallTab.idx = i
+                                    }
+                                }
+
+                                readonly property string wDir: Quickshell.env("HOME") + "/Pictures/Wallpapers"
+
+                                NumberAnimation {
+                                    id: slideAnimV
+                                    target: wallTab; property: "slideY"; to: 0
+                                    duration: 320; easing.type: Easing.OutBack
+                                }
+
+                                // Lee solo imágenes (los vídeos siguen en el selector real)
+                                Process {
+                                    id: wallsReadV
+                                    command: ["bash", "-c",
+                                        "find '" + wallTab.wDir + "' -maxdepth 1 -type f " +
+                                        "\\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' " +
+                                        "-o -iname '*.webp' -o -iname '*.gif' -o -iname '*.bmp' \\) " +
+                                        "2>/dev/null | sort"]
+                                    running: panel.activeTab === 2 && wallTab.walls.length === 0
+
+                                    stdout: StdioCollector {
+                                        onStreamFinished: {
+                                            const list = this.text.trim().split("\n").filter(f => f.length > 0)
+                                            // Usa la misma caché de miniaturas del selector real
+                                            const base = Quickshell.env("HOME") + "/.cache/quickshell-wallthumbs/"
+                                            const m = {}
+                                            for (let i = 0; i < list.length; i++)
+                                                m[list[i]] = base + list[i].split("/").pop().replace(/[^\w.-]/g, "_") + ".jpg"
+                                            wallTab.thumbMap = m
+                                            wallTab.walls = list
+                                            // Arranca en el fondo que ya está aplicado
+                                            const i = list.indexOf(WallApply.applied)
+                                            if (i >= 0) wallTab.idx = i
+                                        }
+                                    }
+                                }
+
+                                // Rueda del mouse = navegar arriba/abajo
+                                WheelHandler {
+                                    acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
+                                    onWheel: (wheel) => {
+                                        wallTab.wheelAcc += wheel.angleDelta.y
+                                        if (Math.abs(wallTab.wheelAcc) >= 120) {
+                                            wallTab.navV(wallTab.wheelAcc < 0 ? 1 : -1)
+                                            wallTab.wheelAcc = 0
+                                        }
+                                    }
+                                }
+
+                                // (WallCardV está declarado en el nivel raíz del documento:
+                                //  Quickshell no acepta inline components anidadas aquí)
+
+                                // Carrusel: centro grande, vecino arriba y abajo
+                                Item {
+                                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14; topMargin: 14 }
+                                    implicitHeight: 370
+                                    transform: Translate { y: wallTab.slideY }
+
+                                    WallCardV {
+                                        tab: wallTab
+                                        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
+                                        anchors.verticalCenterOffset: -132
+                                        cardW: 260; cardH: 80; opacity: 0.55
+                                        navDir: -1
+                                        path: wallTab.walls.length ? wallTab.walls[(wallTab.idx - 1 + wallTab.walls.length) % wallTab.walls.length] : ""
+                                    }
+
+                                    WallCardV {
+                                        tab: wallTab
+                                        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
+                                        anchors.verticalCenterOffset: 132
+                                        cardW: 260; cardH: 80; opacity: 0.55
+                                        navDir: 1
+                                        path: wallTab.walls.length ? wallTab.walls[(wallTab.idx + 1) % wallTab.walls.length] : ""
+                                    }
+
+                                    WallCardV {
+                                        tab: wallTab
+                                        anchors.centerIn: parent
+                                        cardW: 320; cardH: 160
+                                        isCenter: true
+                                        path: wallTab.cur
+                                        // Marca el fondo ya aplicado
+                                        mark: wallTab.cur !== "" && wallTab.cur === WallApply.applied
+                                    }
+                                }
+
+                                RowLayout {
+                                    anchors { bottom: parent.bottom; left: parent.left; right: parent.right; leftMargin: 12; rightMargin: 10; bottomMargin: 8 }
+                                    spacing: 8
+
+                                    Text {
+                                        Layout.fillWidth: true
+                                        text: wallTab.cur ? wallTab.cur.split("/").pop() : "Sin wallpapers en " + wallTab.wDir
+                                        color: Theme.fg
+                                        font.family: Theme.font
+                                        font.pixelSize: Theme.fontXs
+                                        font.bold: true
+                                        elide: Text.ElideMiddle
+                                    }
+
+                                    // Botón aplicar (enter hace lo mismo)
+                                    Rectangle {
+                                        radius: 8
+                                        color: WallApply.applying
+                                            ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.10)
+                                            : Theme.accent
+                                        implicitWidth: applyText.implicitWidth + 24
+                                        implicitHeight: 26
+                                        opacity: wallTab.cur === "" ? 0.4 : 1
+                                        scale: applyHover.hovered && !WallApply.applying ? 1.06 : 1
+                                        Behavior on scale { NumberAnimation { duration: 120 } }
+                                        Behavior on color { ColorAnimation { duration: 150 } }
+
+                                        Text {
+                                            id: applyText
+                                            anchors.centerIn: parent
+                                            text: WallApply.applying ? "󰥔 Aplicando…" : "󰸉 Aplicar"
+                                            color: WallApply.applying ? Theme.fg : "#0a0a0f"
+                                            font.family: Theme.font
+                                            font.pixelSize: Theme.fontXs
+                                            font.bold: true
+                                        }
+
+                                        HoverHandler { id: applyHover; cursorShape: Qt.PointingHandCursor }
+                                        MouseArea {
+                                            anchors.fill: parent
+                                            enabled: !WallApply.applying
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: wallTab.applyCurrent()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

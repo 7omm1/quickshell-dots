@@ -1,0 +1,40 @@
+import QtQuick 2.15
+
+Rectangle {
+    id: btn
+
+    property string icon: ""
+    property color fg: "#e0def4"
+    property color fgMute: "#908caa"
+
+    signal clicked()
+
+    width: 42
+    height: 42
+    radius: 21
+    color: mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.05)
+    border.width: 1
+    border.color: mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.08)
+    scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
+
+    Behavior on color { ColorAnimation { duration: 150 } }
+    Behavior on border.color { ColorAnimation { duration: 150 } }
+    Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+
+    Text {
+        anchors.centerIn: parent
+        text: btn.icon
+        color: mouse.containsMouse ? btn.fg : btn.fgMute
+        font.family: "JetBrainsMono Nerd Font"
+        font.pixelSize: 16
+        Behavior on color { ColorAnimation { duration: 150 } }
+    }
+
+    MouseArea {
+        id: mouse
+        anchors.fill: parent
+        hoverEnabled: true
+        cursorShape: Qt.PointingHandCursor
+        onClicked: btn.clicked()
+    }
+}

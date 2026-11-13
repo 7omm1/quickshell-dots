@@ -1,0 +1,446 @@
+import Quickshell
+import Quickshell.Wayland
+import QtQuick
+import QtQuick.Layouts
+import "../services"
+import "../sidebar"
+
+// Panel de alertas que cuelga de la barra (misma forma que BatteryPanel:
+// esquina cóncava + DropReveal). Lista, filtra y expande cada alerta.
+Scope {
+    id: sc
+
+    readonly property var filteredAlerts: AlertCenter.filter === "important"
+        ? AlertCenter.alerts.filter(a => a.severity === "critical")
+        : AlertCenter.alerts
+
+    function sevColor(severity) {
+        if (severity === "critical") return Theme.rose
+        return Theme.foam
+    }
+
+    Variants {
+        model: UIState.realScreens
+
+        PanelWindow {
+            id: win
+            required property var modelData
+            screen: modelData
+            visible: AlertCenter.open || panel.progress > 0.001
+            color: "transparent"
+            WlrLayershell.namespace: "qs-alert-panel"
+            WlrLayershell.layer: WlrLayer.Overlay
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+
+            // Clic fuera del panel: cerrar
+            MouseArea {
+                anchors.fill: parent
+                onClicked: AlertCenter.hide()
+                z: -1
+            }
+
+            DropReveal {
+                target: panel
+                open: AlertCenter.open
+                closeMs: 90
+            }
+
+            Item {
+                id: panel
+
+                readonly property real cr: 22
+                readonly property real edgeGap: 10
+                readonly property real baseW: 400
+                readonly property real fullH: contentCol.implicitHeight + 28
+                readonly property real centerX: AlertCenter.capsuleCX > 0
+                    ? AlertCenter.capsuleCX : parent.width / 2
+
+                property real progress: 0
+
+                x: Math.max(edgeGap, Math.min(parent.width - width - edgeGap, centerX - width / 2))
+                y: 0
+                width: baseW * (0.55 + 0.45 * progress)
+                height: Math.max(0, fullH * progress)
+
+                // Suaviza el crecimiento al expandir una alerta o cambiar filtro
+                Behavior on height {
+                    enabled: panel.progress === 1
+                    NumberAnimation { duration: 180; easing.type: Easing.OutCubic }
+                }
+
+                // Aletas cóncavas a ambos lados: el panel cae centrado bajo el
+                // carrusel, así que necesita las dos esquinas exteriores.
+                ConcaveCorner {
+                    x: -r + 0.6
+                    y: 0
+                    r: Math.min(panel.cr * panel.progress, panel.height)
+                    color: Theme.bgShell
+                }
+                ConcaveCorner {
+                    x: panel.width - 0.6
+                    y: 0
+                    mirror: true
+                    r: Math.min(panel.cr * panel.progress, panel.height)
+                    color: Theme.bgShell
+                }
+
+                Item {
+                    id: body
+                    anchors.fill: parent
+                    clip: true
+
+                    Rectangle {
+                        anchors.fill: parent
+                        color: Theme.bgShell
+                        topLeftRadius: 0
+                        topRightRadius: 0
+                        bottomLeftRadius: panel.cr * panel.progress
+                        bottomRightRadius: panel.cr * panel.progress
+                    }
+
+                    ColumnLayout {
+                        id: contentCol
+                        anchors.top: parent.top
+                        anchors.right: parent.right
+                        anchors.topMargin: 14
+                        anchors.rightMargin: 14
+                        width: panel.baseW - 28
+                        spacing: 10
+                        opacity: Math.max(0, Math.min(1, (panel.progress - 0.3) / 0.7))
+
+                        // ── Pestañas + acciones ──
+                        RowLayout {
+                            Layout.fillWidth: true
+                            spacing: 6
+
+                            Repeater {
+                                model: [
+                                    { key: "all",       label: "Todas",       n: AlertCenter.count },
+                                    { key: "important", label: "Importantes", n: AlertCenter.importantCount }
+                                ]
+
+                                delegate: Rectangle {
+                                    required property var modelData
+                                    readonly property bool active: AlertCenter.filter === modelData.key
+
+                                    implicitWidth: chipRow.implicitWidth + 20
+                                    implicitHeight: 26
+                                    radius: 13
+                                    color: active
+                                        ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
+                                        : (chipMa.containsMouse ? Theme.bgCardHover : Theme.bgCard)
+                                    border.width: 1
+                                    border.color: active ? Theme.accent : Theme.borderCard
+                                    Behavior on color { ColorAnimation { duration: 140 } }
+                                    Behavior on border.color { ColorAnimation { duration: 140 } }
+
+                                    RowLayout {
+                                        id: chipRow
+                                        anchors.centerIn: parent
+                                        spacing: 5
+
+                                        Text {
+                                            text: modelData.label
+                                            color: active ? Theme.accent : Theme.fgDim
+                                            font.family: Theme.font
+                                            font.pixelSize: 10
+                                            font.bold: true
+                                        }
+                                        Text {
+                                            text: modelData.n
+                                            color: active ? Theme.accent : Theme.fgMute
+                                            font.family: Theme.font
+                                            font.pixelSize: 9
+                                            font.bold: true
+                                        }
+                                    }
+
+                                    MouseArea {
+                                        id: chipMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: AlertCenter.filter = modelData.key
+                                    }
+                                }
+                            }
+
+                            Item { Layout.fillWidth: true }
+
+                            // Limpiar todas
+                            Rectangle {
+                                width: 30; height: 30; radius: 10
+                                opacity: AlertCenter.count > 0 ? 1 : 0.35
+                                color: clearMa.containsMouse && AlertCenter.count > 0
+                                    ? Qt.rgba(Theme.rose.r, Theme.rose.g, Theme.rose.b, 0.18)
+                                    : "transparent"
+                                Behavior on color { ColorAnimation { duration: 140 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰩹"
+                                    color: clearMa.containsMouse && AlertCenter.count > 0
+                                        ? Theme.rose : Theme.fgDim
+                                    font.family: Theme.font
+                                    font.pixelSize: 14
+                                }
+                                MouseArea {
+                                    id: clearMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    enabled: AlertCenter.count > 0
+                                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                                    onClicked: AlertCenter.clearAll()
+                                }
+                            }
+
+                            // Cerrar
+                            Rectangle {
+                                width: 30; height: 30; radius: 10
+                                color: closeMa.containsMouse
+                                    ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                                Behavior on color { ColorAnimation { duration: 140 } }
+
+                                Text {
+                                    anchors.centerIn: parent
+                                    text: "󰅖"
+                                    color: Theme.fgDim
+                                    font.family: Theme.font
+                                    font.pixelSize: 13
+                                }
+                                MouseArea {
+                                    id: closeMa
+                                    anchors.fill: parent
+                                    hoverEnabled: true
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: AlertCenter.hide()
+                                }
+                            }
+                        }
+
+                        // ── Lista de alertas ──
+                        Flickable {
+                            id: listFlick
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.min(alertsCol.implicitHeight, 380)
+                            contentHeight: alertsCol.implicitHeight
+                            contentWidth: width
+                            clip: true
+                            boundsBehavior: Flickable.StopAtBounds
+                            visible: sc.filteredAlerts.length > 0
+
+                            Column {
+                                id: alertsCol
+                                width: listFlick.width
+                                spacing: 8
+
+                                Repeater {
+                                    model: sc.filteredAlerts
+
+                                    delegate: Rectangle {
+                                        id: card
+                                        required property var modelData
+                                        readonly property bool expanded: AlertCenter.expandedId === modelData.id
+                                        readonly property color sev: sc.sevColor(modelData.severity)
+
+                                        width: alertsCol.width
+                                        implicitHeight: cardCol.implicitHeight + 22
+                                        radius: Theme.radiusLg
+                                        color: cardMa.containsMouse ? Theme.bgCardHover : Theme.bgCard
+                                        border.width: 1
+                                        border.color: expanded
+                                            ? Qt.rgba(sev.r, sev.g, sev.b, 0.6)
+                                            : (modelData.severity === "critical"
+                                                ? Qt.rgba(sev.r, sev.g, sev.b, 0.3)
+                                                : Theme.borderCard)
+                                        clip: true
+
+                                        Behavior on implicitHeight {
+                                            NumberAnimation { duration: 190; easing.type: Easing.OutCubic }
+                                        }
+                                        Behavior on color { ColorAnimation { duration: 140 } }
+                                        Behavior on border.color { ColorAnimation { duration: 160 } }
+
+                                        MouseArea {
+                                            id: cardMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: AlertCenter.toggleExpanded(modelData.id)
+                                        }
+
+                                        ColumnLayout {
+                                            id: cardCol
+                                            anchors {
+                                                left: parent.left; right: parent.right; top: parent.top
+                                                margins: 11; leftMargin: 14
+                                            }
+                                            spacing: 6
+
+                                            RowLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 8
+
+                                                // Franja de severidad, dentro de la tarjeta junto a la campana
+                                                Rectangle {
+                                                    Layout.preferredWidth: 3
+                                                    Layout.fillHeight: true
+                                                    Layout.maximumHeight: 22
+                                                    radius: 1.5
+                                                    color: card.sev
+                                                    opacity: 0.9
+                                                }
+
+                                                // Campana de severidad (o icono de la app), sin contenedor
+                                                Image {
+                                                    visible: modelData.appIconPath !== ""
+                                                    source: visible ? modelData.appIconPath : ""
+                                                    fillMode: Image.PreserveAspectFit
+                                                    smooth: true
+                                                    Layout.preferredWidth: 20
+                                                    Layout.preferredHeight: 20
+                                                }
+                                                Text {
+                                                    visible: modelData.appIconPath === ""
+                                                    text: modelData.icon
+                                                    color: card.sev
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 14
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: modelData.title
+                                                    color: modelData.severity === "critical" ? Theme.rose : Theme.fg
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 12
+                                                    font.bold: true
+                                                    elide: Text.ElideRight
+                                                }
+
+                                                Text {
+                                                    text: card.expanded ? "󰅃" : "󰅀"
+                                                    color: Theme.fgMute
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 10
+                                                }
+                                            }
+
+                                            // Detalle expandido
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                visible: card.expanded
+                                                spacing: 8
+
+                                                Rectangle {
+                                                    Layout.fillWidth: true
+                                                    height: 1
+                                                    color: Theme.borderSep
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    visible: modelData.body !== ""
+                                                    text: modelData.body
+                                                    color: Theme.fgDim
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 11
+                                                    wrapMode: Text.WordWrap
+                                                    maximumLineCount: 6
+                                                    elide: Text.ElideRight
+                                                }
+
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 8
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: "Recibida a las " + modelData.time
+                                                        color: Theme.fgDim
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 9
+                                                        font.weight: Font.Medium
+                                                    }
+
+                                                    Rectangle {
+                                                        implicitWidth: discardLabel.implicitWidth + 18
+                                                        implicitHeight: 26
+                                                        radius: 13
+                                                        color: discardMa.containsMouse
+                                                            ? Qt.rgba(Theme.rose.r, Theme.rose.g, Theme.rose.b, 0.2)
+                                                            : Qt.rgba(1, 1, 1, 0.05)
+                                                        border.width: 1
+                                                        border.color: discardMa.containsMouse
+                                                            ? Qt.rgba(Theme.rose.r, Theme.rose.g, Theme.rose.b, 0.5)
+                                                            : Theme.borderCard
+
+                                                        Text {
+                                                            id: discardLabel
+                                                            anchors.centerIn: parent
+                                                            text: "󰩹 Descartar"
+                                                            color: discardMa.containsMouse ? Theme.rose : Theme.fgDim
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 9
+                                                            font.bold: true
+                                                        }
+
+                                                        MouseArea {
+                                                            id: discardMa
+                                                            anchors.fill: parent
+                                                            hoverEnabled: true
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: AlertCenter.dismiss(modelData.id)
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ── Estado vacío ──
+                        Item {
+                            Layout.fillWidth: true
+                            implicitHeight: 150
+                            visible: sc.filteredAlerts.length === 0
+
+                            ColumnLayout {
+                                anchors.centerIn: parent
+                                spacing: 6
+
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: "󰂜"
+                                    color: Theme.fgSubtle
+                                    font.family: Theme.font
+                                    font.pixelSize: 26
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: AlertCenter.filter === "important"
+                                        ? "Sin alertas importantes"
+                                        : "Sin alertas por ahora"
+                                    color: Theme.fg
+                                    font.family: Theme.font
+                                    font.pixelSize: 12
+                                    font.bold: true
+                                }
+                                Text {
+                                    Layout.alignment: Qt.AlignHCenter
+                                    text: "Las notificaciones del sistema aparecerán aquí"
+                                    color: Theme.fgDim
+                                    font.family: Theme.font
+                                    font.pixelSize: 10
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

@@ -1,0 +1,705 @@
+import Quickshell
+import Quickshell.Wayland
+import Quickshell.Hyprland
+import Quickshell.Services.Mpris
+import Quickshell.Services.SystemTray
+import QtQuick
+import QtQuick.Layouts
+import "../services"
+import "../sidebar"
+
+Scope {
+    Variants {
+        model: UIState.realScreens
+
+        PanelWindow {
+            id: win
+            required property var modelData
+            screen: modelData
+
+            property var focusOrder: ({})
+
+            Connections {
+                target: Hyprland
+                function onActiveToplevelChanged() {
+                    const t = Hyprland.activeToplevel
+                    if (!t) return
+                    const next = Object.assign({}, win.focusOrder)
+                    next[t.address] = Date.now()
+                    win.focusOrder = next
+                }
+            }
+
+            // Context menu for tray icons
+            TrayMenu {
+                id: trayMenu
+            }
+
+            property var groupedWindows: {
+                const list = Hyprland.toplevels.values
+                const order = []
+                const map = {}
+                for (let i = 0; i < list.length; i++) {
+                    const t = list[i]
+                    const ipc = t.lastIpcObject
+
+                    let appId = ""
+                    if (t.wayland && t.wayland.appId) appId = t.wayland.appId
+                    else if (ipc && ipc.class) appId = ipc.class
+                    else if (ipc && ipc.initialClass) appId = ipc.initialClass
+
+                    // Internal/hidden Steam windows (steamwebhelper, OpenGL, SDL Dummy,
+                    // VRStream...) have no app id or class; they would render as
+                    // pink/black squares in the bar
+                    if (appId === "") continue
+
+                    const key = appId.toLowerCase()
+                    if (!map[key]) {
+                        map[key] = { appId: appId, windows: [] }
+                        order.push(key)
+                    }
+                    map[key].windows.push(t)
+                }
+                return order.map(k => map[k])
+            }
+
+            color: "transparent"
+
+            anchors.top: true
+            anchors.left: true
+            anchors.right: true
+
+            margins {
+                top: 10
+                left: 10
+                right: 10
+            }
+            implicitHeight: 50
+
+            WlrLayershell.namespace: "qs-bar"
+            WlrLayershell.layer: WlrLayer.Top
+
+            Item {
+                anchors.fill: parent
+
+                // Body: rounded top corners; straight bottom edge where panels attach
+                Rectangle {
+                    anchors.fill: parent
+                    color: Theme.bgShell
+                    topLeftRadius: Theme.panelR
+                    topRightRadius: Theme.panelR
+                    bottomLeftRadius: 0
+                    bottomRightRadius: 0
+                }
+
+                Item {
+                    id: barContent
+                    anchors.fill: parent
+                    clip: true
+
+                    // Left zone: LeftSidebar button + workspaces (anclada a la izquierda)
+                    RowLayout {
+                        anchors { left: parent.left; leftMargin: 10; verticalCenter: parent.verticalCenter }
+                        spacing: 8
+
+                            BarBtn {
+                                icon: "󱄅"
+                                iconColor: (launchMa.containsMouse || LeftSidebarState.visible) ? Theme.accent : Theme.fg
+                                Item {
+                                    anchors.fill: parent
+                                    MouseArea {
+                                        id: launchMa
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        onContainsMouseChanged: LeftSidebarState.btnCount += containsMouse ? 1 : -1
+                                        onClicked: LeftSidebarState.toggle()
+                                    }
+                                }
+                            }
+
+                            // Workspaces: liquid-drop pill jumping between capsules
+                            Rectangle {
+                                id: wsPill
+                                implicitWidth: wsRow.implicitWidth + 14
+                                implicitHeight: 34
+                                color: "transparent"
+                                clip: true
+                                Layout.alignment: Qt.AlignVCenter
+
+                                property int wsW: 30
+                                property int wsWf: 46
+                                property int wsGap: 6
+
+                                property int dropIndex: -1
+                                property real dropCX: {
+                                    if (dropIndex < 0) return -60
+                                    let cx = wsRow.x
+                                    for (let j = 0; j < dropIndex; j++) {
+                                        const s = wsRep.itemAt(j)
+                                        if (!s) return cx
+                                        cx += (s.focused ? wsWf : wsW) + wsGap
+                                    }
+                                    const cur = wsRep.itemAt(dropIndex)
+                                    return cx + ((cur && cur.focused ? wsWf : wsW) / 2)
+                                }
+
+                                function focusSlot(i) {
+                                    if (dropIndex === i) return
+                                    const oldCX = dropIndex >= 0 ? dropCX : -60
+                                    const newCX = (() => {
+                                        dropIndex = i
+                                        return dropCX
+                                    })()
+                                    if (newCX > oldCX) drop.travelDir = 1
+                                    else if (newCX < oldCX) drop.travelDir = -1
+                                    drop.revving = true
+                                    revT.restart()
+                                    if (!drop.primed) { drop.primed = true; return }
+                                    if (Math.abs(wsPill.dropCX - newCX) < 1.5) return
+                                    squashAnim.restart()
+                                    dropTrail.opacity = 0.7
+                                    trailFade.restart()
+                                    ripple.spawn()
+                                }
+
+                                MouseArea {
+                                    anchors.fill: parent
+                                    acceptedButtons: Qt.NoButton
+                                    onWheel: (wheel) => {
+                                        if (wheel.angleDelta.y > 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e-1" })')
+                                        else if (wheel.angleDelta.y < 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e+1" })')
+                                    }
+                                }
+
+                                RowLayout {
+                                    id: wsRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    Repeater {
+                                        id: wsRep
+                                        model: [1, 2, 3, 4, 5]
+                                        Item {
+                                            id: wsSlot
+                                            required property int index
+                                            required property int modelData
+                                            property int wsId: modelData
+                                            property bool focused: false
+                                            property bool occupied: false
+
+                                            implicitWidth: focused ? wsPill.wsWf : wsPill.wsW
+                                            implicitHeight: 24
+                                            Layout.alignment: Qt.AlignVCenter
+
+                                            Behavior on implicitWidth {
+                                                NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.35 }
+                                            }
+
+                                            Timer {
+                                                interval: 150
+                                                running: true
+                                                repeat: true
+                                                triggeredOnStart: true
+                                                onTriggered: {
+                                                    wsSlot.focused = (Hyprland.focusedWorkspace?.id === wsSlot.wsId)
+                                                    let occ = false
+                                                    let wss = Hyprland.workspaces?.values || Hyprland.workspaces || []
+                                                    for (let i = 0; i < wss.length; i++) {
+                                                        if (wss[i].id === wsSlot.wsId) occ = true
+                                                    }
+                                                    wsSlot.occupied = occ
+                                                }
+                                            }
+
+                                            // Corazón Minecraft: rojo = ocupado, molde vacío = libre.
+                                            // Sin fondo/círculo detrás del corazón.
+                                            HeartIcon {
+                                                visible: !wsSlot.focused
+                                                anchors.centerIn: parent
+                                                width: 27
+                                                height: 27
+                                                full: wsSlot.occupied
+                                                opacity: wsMa.containsMouse ? 1 : 0.75
+                                                scale: wsMa.containsMouse ? 1.12 : 1.0
+                                                Behavior on opacity { NumberAnimation { duration: 150 } }
+                                                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
+                                            }
+
+                                            MouseArea {
+                                                id: wsMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: Hyprland.dispatch('hl.dsp.focus({ workspace = ' + wsSlot.wsId + ' })')
+                                                onWheel: (wheel) => {
+                                                    if (wheel.angleDelta.y > 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e-1" })')
+                                                    else if (wheel.angleDelta.y < 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e+1" })')
+                                                }
+                                            }
+
+                                            onFocusedChanged: {
+                                                if (!focused) return
+                                                wsPill.focusSlot(index)
+                                            }
+                                        }
+                                    }
+                                }
+
+                                // Trail (rastro que se desvanece)
+                                Rectangle {
+                                    id: dropTrail
+                                    z: 0
+                                    x: wsPill.dropCX - width / 2
+                                    y: wsRow.y + (wsRow.height - height) / 2
+                                    width: 16
+                                    height: 8
+                                    radius: 4
+                                    color: Theme.gold
+                                    opacity: 0
+
+                                    Behavior on x { NumberAnimation { duration: 520; easing.type: Easing.OutQuad } }
+
+                                    NumberAnimation { id: trailFade; target: dropTrail; property: "opacity"; to: 0; duration: 420; easing.type: Easing.InQuad }
+                                }
+
+                                // Active heart: jumps to the focused slot
+                                Item {
+                                    id: drop
+                                    z: 1
+                                    property bool primed: false
+                                    property int travelDir: 1
+                                    property bool revving: false
+                                    x: wsPill.dropCX - width / 2
+                                    y: wsRow.y + (wsRow.height - height) / 2
+                                    width: 27
+                                    height: 27
+                                    opacity: wsPill.dropIndex >= 0 ? 1 : 0
+
+                                    Behavior on x { enabled: drop.primed; NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                                    Behavior on opacity { NumberAnimation { duration: 200 } }
+
+                                    transform: Scale {
+                                        id: dropScale
+                                        origin.x: drop.width / 2
+                                        origin.y: drop.height / 2
+                                        xScale: 1
+                                        yScale: 1
+                                    }
+
+                                    Timer {
+                                        id: revT
+                                        interval: 620
+                                        onTriggered: drop.revving = false
+                                    }
+
+                                    // Corazón que salta al workspace enfocado
+                                    Item {
+                                        id: heartFly
+                                        anchors.centerIn: parent
+
+                                        HeartIcon {
+                                            anchors.centerIn: parent
+                                            width: 27
+                                            height: 27
+                                            full: true
+                                            heartColor: Theme.gold
+                                            shineColor: Qt.lighter(Theme.gold, 1.5)
+                                            shadeColor: Qt.darker(Theme.gold, 1.3)
+                                        }
+                                    }
+                                }
+
+                                // Squash and stretch while traveling and landing
+                                SequentialAnimation {
+                                    id: squashAnim
+                                    running: false
+                                    ParallelAnimation {
+                                        NumberAnimation { target: dropScale; property: "xScale"; to: 1.35; duration: 260; easing.type: Easing.InQuad }
+                                        NumberAnimation { target: dropScale; property: "yScale"; to: 0.72; duration: 260; easing.type: Easing.InQuad }
+                                    }
+                                    ParallelAnimation {
+                                        NumberAnimation { target: dropScale; property: "xScale"; to: 0.82; duration: 110; easing.type: Easing.OutQuad }
+                                        NumberAnimation { target: dropScale; property: "yScale"; to: 1.18; duration: 110; easing.type: Easing.OutQuad }
+                                    }
+                                    NumberAnimation { target: dropScale; property: "xScale"; to: 1; duration: 240; easing.type: Easing.OutElastic }
+                                    NumberAnimation { target: dropScale; property: "yScale"; to: 1; duration: 240; easing.type: Easing.OutElastic }
+                                }
+
+                                // Ripple on landing
+                                Rectangle {
+                                    id: ripple
+                                    z: 0
+                                    x: wsPill.dropCX - width / 2
+                                    y: wsRow.y + (wsRow.height - height) / 2
+                                    width: wsPill.wsWf + 4
+                                    height: 24
+                                    radius: 12
+                                    color: "transparent"
+                                    border.width: 2
+                                    border.color: Qt.rgba(Theme.gold.r, Theme.gold.g, Theme.gold.b, 0.9)
+                                    opacity: 0
+
+                                    transform: Scale {
+                                        id: rippleScale
+                                        origin.x: ripple.width / 2
+                                        origin.y: ripple.height / 2
+                                        xScale: 0.45
+                                        yScale: 0.45
+                                    }
+
+                                    SequentialAnimation {
+                                        id: splashAnim
+                                        running: false
+                                        PauseAnimation { duration: 200 }
+                                        ParallelAnimation {
+                                            NumberAnimation { target: ripple; property: "opacity"; to: 0; duration: 380; easing.type: Easing.OutQuad }
+                                            NumberAnimation { target: rippleScale; property: "xScale"; to: 1.8; duration: 380; easing.type: Easing.OutQuad }
+                                            NumberAnimation { target: rippleScale; property: "yScale"; to: 1.8; duration: 380; easing.type: Easing.OutQuad }
+                                        }
+                                    }
+
+                                    function spawn() {
+                                        rippleScale.xScale = 0.45
+                                        rippleScale.yScale = 0.45
+                                        ripple.opacity = 0.6
+                                        splashAnim.restart()
+                                    }
+                                }
+                            }
+                        }
+
+                        // ═══ Center zone: date + clock -> calendar ═══
+                        // Pill centrada en el centro EXACTO de la barra (independiente
+                        // del ancho de las zonas izquierda y derecha)
+                        Rectangle {
+                            id: clockPill
+                            implicitWidth: clockContent.implicitWidth + 28
+                            implicitHeight: 34
+                            color: "transparent"
+                            anchors.centerIn: parent
+
+                            RowLayout {
+                                id: clockContent
+                                anchors.centerIn: parent
+                                spacing: 10
+
+                                Text {
+                                    text: Clock.dayShort
+                                    color: Theme.fgDim
+                                    font.family: Theme.font
+                                    font.pixelSize: 12
+                                }
+                                Rectangle { width: 1; height: 14; color: Theme.borderSep }
+                                Text {
+                                    text: Clock.time
+                                    color: Theme.fg
+                                    font.family: Theme.font
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                }
+
+                                Rectangle {
+                                    visible: UIState.recording
+                                    width: 8; height: 8; radius: 4
+                                    color: Theme.rose
+                                    SequentialAnimation on opacity {
+                                        running: UIState.recording
+                                        loops: Animation.Infinite
+                                        NumberAnimation { to: 0.25; duration: 600 }
+                                        NumberAnimation { to: 1.0; duration: 600 }
+                                    }
+                                }
+                            }
+
+                            MouseArea {
+                                id: clockMa
+                                anchors.fill: parent
+                                hoverEnabled: true
+                                cursorShape: Qt.PointingHandCursor
+                                onContainsMouseChanged: CalendarState.btnCount += containsMouse ? 1 : -1
+                            }
+                        }
+
+                        // ── Carrusel de alertas: centrado en el hueco entre reloj y tray ──
+                        AlertCapsule {
+                            id: alertCapsule
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            readonly property real clockRight: clockPill.x + clockPill.width
+                            readonly property real gapW: Math.max(0, rightZone.x - clockRight)
+
+                            width: Math.min(300, Math.max(0, gapW - 16))
+                            x: clockRight + (gapW - width) / 2
+                        }
+
+                        // Right zone: tray + volume + battery + RightSidebar button (anclada a la derecha)
+                        RowLayout {
+                            id: rightZone
+                            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                            spacing: 8
+
+                            // 1. System tray
+                            Rectangle {
+                                visible: SystemTray.items.values.length > 0
+                                implicitWidth: trayRow.implicitWidth + 16
+                                implicitHeight: 34
+                                color: "transparent"
+
+                                RowLayout {
+                                    id: trayRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: SystemTray.items
+                                        Rectangle {
+                                            id: trayItem
+                                            required property SystemTrayItem modelData
+                                            required property int index
+
+                                            // Hide duplicates (same id as an earlier item) and iconless items
+                                            readonly property bool isDuplicate: {
+                                                const items = SystemTray.items.values
+                                                for (let i = 0; i < index; i++) {
+                                                    if (items[i].id === modelData.id) return true
+                                                }
+                                                return false
+                                            }
+
+                                            visible: !isDuplicate && modelData.icon !== ""
+                                            width: 24; height: 24; radius: 12
+                                            color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
+
+                                            // Uncomment to debug what Steam registers
+                                            // Component.onCompleted: console.log("TRAY:", modelData.id, "|", modelData.title, "|", modelData.icon)
+
+                                            Image {
+                                                anchors.centerIn: parent
+                                                width: 18; height: 18
+                                                source: modelData.icon
+                                                smooth: true
+                                            }
+                                            MouseArea {
+                                                id: trayMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: (mouse) => {
+                                                    if (mouse.button === Qt.LeftButton) {
+                                                        if (modelData.onlyMenu && modelData.hasMenu)
+                                                            trayMenu.openFor(modelData.menu, trayItem)
+                                                        else
+                                                            modelData.activate()
+                                                    } else if (mouse.button === Qt.MiddleButton) {
+                                                        modelData.secondaryActivate()
+                                                    } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
+                                                        trayMenu.openFor(modelData.menu, trayItem)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                            // 2. Taskbar: open windows (app icons)
+                            Rectangle {
+                                visible: win.groupedWindows.length > 0
+                                implicitWidth: taskRow.implicitWidth + 16
+                                implicitHeight: 34
+                                color: "transparent"
+
+                                RowLayout {
+                                    id: taskRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: win.groupedWindows
+                                        Rectangle {
+                                            id: taskItem
+                                            required property var modelData
+                                            property var group: modelData
+                                            property bool groupActive: {
+                                                const a = Hyprland.activeToplevel
+                                                if (!a) return false
+                                                for (let i = 0; i < group.windows.length; i++)
+                                                    if (group.windows[i].address === a.address) return true
+                                                return false
+                                            }
+
+                                            readonly property string iconName: {
+                                                const names = [group.appId, String(group.appId).toLowerCase()]
+                                                for (let i = 0; i < names.length; i++) {
+                                                    if (names[i] && Quickshell.hasThemeIcon(names[i]))
+                                                        return names[i]
+                                                }
+                                                return ""
+                                            }
+
+                                            width: 24; height: 24; radius: 12
+                                            color: (taskMa.containsMouse || groupActive)
+                                                ? Theme.bgCardHover
+                                                : "transparent"
+
+                                            Behavior on color { ColorAnimation { duration: 150 } }
+
+                                            Image {
+                                                visible: taskItem.iconName !== ""
+                                                anchors.centerIn: parent
+                                                width: 16; height: 16
+                                                source: taskItem.iconName !== ""
+                                                    ? Quickshell.iconPath(taskItem.iconName)
+                                                    : ""
+                                                smooth: true
+                                            }
+
+                                            // Fallback cuando la app no tiene icono en el tema:
+                                            // muestra su inicial en vez del cuadradito rosa/negro.
+                                            Text {
+                                                visible: taskItem.iconName === ""
+                                                anchors.centerIn: parent
+                                                text: String(group.appId).replace(/^@/, "").charAt(0).toUpperCase() || "?"
+                                                color: Theme.fgDim
+                                                font.family: Theme.font
+                                                font.pixelSize: 10
+                                                font.bold: true
+                                            }
+
+                                            Rectangle {
+                                                visible: groupActive
+                                                anchors.bottom: parent.bottom
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                anchors.bottomMargin: 1
+                                                width: 4; height: 4; radius: 2
+                                                color: Theme.accent
+                                            }
+
+                                            Rectangle {
+                                                id: taskBadge
+                                                visible: group.windows.length > 1
+                                                anchors.top: parent.top
+                                                anchors.right: parent.right
+                                                anchors.topMargin: -3
+                                                anchors.rightMargin: -3
+                                                width: Math.max(14, badgeLabel.implicitWidth + 6)
+                                                height: 14
+                                                radius: 7
+                                                color: Theme.accent
+                                                border.width: 0
+
+                                                Text {
+                                                    id: badgeLabel
+                                                    anchors.centerIn: parent
+                                                    text: group.windows.length
+                                                    color: "#0a0a0f"
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 8
+                                                    font.bold: true
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                id: taskMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: {
+                                                    const wins = group.windows
+                                                    if (wins.length === 0) return
+                                                    let best = wins[0]
+                                                    let bestTime = -1
+                                                    for (let i = 0; i < wins.length; i++) {
+                                                        const t = wins[i]
+                                                        const time = win.focusOrder[t.address] || 0
+                                                        if (time > bestTime) { bestTime = time; best = t }
+                                                    }
+                                                    if (best.wayland) best.wayland.activate()
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            // 3. Fila única: batería + volumen + red + bluetooth + engranaje
+                            Rectangle {
+                                id: sysCapsule
+                                implicitWidth: sysRow.implicitWidth + 20
+                                implicitHeight: 34
+                                color: "transparent"
+
+                                RowLayout {
+                                    id: sysRow
+                                    anchors.centerIn: parent
+                                    spacing: 12
+
+                                    // Batería (tanque de agua animado, sin marco propio)
+                                    BatteryCapsule {
+                                        framed: false
+                                        visible: System.hasBattery
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    // Volumen: hover despliega su panel individual,
+                                    // clic silencia y la rueda ajusta
+                                    VolumeCapsule {
+                                        state: VolumePanelState
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    // Wi-Fi: al pasar el cursor se abre su panel individual
+                                    PanelIcon {
+                                        state: WifiPanelState
+                                        icon: System.netType === "ethernet" ? "󰈀"
+                                            : (System.netType === "wifi" ? "󰤨" : "󰤭")
+                                        iconColor: System.netType === "offline" ? Theme.fgMute : Theme.accent
+                                        iconActiveColor: Theme.foam
+                                        active: WifiPanelState.open
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    // Bluetooth: al pasar el cursor se abre su panel individual
+                                    PanelIcon {
+                                        state: BluetoothPanelState
+                                        icon: System.btAvailable && System.btPowered ? "󰂯" : "󰂲"
+                                        iconColor: System.btAvailable && System.btPowered ? Theme.accent : Theme.fgMute
+                                        iconActiveColor: Theme.accent
+                                        active: BluetoothPanelState.open
+                                        Layout.alignment: Qt.AlignVCenter
+                                    }
+
+                                    // Engranaje: entrada a RightSidebar (hover o clic)
+                                    Item {
+                                        width: 24; height: 24
+                                        Layout.alignment: Qt.AlignVCenter
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "󰒓"
+                                            font.family: Theme.font
+                                            font.pixelSize: 15
+                                            color: (rightMa.containsMouse || RightSidebarState.visible)
+                                                ? Theme.accent : Theme.fg
+                                            Behavior on color { ColorAnimation { duration: 150 } }
+                                        }
+
+                                        MouseArea {
+                                            id: rightMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onContainsMouseChanged: RightSidebarState.btnCount += containsMouse ? 1 : -1
+                                            onClicked: RightSidebarState.toggle()
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                }
+            }
+        }
+    }
+}
