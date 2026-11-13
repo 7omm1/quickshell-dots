@@ -65,6 +65,20 @@ Manual install: put this repo in `~/.config/quickshell`, make sure the
 requirements above are met, and start `quickshell` (or add
 `exec-once = quickshell` to your Hyprland config).
 
+## Updating
+
+If `~/.config/quickshell` is a git clone of this repo (recommended), update
+in place; quickshell hot-reloads the changes:
+
+```bash
+cd ~/.config/quickshell
+git pull
+```
+
+Switching from a different existing config: run `./install.sh` again. It
+backs up the old folder to `quickshell.backup.<date>` before copying, and
+offers to stop and restart quickshell so it never breaks mid-copy.
+
 ## IPC
 
 Control the shell with `qs ipc call shell <function>`:

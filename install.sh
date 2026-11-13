@@ -178,6 +178,37 @@ install_font() {
 
 install_config() {
     echo ""
+
+    # If the config dir IS this repo and it is a git clone, just pull:
+    # quickshell hot-reloads the changes and nothing needs to be restarted.
+    if [ "$SCRIPT_DIR" = "$CONFIG_DIR" ] && git -C "$CONFIG_DIR" remote get-url origin &>/dev/null; then
+        info "Configuration folder is a git clone; updating it with git pull"
+        if git -C "$CONFIG_DIR" pull --ff-only; then
+            success "Configuration updated (quickshell hot-reloads the changes)"
+        else
+            warn "git pull failed; resolve it manually with git in $CONFIG_DIR"
+        fi
+        return 0
+    fi
+
+    # Replacing files under a running quickshell makes it reload repeatedly
+    # and often error mid-copy. Offer to stop it and restart after.
+    local shell_running=0
+    if pgrep -x quickshell &>/dev/null || pgrep -x ".quickshell-wrapped" &>/dev/null; then
+        shell_running=1
+        warn "Quickshell is running; it may reload or error while files are replaced"
+        read -rp "Stop quickshell for the install and restart it after? [Y/n] " answer
+        answer="${answer:-Y}"
+        if [[ "$answer" =~ ^[Yy]$ ]]; then
+            pkill -x quickshell 2>/dev/null || true
+            pkill -x ".quickshell-wrapped" 2>/dev/null || true
+            sleep 0.5
+            success "Quickshell stopped"
+        else
+            shell_running=2
+        fi
+    fi
+
     if [ -d "$CONFIG_DIR" ] && [ "$SCRIPT_DIR" != "$CONFIG_DIR" ] && [ -n "$(ls -A "$CONFIG_DIR" 2>/dev/null)" ]; then
         warn "Existing configuration found at $CONFIG_DIR"
         read -rp "Back it up and overwrite? [Y/n] " answer
@@ -199,6 +230,15 @@ install_config() {
         cp -r "$SCRIPT_DIR"/. "$CONFIG_DIR/"
         rm -rf "$CONFIG_DIR/.git"
         success "Configuration installed to $CONFIG_DIR"
+    fi
+
+    if [ "$shell_running" = "1" ]; then
+        if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+            nohup quickshell >/dev/null 2>&1 &
+            success "Quickshell restarted"
+        else
+            warn "No Wayland session detected; run 'quickshell' inside your session"
+        fi
     fi
 }
 
