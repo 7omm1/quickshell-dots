@@ -58,8 +58,6 @@ Scope {
                 readonly property real fullH: contentCol.implicitHeight + 28
 
                 property real progress: 0
-                property bool outputExpanded: false
-                property bool inputExpanded: false
 
                 x: parent.width - width - rightGap
                 y: 0
@@ -71,16 +69,6 @@ Scope {
                 Behavior on height {
                     enabled: panel.progress === 1
                     NumberAnimation { duration: 170; easing.type: Easing.OutCubic }
-                }
-
-                Connections {
-                    target: VolumePanelState
-                    function onOpenChanged() {
-                        if (!VolumePanelState.open) {
-                            panel.outputExpanded = false
-                            panel.inputExpanded = false
-                        }
-                    }
                 }
 
                 Binding {
@@ -229,46 +217,8 @@ Scope {
                                     font.letterSpacing: 0.5
                                 }
 
-                                Item {
-                                    Layout.fillWidth: true
-                                    implicitHeight: 26
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        spacing: 8
-
-                                        Text {
-                                            text: Audio.iconFor(Audio.output)
-                                            color: Theme.foam
-                                            font.family: Theme.font
-                                            font.pixelSize: 14
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: Audio.outputName
-                                            color: Theme.fg
-                                            font.family: Theme.font
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            text: panel.outputExpanded ? "󰅃" : "󰅀"
-                                            color: Theme.fgMute
-                                            font.family: Theme.font
-                                            font.pixelSize: 12
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: panel.outputExpanded = !panel.outputExpanded
-                                    }
-                                }
-
                                 Text {
-                                    visible: Audio.outputs.length === 0
+                                    visible: Audio.outputs.length === 0 && Audio.profileEntries.length === 0
                                     Layout.fillWidth: true
                                     wrapMode: Text.WordWrap
                                     text: "No se encontraron dispositivos de salida."
@@ -279,7 +229,7 @@ Scope {
 
                                 Flickable {
                                     id: outScroll
-                                    visible: panel.outputExpanded && Audio.outputs.length > 0
+                                    visible: Audio.outputs.length > 0 || Audio.profileEntries.length > 0
                                     Layout.fillWidth: true
                                     implicitHeight: Math.min(190, outList.implicitHeight + 2)
                                     contentWidth: width
@@ -292,6 +242,8 @@ Scope {
                                         width: outScroll.width
                                         spacing: 1
 
+                                        // Sinks reales de PipeWire (todos los que
+                                        // estén conectados: HDMI, Bluetooth, etc.)
                                         Repeater {
                                             model: Audio.outputs
 
@@ -300,7 +252,7 @@ Scope {
                                                 readonly property bool active: Audio.isDefaultOutput(modelData)
 
                                                 Layout.fillWidth: true
-                                                implicitHeight: 30
+                                                implicitHeight: 38
                                                 radius: Theme.radiusSm
                                                 color: outRowMa.containsMouse ? Theme.bgCardHover
                                                     : (active ? Theme.bgSurface : "transparent")
@@ -313,21 +265,34 @@ Scope {
 
                                                     Text {
                                                         text: Audio.iconFor(modelData)
-                                                        color: parent.parent.active ? Theme.foam : Theme.fgMute
+                                                        color: active ? Theme.foam : Theme.fgMute
                                                         font.family: Theme.font
                                                         font.pixelSize: 13
                                                     }
-                                                    Text {
+                                                    ColumnLayout {
                                                         Layout.fillWidth: true
-                                                        text: Audio.displayName(modelData)
-                                                        color: parent.parent.active ? Theme.fg : Theme.fgDim
-                                                        font.family: Theme.font
-                                                        font.pixelSize: 11
-                                                        font.bold: parent.parent.active
-                                                        elide: Text.ElideRight
+                                                        spacing: 0
+
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: Audio.displayName(modelData)
+                                                            color: active ? Theme.fg : Theme.fgDim
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 11
+                                                            font.bold: active
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.name || ""
+                                                            color: Theme.fgMute
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 9
+                                                            elide: Text.ElideRight
+                                                        }
                                                     }
                                                     Text {
-                                                        visible: parent.parent.active
+                                                        visible: active
                                                         text: "󰄬"
                                                         color: Theme.foam
                                                         font.family: Theme.font
@@ -341,6 +306,68 @@ Scope {
                                                     hoverEnabled: true
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: Audio.setDefaultOutput(modelData)
+                                                }
+                                            }
+                                        }
+
+                                        // Salidas que existen en otro perfil de la
+                                        // tarjeta (ej. parlantes en laptops SOF donde
+                                        // audífonos y parlantes son perfiles
+                                        // excluyentes). Se listan como un dispositivo
+                                        // más: al elegirlas se cambia el perfil y
+                                        // quedan como sink normal de la lista.
+                                        Repeater {
+                                            model: Audio.profileEntries
+
+                                            delegate: Rectangle {
+                                                required property var modelData
+
+                                                Layout.fillWidth: true
+                                                implicitHeight: 38
+                                                radius: Theme.radiusSm
+                                                color: profRowMa.containsMouse ? Theme.bgCardHover : "transparent"
+
+                                                RowLayout {
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 7
+                                                    anchors.rightMargin: 7
+                                                    spacing: 8
+
+                                                    Text {
+                                                        text: Audio.iconFor({ properties: {}, description: modelData.label, name: "", isSink: true })
+                                                        color: Theme.fgMute
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 13
+                                                    }
+                                                    ColumnLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 0
+
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.label
+                                                            color: Theme.fgDim
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 11
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.profile
+                                                            color: Theme.fgMute
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 9
+                                                            elide: Text.ElideRight
+                                                        }
+                                                    }
+                                                }
+
+                                                MouseArea {
+                                                    id: profRowMa
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: Audio.setCardProfile(modelData)
                                                 }
                                             }
                                         }
@@ -401,44 +428,6 @@ Scope {
                                     font.letterSpacing: 0.5
                                 }
 
-                                Item {
-                                    Layout.fillWidth: true
-                                    implicitHeight: 26
-
-                                    RowLayout {
-                                        anchors.fill: parent
-                                        spacing: 8
-
-                                        Text {
-                                            text: Audio.microphoneIcon(false)
-                                            color: Theme.iris
-                                            font.family: Theme.font
-                                            font.pixelSize: 14
-                                        }
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: Audio.inputName
-                                            color: Theme.fg
-                                            font.family: Theme.font
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                            elide: Text.ElideRight
-                                        }
-                                        Text {
-                                            text: panel.inputExpanded ? "󰅃" : "󰅀"
-                                            color: Theme.fgMute
-                                            font.family: Theme.font
-                                            font.pixelSize: 12
-                                        }
-                                    }
-
-                                    MouseArea {
-                                        anchors.fill: parent
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: panel.inputExpanded = !panel.inputExpanded
-                                    }
-                                }
-
                                 Text {
                                     visible: Audio.inputs.length === 0
                                     Layout.fillWidth: true
@@ -451,7 +440,7 @@ Scope {
 
                                 Flickable {
                                     id: inScroll
-                                    visible: panel.inputExpanded && Audio.inputs.length > 0
+                                    visible: Audio.inputs.length > 0
                                     Layout.fillWidth: true
                                     implicitHeight: Math.min(190, inList.implicitHeight + 2)
                                     contentWidth: width
@@ -472,7 +461,7 @@ Scope {
                                                 readonly property bool active: Audio.isDefaultInput(modelData)
 
                                                 Layout.fillWidth: true
-                                                implicitHeight: 30
+                                                implicitHeight: 38
                                                 radius: Theme.radiusSm
                                                 color: inRowMa.containsMouse ? Theme.bgCardHover
                                                     : (active ? Theme.bgSurface : "transparent")
@@ -485,21 +474,34 @@ Scope {
 
                                                     Text {
                                                         text: "󰍬"
-                                                        color: parent.parent.active ? Theme.iris : Theme.fgMute
+                                                        color: active ? Theme.iris : Theme.fgMute
                                                         font.family: Theme.font
                                                         font.pixelSize: 13
                                                     }
-                                                    Text {
+                                                    ColumnLayout {
                                                         Layout.fillWidth: true
-                                                        text: Audio.displayName(modelData)
-                                                        color: parent.parent.active ? Theme.fg : Theme.fgDim
-                                                        font.family: Theme.font
-                                                        font.pixelSize: 11
-                                                        font.bold: parent.parent.active
-                                                        elide: Text.ElideRight
+                                                        spacing: 0
+
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: Audio.displayName(modelData)
+                                                            color: active ? Theme.fg : Theme.fgDim
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 11
+                                                            font.bold: active
+                                                            elide: Text.ElideRight
+                                                        }
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.name || ""
+                                                            color: Theme.fgMute
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 9
+                                                            elide: Text.ElideRight
+                                                        }
                                                     }
                                                     Text {
-                                                        visible: parent.parent.active
+                                                        visible: active
                                                         text: "󰄬"
                                                         color: Theme.iris
                                                         font.family: Theme.font

@@ -1,5 +1,6 @@
 pragma Singleton
 import Quickshell
+import Quickshell.Io
 import Quickshell.Services.Pipewire
 import QtQuick
 
@@ -60,6 +61,130 @@ Singleton {
         return list
     }
 
+    // ── Perfiles de tarjeta (UCM) ─────────────────────────────────────
+    // En varias laptops (Intel SOF/SoundWire) los parlantes y los audífonos
+    // viven en perfiles excluyentes de la tarjeta: al enchufar audífonos el
+    // nodo de Speaker desaparece de PipeWire y no queda forma de volver a los
+    // parlantes sin cambiar el perfil. Se escanea `pactl list cards` para
+    // exponer esas salidas como pseudo-dispositivos en el panel.
+    property var cardData: []
+
+    // Tras cambiar de perfil, el nuevo sink puede tardar en aparecer; si el
+    // nombre coincide con este token se selecciona como salida por defecto.
+    property string pendingDefaultToken: ""
+
+    // Snapshot reactivo de los nodos: cada cambio (enchufar/desenchufar) re
+    // lanza el escaneo de tarjetas, con un pequeño debounce.
+    readonly property var _nodeValues: Pipewire.nodes.values
+
+    Timer {
+        id: rescanDebounce
+        interval: 300
+        onTriggered: cardScan.running = true
+    }
+
+    on_NodeValuesChanged: rescanDebounce.restart()
+
+    Process {
+        id: cardScan
+        command: ["sh", "-c", "LC_ALL=C pactl list cards"]
+        // OJO: streamFinished() no pasa argumentos; el texto se lee con .text
+        stdout: StdioCollector {
+            onStreamFinished: root.parseCards(text)
+        }
+    }
+
+    Component.onCompleted: {
+        cardScan.running = true
+        disableAutoMute()
+    }
+
+    function parseCards(text) {
+        const cards = []
+        let cur = null
+        const lines = String(text).split("\n")
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i]
+            const nm = line.match(/^\tName: (\S+)/)
+            if (nm) {
+                cur = { name: nm[1], active: "", profiles: [] }
+                cards.push(cur)
+                continue
+            }
+            if (!cur) continue
+            const act = line.match(/^\tActive Profile: (.+)$/)
+            if (act) { cur.active = act[1]; continue }
+            // Línea de perfil: "\t\t<nombre>: <desc> (destinos: N, ...)". Se
+            // ignoran los puertos ("[Out] ...") y perfiles sin salidas.
+            const prof = line.match(/^\t\t([^\t\[:]+): .*\((?:destinos|sinks): (\d+)/)
+            if (prof && parseInt(prof[2]) > 0) cur.profiles.push(prof[1])
+        }
+        root.cardData = cards
+    }
+
+    // Salidas que existen en otro perfil de la tarjeta y que no están
+    // expuestas ahora como sinks (el clásico Speaker ↔ Headphones de UCM).
+    readonly property var profileEntries: {
+        const list = []
+        const sinkNames = []
+        for (let i = 0; i < outputs.length; i++) {
+            const n = outputs[i]
+            sinkNames.push(String(n.description || n.nickname || n.name || "").toLowerCase())
+        }
+        for (let c = 0; c < cardData.length; c++) {
+            const card = cardData[c]
+            for (let p = 0; p < card.profiles.length; p++) {
+                const prof = card.profiles[p]
+                if (prof === card.active) continue
+                const m = prof.match(/\(([^)]*)\)/)
+                if (!m) continue
+                // Solo dispositivos de salida reales (no HDMI, que siempre
+                // existe como sink cuando está disponible, ni micrófonos).
+                const tokens = m[1].split(",").map(t => t.trim()).filter(t =>
+                    t.length > 0 && t.indexOf("Mic") !== 0 && t.indexOf("HDMI") !== 0
+                    && t.indexOf("DisplayPort") !== 0)
+                for (let t = 0; t < tokens.length; t++) {
+                    const tok = tokens[t].toLowerCase()
+                    const exists = sinkNames.some(n => n.indexOf(tok) !== -1)
+                    if (!exists) {
+                        list.push({ card: card.name, profile: prof,
+                                    label: root.friendlyName(tokens[t]),
+                                    token: tokens[t] })
+                        break // una sola entrada por perfil
+                    }
+                }
+            }
+        }
+        return list
+    }
+
+    function friendlyName(token) {
+        const t = token.toLowerCase()
+        if (t.indexOf("speaker") !== -1) return "Altavoces de la laptop"
+        if (t.indexOf("headphone") !== -1 || t.indexOf("headset") !== -1) return "Audífonos"
+        return token
+    }
+
+    function setCardProfile(entry) {
+        if (!entry || !entry.card || !entry.profile) return
+        // Token crudo (Speaker/Headphones) para reconocer el sink nuevo,
+        // la descripción del nodo viene en inglés.
+        pendingDefaultToken = entry.token || ""
+        Quickshell.execDetached(["pactl", "set-card-profile", entry.card, entry.profile])
+        disableAutoMute()
+    }
+
+    // Algunos codecs HDA (ej. Realtek ALC256) silencian los parlantes
+    // automáticamente al insertar el jack de audífonos ("Auto-Mute Mode").
+    // Eso impide alternar parlantes/audífonos desde el panel sin
+    // desenchufar nada: se desactiva en todas las tarjetas.
+    function disableAutoMute() {
+        Quickshell.execDetached(["sh", "-c",
+            "AM=$(command -v amixer || find /nix/store -maxdepth 3 -path '*alsa-utils*/bin/amixer' 2>/dev/null | head -1); "
+            + "[ -n \"$AM\" ] || exit 0; "
+            + "for c in /proc/asound/card[0-9]*; do \"$AM\" -c \"${c##*/card}\" sset 'Auto-Mute Mode' Disabled >/dev/null 2>&1; done"])
+    }
+
     // ── Utilidades de presentación ──────────────────────────────────
     function displayName(node) {
         if (!node) return "Dispositivo"
@@ -73,7 +198,8 @@ Singleton {
 
         if (icon.indexOf("headphone") !== -1 || icon.indexOf("headset") !== -1
                 || desc.indexOf("headphone") !== -1 || desc.indexOf("headset") !== -1
-                || desc.indexOf("auricular") !== -1)
+                || desc.indexOf("auricular") !== -1
+                || desc.indexOf("audifono") !== -1 || desc.indexOf("audífono") !== -1)
             return "󰋋"
         if (icon.indexOf("microphone") !== -1 || desc.indexOf("micro") !== -1)
             return "󰍬"
@@ -147,6 +273,26 @@ Singleton {
     function setDefaultOutput(node) {
         if (!node) return
         Pipewire.preferredDefaultAudioSink = node
+    }
+
+    // Tras un cambio de perfil (ej. audífonos → parlantes) el sink nuevo
+    // aparece poco después; se selecciona como salida por defecto apenas se
+    // ve, para que el audio migre sin tocar nada más.
+    onOutputsChanged: {
+        if (pendingDefaultToken === "") return
+        const tok = pendingDefaultToken.toLowerCase()
+        for (let i = 0; i < outputs.length; i++) {
+            const n = outputs[i]
+            const d = String(n.description || n.nickname || n.name || "").toLowerCase()
+            if (d.indexOf(tok) !== -1) {
+                pendingDefaultToken = ""
+                setDefaultOutput(n)
+                // El cambio de perfil de UCM puede restaurar el auto-mute
+                // del codec; re-aplicar cuando el sink nuevo ya está vivo.
+                disableAutoMute()
+                return
+            }
+        }
     }
 
     function setDefaultInput(node) {

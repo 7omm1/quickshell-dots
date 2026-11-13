@@ -52,7 +52,7 @@ yet — porting them needs more work than the shell itself.
 Automated (installs the font, the config and optionally the SDDM theme):
 
 ```bash
-git clone https://github.com/YOUR_USER/quickshell-dots.git
+git clone https://github.com/7omm1/quickshell-dots.git
 cd quickshell-dots
 ./install.sh
 ```
