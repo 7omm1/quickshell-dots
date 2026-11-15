@@ -2,63 +2,90 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 
+// Botón con cuerpo 3D: canto sólido inferior que da volumen (sin sombra
+// desplazada), cara que se hunde sobre ese canto al pulsar y rebote sutil
+// al soltar. Sin rellenos de colores llamativos: el tono solo aparece en
+// el icono.
 Item {
     id: root
     property string icon: ""
     property string lbl:  ""
     property bool   on:   false
     property bool   hot:  false
+    // Color del tono cuando está activado (rose si es acción crítica)
+    readonly property color tone: root.hot ? Theme.rose : Theme.foam
+    // Altura del canto inferior (volumen)
+    readonly property real depth: 5
     signal t
 
-    // Forzamos un tamaño cuadrado/proporcionado como en AGS
-    implicitWidth: 70 // <-- MODIFICADO: Antes 76. Lo ajustamos para que entren 4 columnas cómodamente.
-    implicitHeight: 64
+    implicitWidth: 76
+    implicitHeight: 66
+    transformOrigin: Item.Bottom
 
+    // ── Sombra dura desplazada abajo-izquierda (cuerpo del botón) ──
     Rectangle {
-        id: btnRect
-        anchors.fill: parent
-        anchors.margins: 2 // <-- MODIFICADO: Antes 4. Reducimos el margen interno para no perder tanta área de botón.
+        x: 0
+        y: root.depth
+        width: parent.width - root.depth
+        height: parent.height - root.depth
         radius: Theme.radiusMd
-        
-        color: root.on ?
-            (root.hot ? Qt.rgba(0.92,0.43,0.57,0.2) : Qt.rgba(0.60,0.80,0.85,0.15))
-                       : (ma.containsMouse ? Qt.rgba(1,1,1,0.08) : Qt.rgba(1,1,1,0.03))
-        
-        border.color: root.on ?
-            (root.hot ? Qt.rgba(0.92,0.43,0.57,0.5) : Qt.rgba(0.60,0.80,0.85,0.5)) 
-                              : Qt.rgba(1,1,1,0.08)
-        border.width: 1
+        color: Qt.rgba(0, 0, 0, 0.40)
+    }
 
-        // Animación suave de color
-        Behavior on color { ColorAnimation { duration: 150 } }
+    // ── Cara superior: se hunde hasta apoyarse en la sombra al pulsar ──
+    Rectangle {
+        id: face
+        x: root.depth
+        y: 0
+        width: parent.width - root.depth
+        height: parent.height - root.depth
+        radius: Theme.radiusMd
 
-        // FÍSICAS DE REBOTE
-        scale: ma.pressed ? 0.92 : (ma.containsMouse ? 1.08 : 1.0)
-        Behavior on scale { 
-            NumberAnimation { duration: 250; easing.type: Easing.OutBack }
+        transform: Translate {
+            x: faceMa.pressed ? -root.depth / 2 : 0
+            y: faceMa.pressed ? root.depth : 0
+            Behavior on x { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+            Behavior on y { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
         }
 
-        ColumnLayout { 
+        color: root.on
+            ? Qt.rgba(1, 1, 1, faceMa.containsMouse ? 0.20 : 0.15)
+            : (faceMa.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06))
+        Behavior on color { ColorAnimation { duration: 130 } }
+
+        border.color: Qt.rgba(1, 1, 1, 0.09)
+        border.width: 1
+
+        ColumnLayout {
             anchors.centerIn: parent; spacing: 4
-            Text { 
+            Text {
                 text: root.icon
-                color: root.on ? (root.hot ? Theme.accent : Theme.foam) : Theme.fgMute
+                color: root.on ? root.tone : Theme.fgMute
                 font.family: Theme.font; font.pixelSize: 20
-                Layout.alignment: Qt.AlignHCenter 
+                Layout.alignment: Qt.AlignHCenter
             }
-            Text { 
+            Text {
                 text: root.lbl
                 color: root.on ? Theme.fg : Theme.fgMute
                 font.family: Theme.font; font.pixelSize: 10; font.bold: true
-                Layout.alignment: Qt.AlignHCenter 
+                Layout.alignment: Qt.AlignHCenter
             }
         }
     }
 
-    MouseArea { 
-        id: ma
+    // Rebote "gomita" sutil al soltar
+    SequentialAnimation {
+        id: jelly
+        NumberAnimation { target: root; property: "scale"; to: 1.04; duration: 110; easing.type: Easing.OutQuad }
+        NumberAnimation { target: root; property: "scale"; to: 0.98; duration: 100; easing.type: Easing.InOutQuad }
+        NumberAnimation { target: root; property: "scale"; to: 1.0;  duration: 130; easing.type: Easing.OutBack }
+    }
+
+    MouseArea {
+        id: faceMa
         anchors.fill: parent
         hoverEnabled: true
-        onClicked: root.t() 
+        cursorShape: Qt.PointingHandCursor
+        onClicked: { jelly.restart(); root.t() }
     }
 }

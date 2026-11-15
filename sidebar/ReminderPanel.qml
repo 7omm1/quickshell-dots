@@ -628,7 +628,7 @@ Item {
                                         ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
                                         : "transparent"
                                     border.width: 1
-                                    border.color: root.repeatV === modelData[0] ? Theme.accent : Theme.borderCard
+                                    border.color: Theme.borderCard
                                     Behavior on color { ColorAnimation { duration: 120 } }
 
                                     Text {

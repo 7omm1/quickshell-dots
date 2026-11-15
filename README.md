@@ -16,7 +16,9 @@ one animated shell.
   Wi-Fi and Bluetooth flyouts
 - Left sidebar: live weather, MPRIS media player with album art, theme switcher
 - Right sidebar: system info, CPU/GPU/RAM rings, per-device audio, quick
-  controls, screen recorder
+  controls, screen recorder, capture tools, printers, accessibility,
+  projection modes, Wi-Fi casting and a session menu
+- Built-in lock screen with PAM authentication (no hyprlock/swaylock needed)
 - Full-screen launcher, notification history with severity colors, OSD
 - Wallpaper selector for `~/Pictures/Wallpapers` (images via `swww`, videos
   via `mpvpaper`)
@@ -39,6 +41,12 @@ one animated shell.
 | gpu-screen-recorder | Browser-tab recording via portal (optional) |
 | grim + swappy | Screenshots (optional) |
 | hyprsunset | Night light (optional) |
+| CUPS (`lpstat`/`lp`/`cancel`) | Printers panel (optional) |
+| system-config-printer | Printer setup button (optional) |
+| nerd-dictation | Voice interaction (optional) |
+| wvkbd / squeekboard / onboard | Virtual keyboard (optional) |
+| gnome-network-displays | Miracast / Wi-Fi casting (optional) |
+| Linux-PAM | Lock screen authentication |
 | swww / mpvpaper | Wallpapers (optional) |
 | power-profiles-daemon | Power profiles (optional) |
 | pywal | Dynamic colors (optional) |
@@ -52,7 +60,7 @@ yet — porting them needs more work than the shell itself.
 Automated (installs the font, the config and optionally the SDDM theme):
 
 ```bash
-git clone https://github.com/7omm1/quickshell-dots.git
+git clone https://github.com/7omm1/quickshell-dots
 cd quickshell-dots
 ./install.sh
 ```
@@ -87,6 +95,9 @@ Control the shell with `qs ipc call shell <function>`:
 toggleLauncher   toggleLeft     toggleRight    toggleCalendar
 toggleWallpapers toggleDnd      volUp/volDown  volMute
 brightUp/brightDown             reloadTheme
+lock             unlock         logout         restartShell
+toggleCapture    captureFullScreen             captureRegion
+captureFreehand  captureCancel  toggleTool <printers|accessibility|projection|cast>
 ```
 
 Example keybinds for `hyprland.conf`:

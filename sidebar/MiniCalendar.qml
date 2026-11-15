@@ -42,7 +42,7 @@ Item {
                 width: 62; height: 62
                 radius: Theme.radiusMd
                 color: todayMa.containsMouse ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.24) : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16)
-                border.color: Theme.accent
+                border.color: Theme.borderFocus
                 border.width: 1
                 Behavior on color { ColorAnimation { duration: 150 } }
 
@@ -150,7 +150,7 @@ Item {
                          : isSelected ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
                          : (ma.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
                     border.width: isSelected && !isToday ? 1 : 0
-                    border.color: Theme.accent
+                    border.color: Theme.borderFocus
                     Behavior on color { ColorAnimation { duration: 100 } }
 
                     Text {

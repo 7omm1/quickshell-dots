@@ -181,7 +181,7 @@ Scope {
                                             ? Theme.bgCardHover
                                             : Theme.bgCard)
                                     border.width: 1
-                                    border.color: active ? Theme.accent : Theme.borderCard
+                                    border.color: Theme.borderCard
                                     opacity: System.powerProfileAvailable ? 1 : 0.55
                                     scale: (modeMa.containsMouse && System.powerProfileAvailable) ? 1.035 : 1.0
 

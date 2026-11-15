@@ -110,7 +110,8 @@ check_compositor() {
 
 check_dependencies() {
     local required=(pactl brightnessctl nmcli)
-    local optional=(swww mpvpaper bluetoothctl powerprofilesctl wf-recorder slurp grim swappy gpu-screen-recorder hyprsunset)
+    local optional=(swww mpvpaper bluetoothctl powerprofilesctl wf-recorder slurp grim swappy gpu-screen-recorder hyprsunset
+                    lpstat system-config-printer nerd-dictation wvkbd-mobintl gnome-network-displays)
     local missing=() miss_opt=() cmd
 
     for cmd in "${required[@]}"; do

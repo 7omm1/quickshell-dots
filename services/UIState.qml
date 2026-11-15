@@ -29,6 +29,7 @@ Singleton {
     property bool dnd:        false
     property bool nightLight: false
     property bool recording:  false
+    property bool keepAwake:  false
 
     // ═══ Grabación de ventana en segundo plano (monitor virtual) ═══
     property bool   windowRecording:    false
@@ -45,6 +46,17 @@ Singleton {
 
     // ═══ Subpanel activo en RightSidebar ("none" | "wifi" | "bt" | "notifs") ═══
     property string activeSubpanel: "none"
+
+    // ═══ Herramientas del RightSidebar: "" | printers | accessibility | projection | cast ═══
+    property string toolDialog: ""
+
+    function toggleTool(name) {
+        toolDialog = (toolDialog === name) ? "" : name
+        if (toolDialog !== "") {
+            recordDialog = false
+            captureDialog = false
+        }
+    }
 
     // ═══ Notification history for control center ═══
     property var notifHistory: []
@@ -121,16 +133,89 @@ Singleton {
         runCmd(cmd)
     }
 
+    // Mantener el equipo despierto: detiene un idle daemon (hypridle/swayidle,
+    // si existiera) y sostiene un inhibidor de logind que bloquea suspensión
+    // e inactividad mientras el toggle esté activo.
+    function toggleKeepAwake() {
+        keepAwake = !keepAwake
+        if (keepAwake) {
+            runCmd('pkill -x hypridle 2>/dev/null; pkill -x swayidle 2>/dev/null; '
+                 + 'nohup systemd-inhibit --what=sleep:idle sleep infinity >/dev/null 2>&1 & true')
+        } else {
+            runCmd("pkill -f 'systemd-inhibit --what=sleep:idle' 2>/dev/null; "
+                 + "systemctl --user start hypridle.service 2>/dev/null; true")
+        }
+    }
+
     function toggleRecording() {
         if (recording) {
             stopRecording()
+        } else if (recordDialog) {
+            recordDialog = false
         } else {
             // El selector vive DENTRO del panel derecho, desplegado bajo el
             // botón "Grabar" (RecordWindow ya no es una ventana flotante).
             closeAll()
             rightOpen = true
             recordDialog = true
+            captureDialog = false
+            toolDialog = ""
         }
+    }
+
+    // ═══ Captura de pantalla: pantalla completa / región / mano alzada ═══
+    property bool captureDialog: false
+    property bool freehandCapture: false
+
+    function toggleCaptureDialog() {
+        const next = !captureDialog
+        closeAll()
+        rightOpen = true
+        captureDialog = next
+        if (next) {
+            recordDialog = false
+            toolDialog = ""
+        }
+    }
+
+    function closeCaptureDialog() {
+        captureDialog = false
+    }
+
+    function captureFullScreen() {
+        captureDialog = false
+        closeAll()
+        runCmd('sleep 0.35; grim - | swappy -f -')
+    }
+
+    function captureRegion() {
+        captureDialog = false
+        closeAll()
+        runCmd('sleep 0.35; grim -g "$(slurp)" - | swappy -f -')
+    }
+
+    function startFreehandCapture() {
+        captureDialog = false
+        closeAll()
+        freehandCapture = true
+    }
+
+    function finishFreehandCapture(gx, gy, w, h) {
+        freehandCapture = false
+        const x = Math.round(gx)
+        const y = Math.round(gy)
+        const cw = Math.round(w)
+        const ch = Math.round(h)
+        if (cw < 4 || ch < 4) return
+        runCmd('sleep 0.35; grim -g "' + x + ',' + y + ' ' + cw + 'x' + ch + '" - | swappy -f -')
+    }
+
+    // ═══ Cerrar sesión (vuelve al greeter / SDDM) ═══
+    function logout() {
+        closeAll()
+        runCmd('hyprctl eval \'hl.dispatch(hl.dsp.exit())\' 2>/dev/null '
+             + '|| loginctl terminate-session "$XDG_SESSION_ID" 2>/dev/null '
+             + '|| pkill -TERM -u "$USER" Hyprland 2>/dev/null')
     }
 
     // ═══ Grabación de pantalla (scripts/record.sh + wf-recorder) ═══

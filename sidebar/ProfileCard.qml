@@ -4,106 +4,185 @@ import QtQuick.Layouts
 import Qt5Compat.GraphicalEffects
 import "../services"
 
+// Cabecera de perfil estilo mockup: avatar circular centrado con GIF animado,
+// anillo punteado girando en sentido horario, nombre de usuario y una línea
+// con el logo de la distro (CDN público de Simple Icons) + uptime de sesión.
 Rectangle {
     id: root
-    implicitHeight: 78
-    radius: Theme.radiusLg
-    color: Theme.bgCard
-    border.color: Theme.borderCard
-    border.width: 1
+    implicitHeight: headCol.implicitHeight + 4
+    color: "transparent"
+    border.width: 0
 
-    function run(cmd) { Quickshell.execDetached(["bash", "-c", cmd]) }
-
-    RowLayout {
-        anchors { fill: parent; margins: 12 }
-        spacing: 14
-
-        Item {
-            Layout.preferredWidth: 52
-            Layout.preferredHeight: 52
-            Layout.alignment: Qt.AlignVCenter
-
-            Image {
-                id: img
-                anchors.fill: parent
-                source: System.avatar !== "" ? "file://" + System.avatar : ""
-                sourceSize: Qt.size(104, 104)
-                fillMode: Image.PreserveAspectCrop
-                asynchronous: true
-                visible: false
-            }
-            Rectangle { id: mask; anchors.fill: parent; radius: width / 2; visible: false }
-            OpacityMask { anchors.fill: parent; source: img; maskSource: mask; visible: img.status === Image.Ready }
-
-            Rectangle {
-                anchors.fill: parent
-                radius: width / 2
-                visible: img.status !== Image.Ready
-                color: Qt.rgba(1, 1, 1, 0.07)
-                border.color: Theme.borderFocus
-                border.width: 1
-                Text {
-                    anchors.centerIn: parent
-                    text: System.distroGlyph
-                    color: Theme.accent
-                    font.family: Theme.font
-                    font.pixelSize: 26
-                }
-            }
+    function hex6(c) {
+        const p = v => {
+            const s = Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)
+            return s.length < 2 ? "0" + s : s
         }
+        return p(c.r) + p(c.g) + p(c.b)
+    }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 6
+    // Slug de Simple Icons según la distro detectada (caída a Tux de Linux)
+    readonly property var slugMap: ({
+        nixos: "nixos", arch: "archlinux", debian: "debian", ubuntu: "ubuntu",
+        fedora: "fedora", gentoo: "gentoo", opensuse: "suse",
+        linuxmint: "linuxmint", manjaro: "manjaro"
+    })
+    readonly property string logoSlug: slugMap[System.distroId] || "linux"
+    // cdn.simpleicons.org sirve el SVG con el color pedido (sin "#")
+    readonly property string logoUrl: "https://cdn.simpleicons.org/" + logoSlug + "/" + hex6(Theme.accent)
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 6
+    readonly property string avatarPath: System.avatar
+    readonly property bool hasAvatar: avatarPath !== ""
+    readonly property bool avatarIsGif: hasAvatar && avatarPath.toLowerCase().endsWith(".gif")
 
-                Text {
-                    text: (System.distro !== "" ? System.distro : System.username) + " " + System.distroGlyph
-                    color: Theme.fg
-                    font.family: Theme.font
-                    font.pixelSize: 13
-                    font.bold: true
-                    elide: Text.ElideRight
-                }
+    ColumnLayout {
+        id: headCol
+        anchors { left: parent.left; right: parent.right; top: parent.top }
+        spacing: 7
 
-                Item { Layout.fillWidth: true }
+        // ── Avatar con anillo punteado giratorio ──
+        Item {
+            implicitWidth: 84
+            implicitHeight: 84
+            Layout.alignment: Qt.AlignHCenter
 
-                Text {
-                    text: "󰅐 " + (System.uptime !== "" ? System.uptime : "activo")
-                    color: Theme.fgDim
-                    font.family: Theme.font
-                    font.pixelSize: 11
-                }
+            // Disco estático que bordea la imagen/GIF
+            Rectangle {
+                id: disc
+                anchors.centerIn: parent
+                width: 72; height: 72; radius: 36
+                color: Qt.rgba(1, 1, 1, 0.06)
+                border.color: Theme.borderFocus
+                border.width: 1.5
             }
 
-            RowLayout {
-                Layout.fillWidth: true
-                spacing: 8
+            // Anillo de guiones girando en sentido horario, FUERA del disco estático
+            Item {
+                id: dashSpin
+                width: 84; height: 84
+                anchors.centerIn: parent
 
                 Repeater {
-                    model: [
-                        { icon: "󰌾", hot: false, cmd: "hyprlock" },
-                        { icon: "󰍃", hot: false, cmd: "hyprshutdown -t 'Cerrando sesión...' --vt 1" },
-                        { icon: "󰜉", hot: false, cmd: "systemctl reboot" },
-                        { icon: "󰐥", hot: true,  cmd: "systemctl poweroff" }
-                    ]
+                    model: 24
                     delegate: Item {
-                        required property var modelData
-                        Layout.fillWidth: true
-                        implicitHeight: 30
+                        required property int index
+                        width: 84; height: 84
+                        anchors.centerIn: parent
+                        rotation: index * 15
 
-                        PwrBtn {
-                            anchors.centerIn: parent
-                            icon: modelData.icon
-                            hot: modelData.hot
-                            onAct: { RightSidebarState.hide(); root.run(modelData.cmd) }
+                        Rectangle {
+                            x: 38.5
+                            y: 1.5
+                            width: 6
+                            height: 2.2
+                            radius: 1.1
+                            color: Theme.accent
+                            opacity: 0.9
                         }
                     }
                 }
+
+                // Rotación continua horaria (rotación positiva = clockwise)
+                SequentialAnimation on rotation {
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 0; to: 360; duration: 14000; easing.type: Easing.Linear }
+                }
+            }
+
+            // Avatar: GIF animado o imagen estática, recortado en círculo
+            Loader {
+                anchors.fill: disc
+                active: root.hasAvatar
+                sourceComponent: root.avatarIsGif ? gifAvatar : stillAvatar
+            }
+
+            Component {
+                id: gifAvatar
+                Item {
+                    AnimatedImage {
+                        id: gif
+                        anchors.fill: parent
+                        source: root.avatarPath
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        playing: true
+                        visible: false
+                    }
+                    Rectangle { id: gifMask; anchors.fill: parent; radius: width / 2; visible: false }
+                    OpacityMask { anchors.fill: parent; source: gif; maskSource: gifMask; visible: gif.status === Image.Ready }
+                }
+            }
+
+            Component {
+                id: stillAvatar
+                Item {
+                    Image {
+                        id: img
+                        anchors.fill: parent
+                        source: root.avatarPath
+                        sourceSize: Qt.size(176, 176)
+                        fillMode: Image.PreserveAspectCrop
+                        asynchronous: true
+                        visible: false
+                    }
+                    Rectangle { id: imgMask; anchors.fill: parent; radius: width / 2; visible: false }
+                    OpacityMask { anchors.fill: parent; source: img; maskSource: imgMask; visible: img.status === Image.Ready }
+                }
+            }
+
+            // Fallback sin avatar: glifo de la distro
+            Text {
+                anchors.centerIn: disc
+                visible: !root.hasAvatar
+                text: System.distroGlyph
+                color: Theme.accent
+                font.family: Theme.font
+                font.pixelSize: 24
+            }
+        }
+
+        // ── Nombre de usuario ──
+        Text {
+            text: System.username
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: 14
+            font.bold: true
+            Layout.alignment: Qt.AlignHCenter
+        }
+
+        // ── Logo de la distro + nombre + uptime ──
+        Row {
+            spacing: 7
+            Layout.alignment: Qt.AlignHCenter
+
+            // Logo desde CDN público (SVG con color del tema); si falla la red,
+            // cae al glifo local de la distro.
+            Text {
+                visible: logoImg.status !== Image.Ready
+                text: System.distroGlyph
+                color: Theme.accent
+                font.family: Theme.font
+                font.pixelSize: 12
+                anchors.verticalCenter: parent.verticalCenter
+            }
+            Image {
+                id: logoImg
+                width: 15; height: 15
+                anchors.verticalCenter: parent.verticalCenter
+                source: root.logoUrl
+                sourceSize: Qt.size(30, 30)
+                fillMode: Image.PreserveAspectFit
+                asynchronous: true
+                visible: status === Image.Ready
+            }
+
+            Text {
+                text: System.distro + " · Sesión " + (System.uptime !== "—" ? System.uptime : "activa")
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: 10
+                anchors.verticalCenter: parent.verticalCenter
             }
         }
     }

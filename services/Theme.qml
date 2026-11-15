@@ -113,7 +113,9 @@ Singleton {
     property color border:       Qt.rgba(1.0, 1.0, 1.0, 0.06)
     property color borderSep:    Qt.rgba(1.0, 1.0, 1.0, 0.08)
     property color borderCard:   Qt.rgba(1.0, 1.0, 1.0, 0.09)
-    property color borderFocus:  Qt.rgba(0.769, 0.655, 0.906, 0.45)
+    // Foco/selección neutro: el acento celeste queda reservado a iconos,
+    // indicadores y texto. Nunca como borde de hover/selección.
+    property color borderFocus:  Qt.rgba(1.0, 1.0, 1.0, 0.16)
     property color borderAccent: "#c4a7e7"
 
     // ═══════════════════════════════════════════════════════════════
@@ -155,7 +157,6 @@ Singleton {
     function _setGlassLayers(baseHex, cardHex, accentHex) {
         const b = Qt.color(baseHex)
         const c = Qt.color(cardHex)
-        const a = Qt.color(accentHex)
 
         root.bgShell     = Qt.rgba(b.r, b.g, b.b, 0.80)
         root.bgCard      = Qt.rgba(c.r, c.g, c.b, 0.74)
@@ -163,7 +164,7 @@ Singleton {
         root.bgInput     = Qt.rgba(Math.max(0, b.r - 0.01), Math.max(0, b.g - 0.01), Math.max(0, b.b - 0.01), 0.88)
 
         root.borderAccent = accentHex
-        root.borderFocus  = Qt.rgba(a.r, a.g, a.b, 0.45)
+        root.borderFocus  = Qt.rgba(1.0, 1.0, 1.0, 0.16)
     }
 
     function _mix(a, b, t) {

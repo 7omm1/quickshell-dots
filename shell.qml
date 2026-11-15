@@ -18,6 +18,8 @@ ShellRoot {
     VolumePanel {}
     LeftSidebar {}
     RightSidebar {}
+    LockScreen {}
+    CaptureOverlay {}
     RecordWindow {}
     CalendarPopup {}
     OSD {}
@@ -45,6 +47,19 @@ ShellRoot {
         function closeRecord(): void { UIState.recordDialog = false }
         function recordWindow(addr: string): void { UIState.startRecordingWindow(addr) }
         function stopRecord(): void { UIState.stopRecording() }
+
+        function lock(): void { LockState.show() }
+        function unlock(): void { LockState.hide() }
+        function logout(): void { UIState.logout() }
+        function restartShell(): void { Quickshell.reload(true) }
+
+        function toggleCapture(): void { UIState.toggleCaptureDialog() }
+        function captureFullScreen(): void { UIState.captureFullScreen() }
+        function captureRegion(): void { UIState.captureRegion() }
+        function captureFreehand(): void { UIState.startFreehandCapture() }
+        function captureCancel(): void { UIState.freehandCapture = false }
+
+        function toggleTool(name: string): void { UIState.toggleTool(name) }
 
         function volUp(): void { System.changeVolume(0.05) }
         function volDown(): void { System.changeVolume(-0.05) }

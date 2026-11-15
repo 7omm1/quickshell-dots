@@ -39,6 +39,23 @@ Rectangle {
         onTriggered: root.now = new Date()
     }
 
+    // El campo de contraseña recibe el foco al arrancar el greeter, sin que
+    // haga falta pulsar antes sobre la tarjeta.
+    Component.onCompleted: {
+        Qt.callLater(function() { passInput.forceActiveFocus() })
+        focusTimer.start()
+    }
+
+    Timer {
+        id: focusTimer
+        interval: 450
+        repeat: false
+        onTriggered: {
+            if (!userInput.activeFocus && !passInput.activeFocus)
+                passInput.forceActiveFocus()
+        }
+    }
+
     function doLogin() {
         if (root.busy) return
         if (passInput.text.length === 0) {
@@ -330,6 +347,7 @@ Rectangle {
                         TextInput {
                             id: passInput
                             anchors.fill: parent
+                            focus: true
                             verticalAlignment: TextInput.AlignVCenter
                             echoMode: root.showPass ? TextInput.Normal : TextInput.Password
                             passwordCharacter: "●"

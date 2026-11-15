@@ -9,6 +9,7 @@ Singleton {
     property int    cpu:       0
     property int    ram:       0
     property int    gpu:       0
+    property int    disk:      0
     property int    cpuTemp:   0
     property bool   hasGpu:    true
     property string netSpeed:  "0 KB/s"
@@ -334,17 +335,19 @@ Singleton {
             "NET=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -1 || echo ''); " +
             "BAT_CAP=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || echo -1); " +
             "BAT_ST=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1 || echo ''); " +
-            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$NET|$BAT_CAP|$BAT_ST\""
+            "DF=$(df -P / 2>/dev/null | awk 'NR==2{gsub(\"%\",\"\",$5); print $5+0}'); " +
+            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$NET|$BAT_CAP|$BAT_ST|$DF\""
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = this.text.trim().split("|")
-                if (p.length < 8) return
+                if (p.length < 9) return
                 root.cpu = Math.min(100, parseInt(p[0]) || 0)
                 root.ram = Math.min(100, parseInt(p[1]) || 0)
                 const g = parseInt(p[2])
                 root.gpu = (!isNaN(g) && g >= 0) ? g : 0
                 root.cpuTemp = Math.round((parseInt(p[3]) || 0) / 1000)
+                root.disk = Math.min(100, parseInt(p[8]) || 0)
 
                 const rx = parseFloat(p[4]) || 0
                 const now = Date.now() / 1000
@@ -524,7 +527,7 @@ Singleton {
     Process {
         id: p_distro
         running: true
-        command: ["bash", "-c", ". /etc/os-release 2>/dev/null; echo ${NAME:-Linux}; echo ${ID:-linux}; [ -f $HOME/.face ] && echo $HOME/.face"]
+        command: ["bash", "-c", ". /etc/os-release 2>/dev/null; echo ${NAME:-Linux}; echo ${ID:-linux}; for f in \"$HOME/.face\" \"$HOME/.config/quickshell/avatar.gif\" \"$HOME/.config/quickshell/avatar.png\"; do [ -f \"$f\" ] && { echo \"$f\"; break; }; done"]
         stdout: StdioCollector {
             onStreamFinished: {
                 const l = this.text.trim().split("\n")

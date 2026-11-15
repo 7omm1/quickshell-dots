@@ -130,7 +130,7 @@ Scope {
                                 radius: Theme.radiusMd
                                 color: isSel ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
                                              : (rma.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.02))
-                                border.color: isSel ? Theme.accent : "transparent"
+                                border.color: isSel ? Theme.borderFocus : "transparent"
                                 border.width: 1
 
                                 RowLayout {

@@ -578,7 +578,7 @@ Scope {
                                         width: 15; height: 15; radius: 4
                                         color: pwdModal.remember ? Theme.accent : "transparent"
                                         border.width: 1.5
-                                        border.color: pwdModal.remember ? Theme.accent : Theme.borderFocus
+                                        border.color: Theme.borderFocus
                                         Behavior on color { ColorAnimation { duration: 150 } }
                                         Text {
                                             anchors.centerIn: parent

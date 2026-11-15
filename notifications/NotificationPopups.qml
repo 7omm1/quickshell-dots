@@ -47,7 +47,7 @@ Scope {
                         implicitHeight: nc.implicitHeight + 28
                         color: Theme.bgShell
                         radius: Theme.radiusLg
-                        border.color: hoverArea.containsMouse ? Theme.accent : Theme.borderCard
+                        border.color: hoverArea.containsMouse ? Theme.borderFocus : Theme.borderCard
                         border.width: 1
 
                         ColumnLayout {
