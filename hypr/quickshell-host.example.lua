@@ -1,0 +1,65 @@
+-- ==========================================================
+-- Quickshell Dots - configuración específica de esta máquina
+-- ==========================================================
+-- Este archivo lo lee hypr/hyprland.lua al arrancar y NO se versiona,
+-- así cada equipo puede tener su propia configuración sin conflictos.
+--
+-- install.sh lo crea a partir de hypr/quickshell-host.example.lua
+-- (este archivo) si aún no existe. Edítalo a tu gusto y luego:
+--
+--     hyprctl reload
+--
+-- Todo lo de aquí es opcional: si no defines nada, Hyprland
+-- auto-detecta monitores, usa el layout "us" y el cursor por defecto.
+-- ==========================================================
+
+-- ----------------------------------------------------------
+-- Monitores
+-- ----------------------------------------------------------
+-- Ejemplo (laptop con pantalla 1920x1200 a 165 Hz):
+-- hl.monitor({
+--     output   = "eDP-1",
+--     mode     = "1920x1200@165",
+--     position = "0x0",
+--     scale    = 1,
+-- })
+--
+-- Para varios monitores, una llamada a hl.monitor por cada uno:
+-- hl.monitor({ output = "HDMI-A-1", mode = "1920x1080@144", position = "1920x0", scale = 1 })
+
+-- ----------------------------------------------------------
+-- Teclado
+-- ----------------------------------------------------------
+-- hl.config({ input = { kb_layout = "latam" } })
+-- hl.config({ input = { kb_layout = "us" } })
+-- Variantes: hl.config({ input = { kb_layout = "us", kb_variant = "intl" } })
+
+-- ----------------------------------------------------------
+-- Cursor
+-- ----------------------------------------------------------
+-- hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
+-- hl.env("XCURSOR_SIZE", "24")
+-- hl.on("hyprland.start", function()
+--     hl.exec_cmd("hyprctl setcursor Bibata-Modern-Ice 24")
+-- end)
+
+-- ----------------------------------------------------------
+-- Multi-GPU / NVIDIA (ejemplo de laptop híbrida)
+-- ----------------------------------------------------------
+-- Si el HDMI está cableado a la dGPU y Hyprland no arranca o la
+-- captura de pantalla falla, ajusta el orden de las tarjetas:
+--     ls -l /dev/dri/by-path/
+-- AQ_NO_MODIFIERS ayuda al portal de screencast / gpu-screen-recorder.
+--
+-- hl.env("AQ_DRM_DEVICES", "/dev/dri/card1:/dev/dri/card0")
+-- hl.env("LIBVA_DRIVER_NAME", "nvidia")
+-- hl.env("__GLX_VENDOR_LIBRARY_NAME", "nvidia")
+-- hl.env("GBM_BACKEND", "nvidia-drm")
+-- hl.env("NVD_BACKEND", "direct")
+-- hl.env("AQ_NO_MODIFIERS", "1")
+
+-- ----------------------------------------------------------
+-- Portátil: brillo, tapa y batería
+-- ----------------------------------------------------------
+-- hl.bind("XF86MonBrightnessUp", hl.dsp.exec_cmd("brightnessctl set +5%"), { locked = true })
+-- hl.bind("XF86MonBrightnessDown", hl.dsp.exec_cmd("brightnessctl set 5%-"), { locked = true })

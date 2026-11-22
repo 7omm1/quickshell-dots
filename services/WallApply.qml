@@ -30,8 +30,9 @@ Singleton {
                   "mpvpaper -f -o 'loop no-audio gpu-context' ALL " + quoted +
                   " >/dev/null 2>&1 &"
                 : "pkill -x mpvpaper 2>/dev/null; sleep 0.4; " +
-                  "awww img " + quoted +
-                  " --transition-type grow --transition-duration 1.2 --transition-fps 60")
+                  "if command -v awww >/dev/null 2>&1; then " +
+                  "awww img " + quoted + " --transition-type grow --transition-duration 1.2 --transition-fps 60; " +
+                  "else swww img " + quoted + " --transition-type grow --transition-duration 1.2 --transition-fps 60; fi")
         applyProc.wasVideo = isVideo
         applyProc.appliedPath = path
         applyProc.command = ["bash", "-c", cmd]

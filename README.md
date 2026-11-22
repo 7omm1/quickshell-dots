@@ -1,11 +1,14 @@
 # Quickshell Dots
 
-A desktop shell for [Hyprland](https://hyprland.org) built with
-[Quickshell](https://quickshell.outfoxxed.me) (Qt6/QML).
+A complete [Hyprland](https://hyprland.org) desktop built with
+[Quickshell](https://quickshell.outfoxxed.me) (Qt6/QML), installable on any
+distro that can run Hyprland.
 
 Workspaces, taskbar, system tray, notifications, media player, weather,
-launcher, screen recording, wallpaper manager and an SDDM login theme, all in
-one animated shell.
+launcher, screen recording, wallpaper manager, a built-in lock screen and a
+matching SDDM login theme — all in one animated shell. The repo also ships the
+Hyprland configuration (keybinds, layer rules, animations) so a fresh machine
+gets the whole setup in one command.
 
 > Most of this reads better in motion than in a feature list. A short demo
 > video or a couple of screenshots belong right here.
@@ -20,9 +23,11 @@ one animated shell.
   projection modes, Wi-Fi casting and a session menu
 - Built-in lock screen with PAM authentication (no hyprlock/swaylock needed)
 - Full-screen launcher, notification history with severity colors, OSD
-- Wallpaper selector for `~/Pictures/Wallpapers` (images via `swww`, videos
-  via `mpvpaper`)
+- Wallpaper selector for `~/Pictures/Wallpapers` (images via `awww`/`swww`,
+  videos via `mpvpaper`)
 - 5 color themes plus pywal integration
+- Hyprland config: keybinds, gradients, blur/shadows, per-app window rules and
+  the layer rules the shell needs
 - Matching SDDM greeter in `sddm-theme-quickshell/`
 
 ## Requirements
@@ -30,7 +35,7 @@ one animated shell.
 | Dependency | Purpose |
 |---|---|
 | [Quickshell](https://quickshell.outfoxxed.me) | Shell framework (Qt6/QML) |
-| [Hyprland](https://hyprland.org) | Wayland compositor (required) |
+| [Hyprland](https://hyprland.org) 0.56+ with Lua config | Wayland compositor (required) |
 | Qt 6 with 5Compat | Runtime |
 | [JetBrainsMono Nerd Font](https://www.nerdfonts.com/) | UI font |
 | PipeWire (`pactl`) | Audio |
@@ -47,17 +52,15 @@ one animated shell.
 | wvkbd / squeekboard / onboard | Virtual keyboard (optional) |
 | gnome-network-displays | Miracast / Wi-Fi casting (optional) |
 | Linux-PAM | Lock screen authentication |
-| swww / mpvpaper | Wallpapers (optional) |
+| awww or swww / mpvpaper | Wallpapers (optional) |
 | power-profiles-daemon | Power profiles (optional) |
 | pywal | Dynamic colors (optional) |
 
 Hyprland is required, not optional: workspaces, IPC and window recording all
 use Hyprland's API. Other compositors (niri, sway, etc.) are not supported
-yet — porting them needs more work than the shell itself.
+yet.
 
 ## Installation
-
-Automated (installs the font, the config and optionally the SDDM theme):
 
 ```bash
 git clone https://github.com/7omm1/quickshell-dots
@@ -65,55 +68,113 @@ cd quickshell-dots
 ./install.sh
 ```
 
-The script detects your distro (Arch-based, Fedora, Debian/Ubuntu, openSUSE,
-NixOS) and tells you exactly which packages to install if something is
-missing. It does not install packages by itself.
+The installer:
 
-If Quickshell Dots is already installed, running `./install.sh` again
-**updates it in place** instead of overwriting it:
+1. Detects your distro and offers to install the required packages with its
+   package manager (pacman, apt, dnf, zypper).
+2. Installs the JetBrainsMono Nerd Font.
+3. Symlinks `~/.config/quickshell` to this repo (so updates are just
+   `git pull`; use `--copy` to copy instead).
+4. Links `~/.config/hypr/hyprland.lua` to `hypr/hyprland.lua` (after backing
+   up yours) and creates `~/.config/hypr/quickshell-host.lua` for
+   machine-specific settings (monitors, GPU, keyboard).
+5. Optionally installs the SDDM theme.
+6. Restarts a running quickshell.
 
-- Installed folder is a git clone of this repo: it runs `git pull --ff-only`.
-- Installed folder is a plain copy: it creates a timestamped backup next to
-  it (`quickshell.backup.<date>`) and copies the new files over, keeping any
-  extra files you added.
-- A running quickshell is restarted so the new code is loaded.
+Prefer to do it by hand? Put this repo in `~/.config/quickshell`, install the
+requirements above, and start `quickshell` (or add `exec-once = qs` to your
+Hyprland config). The Hyprland keybinds live in `hypr/hyprland.lua`.
 
-For non-interactive updates use the `--update` flag:
+### Options
 
-```bash
-./install.sh --update        # skip font/SDDM prompts
-./install.sh --update --yes  # fully automatic
 ```
-
-Other options: `--no-restart` (do not restart the shell) and `--sddm` (also
-refresh the SDDM theme). See `./install.sh --help`.
-
-Manual install: put this repo in `~/.config/quickshell`, make sure the
-requirements above are met, and start `quickshell` (or add
-`exec-once = quickshell` to your Hyprland config).
+./install.sh --help
+  -u, --update     update (git pull + restart, no prompts)
+  -y, --yes        yes to everything
+      --deps       install distro packages
+      --no-deps    do not touch packages
+      --hypr       install/update the Hyprland config (with backup)
+      --no-hypr    leave ~/.config/hypr untouched
+      --sddm       install/update the SDDM theme
+      --no-sddm    skip SDDM
+      --no-font    skip the Nerd Font
+      --copy       copy files instead of symlinking
+      --no-restart do not restart quickshell
+      --uninstall  remove the installed links/config
+```
 
 ## Updating
 
-Run the installer again from a fresh checkout, and it detects the existing
-installation and updates it:
+Because the configs are symlinked to the repo, an update is:
 
 ```bash
-git clone https://github.com/7omm1/quickshell-dots /tmp/quickshell-dots
-/tmp/quickshell-dots/install.sh --update
+cd ~/quickshell-dots     # wherever you cloned it
+./install.sh --update
 ```
 
-If `~/.config/quickshell` is a git clone of this repo (recommended) it simply
-runs `git pull --ff-only` there, so local changes and git history are kept.
-If it is a plain copy, the installer backs it up to
-`quickshell.backup.<date>` and copies the new files over it — files you added
-yourself stay in place. A running quickshell is restarted automatically.
+`--update` first pulls the latest installer, then `git pull --ff-only` on the
+repo, and restarts quickshell. If the config folder is an older plain copy
+instead of a symlink, it is backed up and refreshed.
 
-You can still update a git clone by hand; quickshell hot-reloads the changes:
+## Per-machine settings (`quickshell-host.lua`)
+
+`hypr/hyprland.lua` is generic. Machine-specific values go in
+`~/.config/hypr/quickshell-host.lua`, which is never overwritten by the
+installer:
+
+```lua
+hl.monitor({ output = "eDP-1", mode = "1920x1200@165", position = "0x0", scale = 1 })
+hl.config({ input = { kb_layout = "latam" } })
+hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
+-- Multi-GPU / NVIDIA examples in hypr/quickshell-host.example.lua
+```
+
+Apply changes with `hyprctl reload`. Keybinds and programs (terminal, file
+manager) are at the top of `hypr/hyprland.lua`.
+
+## Distro notes
+
+| Distro | Notes |
+|---|---|
+| Arch / CachyOS / Manjaro | Everything is in the repos or AUR (`quickshell-git`, `swww`, `mpvpaper`, `gpu-screen-recorder`). |
+| Debian / Ubuntu / Mint | Hyprland and Quickshell need recent repos or building from source; the installer warns if a package is missing. |
+| Fedora | Hyprland via COPR; some extras may need building. |
+| openSUSE | Hyprland and Quickshell availability varies by release. |
+| NixOS | Fully supported: no `/usr/lib` is touched. See below. |
+
+### NixOS
+
+NixOS has no `/usr/lib` and packages are declarative, so the installer never
+writes to `/usr`. Use the modules in `nixos/`:
+
+```nix
+# configuration.nix
+imports = [
+  ./quickshell-services.nix   # CUPS, Avahi, Miracast ports (optional)
+  ./quickshell-sddm.nix       # after copying sddm-theme-quickshell/nixos.nix
+];
+
+environment.systemPackages = with pkgs; [
+  quickshell hyprland brightnessctl swww mpvpaper
+  power-profiles-daemon wf-recorder slurp grim swappy hyprsunset
+];
+services.pipewire.enable = true;
+networking.networkmanager.enable = true;
+hardware.bluetooth.enable = true;
+```
+
+Then `sudo nixos-rebuild switch` and run `./install.sh` (it skips package
+installation and creates the same user-level symlinks). For a quick
+user-only Quickshell install: `nix profile add nixpkgs#quickshell`.
+
+## Uninstall
 
 ```bash
-cd ~/.config/quickshell
-git pull
+./uninstall.sh
 ```
+
+It removes the symlinks, restores the latest Hyprland backup and optionally
+removes the SDDM theme. The repo and your wallpapers are left untouched.
 
 ## IPC
 
@@ -128,14 +189,14 @@ toggleCapture    captureFullScreen             captureRegion
 captureFreehand  captureCancel  toggleTool <printers|accessibility|projection|cast>
 ```
 
-Example keybinds for `hyprland.conf`:
+Example keybinds for `hyprland.lua`:
 
-```ini
-bind = SUPER, Space, exec, qs ipc call shell toggleLauncher
-bind = SUPER, A,     exec, qs ipc call shell toggleLeft
-bind = SUPER, D,     exec, qs ipc call shell toggleRight
-bind = SUPER, C,     exec, qs ipc call shell toggleCalendar
-bind = SUPER, W,     exec, qs ipc call shell toggleWallpapers
+```lua
+hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("qs ipc call shell toggleLauncher"))
+hl.bind("SUPER + A",     hl.dsp.exec_cmd("qs ipc call shell toggleLeft"))
+hl.bind("SUPER + D",     hl.dsp.exec_cmd("qs ipc call shell toggleRight"))
+hl.bind("SUPER + X",     hl.dsp.exec_cmd("qs ipc call shell toggleCalendar"))
+hl.bind("SUPER + W",     hl.dsp.exec_cmd("qs ipc call shell toggleWallpapers"))
 ```
 
 ## Themes
@@ -151,15 +212,25 @@ Theme IDs: `rose-pine`, `oled`, `catppuccin`, `papel`, `pywal`.
 
 ## SDDM
 
-```bash
-sudo cp -r sddm-theme-quickshell /usr/share/sddm/themes/quickshell
+The installer copies `sddm-theme-quickshell/` to
+`/usr/share/sddm/themes/quickshell` and enables it through
+`/etc/sddm.conf.d/quickshell.conf`. On NixOS, import
+`sddm-theme-quickshell/nixos.nix` instead (see above).
+
+## Repo layout
+
 ```
-
-Then set `Current=quickshell` in the `[Theme]` section of `/etc/sddm.conf`.
-On NixOS, import `sddm-theme-quickshell/nixos.nix` instead.
-
-Weather auto-detects your city by IP via wttr.in; set `QS_LOCATION` to pin a
-fixed location.
+.
+├── install.sh / uninstall.sh
+├── shell.qml, bar/, sidebar/, services/, ...   # the Quickshell shell
+├── hypr/
+│   ├── hyprland.lua                 # generic Hyprland config
+│   ├── quickshell-host.example.lua  # template for per-machine settings
+│   └── ...
+├── scripts/                         # recording, casting, printers, voice
+├── sddm-theme-quickshell/           # SDDM greeter (+ nixos.nix)
+└── nixos/quickshell-services.nix    # CUPS/Avahi module
+```
 
 ## License
 

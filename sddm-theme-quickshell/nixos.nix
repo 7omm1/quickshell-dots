@@ -16,14 +16,4 @@ in
 {
   environment.systemPackages = [ theme pkgs.hyprshutdown ];
   services.displayManager.sddm.theme = lib.mkForce "quickshell";
-
-  security.sudo.extraRules = [
-    {
-      users = [ "tom" ];
-      commands = [
-        { command = "/run/current-system/sw/bin/chvt"; options = [ "NOPASSWD" ]; }
-        { command = "${pkgs.kbd}/bin/chvt"; options = [ "NOPASSWD" ]; }
-      ];
-    }
-  ];
 }
