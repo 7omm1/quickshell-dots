@@ -45,6 +45,7 @@ USE_SYMLINK=1
 DEPS_MODE="ask"      # ask | yes | no
 HYPR_MODE="ask"      # ask | yes | no
 SDDM_MODE="ask"      # ask | yes | no
+DOTFILES_MODE="ask"  # ask | yes | no
 FONT_MODE="ask"      # ask | yes | no
 ACTION="installed"
 DISTRO=""
@@ -69,6 +70,8 @@ Options:
       --no-hypr      Do not touch ~/.config/hypr.
       --sddm         Install/update the SDDM login theme.
       --no-sddm      Skip the SDDM theme.
+      --dotfiles     Install/update the app configs (wofi, kitty, zsh, yazi...).
+      --no-dotfiles  Leave ~/.config app folders untouched.
       --no-font      Skip the JetBrainsMono Nerd Font.
       --copy         Copy files instead of creating symlinks.
       --no-restart   Do not restart a running quickshell.
@@ -108,6 +111,8 @@ parse_args() {
             --no-hypr)     HYPR_MODE="no" ;;
             --sddm)        SDDM_MODE="yes" ;;
             --no-sddm)     SDDM_MODE="no" ;;
+            --dotfiles)    DOTFILES_MODE="yes" ;;
+            --no-dotfiles) DOTFILES_MODE="no" ;;
             --no-font)     FONT_MODE="no" ;;
             --copy)        USE_SYMLINK=0 ;;
             --no-restart)  RESTART="0" ;;
@@ -131,6 +136,7 @@ parse_args() {
         [ "$DEPS_MODE" = "ask" ] && DEPS_MODE="no" || true
         [ "$HYPR_MODE" = "ask" ] && HYPR_MODE="no" || true
         [ "$SDDM_MODE" = "ask" ] && SDDM_MODE="no" || true
+        [ "$DOTFILES_MODE" = "ask" ] && DOTFILES_MODE="yes" || true
         [ "$FONT_MODE" = "ask" ] && FONT_MODE="no" || true
     fi
 }
@@ -264,32 +270,38 @@ install_dependencies() {
         arch)
             core=(qt6-base qt6-declarative qt6-5compat qt6-svg pipewire wireplumber
                   brightnessctl networkmanager bluez bluez-utils power-profiles-daemon
-                  grim slurp wf-recorder swappy libnotify)
+                  grim slurp wf-recorder swappy libnotify kitty wofi zsh neovim)
             hypr=(hyprland)
             extra=(cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
-                   hyprsunset nerd-dictation wvkbd gnome-network-displays)
+                   hyprsunset nerd-dictation wvkbd gnome-network-displays btop cava yazi
+                   imv zathura mpv papirus-icon-theme pokemon-colorscripts qtengine)
             ;;
         fedora)
             core=(qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtsvg pipewire
                   wireplumber brightnessctl NetworkManager bluez power-profiles-daemon
-                  grim slurp wf-recorder swappy libnotify)
+                  grim slurp wf-recorder swappy libnotify kitty wofi zsh neovim)
             hypr=(hyprland)
             extra=(cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
-                   hyprsunset nerd-dictation wvkbd gnome-network-displays)
+                   hyprsunset nerd-dictation wvkbd gnome-network-displays btop cava yazi
+                   imv zathura mpv papirus-icon-theme)
             ;;
         debian)
             core=(pipewire wireplumber brightnessctl network-manager bluez
-                  power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin)
+                  power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin
+                  kitty wofi zsh neovim)
             hypr=(hyprland)
             extra=(cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
-                   nerd-dictation wvkbd gnome-network-displays)
+                   nerd-dictation wvkbd gnome-network-displays btop cava yazi
+                   imv zathura mpv papirus-icon-theme)
             ;;
         opensuse)
             core=(pipewire wireplumber brightnessctl NetworkManager bluez
-                  power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools)
+                  power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools
+                  kitty wofi zsh neovim)
             hypr=(hyprland)
             extra=(cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
-                   hyprsunset nerd-dictation wvkbd gnome-network-displays)
+                   hyprsunset nerd-dictation wvkbd gnome-network-displays btop cava yazi
+                   imv zathura mpv papirus-icon-theme)
             ;;
         *) return 0 ;;
     esac
@@ -353,6 +365,7 @@ install_dependencies_nixos() {
         quickshell hyprland qt6.qt5compat qt6.qtdeclarative
         brightnessctl swww mpvpaper power-profiles-daemon
         wf-recorder slurp grim swappy hyprsunset
+        kitty wofi zsh neovim btop cava yazi imv zathura mpv papirus-icon-theme
       ];
       programs.hyprland.enable = true;
       services.pipewire.enable = true;
@@ -570,6 +583,78 @@ install_config() {
 }
 
 # ---------------------------------------------------------------------------
+# App configs (wofi, kitty, zsh, yazi, cava, btop, GTK/Qt...)
+# ---------------------------------------------------------------------------
+
+link_dotfile() {
+    local src="$1" dest="$2"
+    if [ -L "$dest" ] && [ "$(readlink -f "$dest")" = "$(readlink -f "$src")" ]; then
+        return 0
+    fi
+    mkdir -p "$(dirname "$dest")"
+    if [ -e "$dest" ] || [ -L "$dest" ]; then
+        mv "$dest" "${dest}.backup.${STAMP}"
+        info "Backup: ${dest}.backup.${STAMP}"
+    fi
+    ln -s "$(readlink -f "$src")" "$dest"
+}
+
+install_dotfiles() {
+    local base="$SCRIPT_DIR/dotfiles"
+    [ -d "$base" ] || return 0
+
+    if [ "$DOTFILES_MODE" = "no" ]; then
+        info "Omito las configs de aplicaciones"
+        return 0
+    fi
+    if [ "$DOTFILES_MODE" = "ask" ] \
+       && ! confirm "¿Instalar configs de wofi, kitty, zsh, yazi, cava, btop y GTK/Qt? [Y/n]" "Y"; then
+        info "Omito las configs de aplicaciones"
+        return 0
+    fi
+
+    local src rel dest
+    while IFS= read -r -d '' src; do
+        rel="${src#"$base/config/"}"
+        link_dotfile "$src" "$CONFIG_HOME/$rel"
+    done < <(find "$base/config" -type f -print0)
+
+    while IFS= read -r -d '' src; do
+        rel="${src#"$base/home/"}"
+        link_dotfile "$src" "$HOME/$rel"
+    done < <(find "$base/home" -type f -print0)
+
+    success "Configs de aplicaciones enlazadas (wofi, kitty, cava, yazi, btop, GTK/Qt)"
+    if [ -f "$HOME/.zshrc" ]; then
+        success "zsh: $HOME/.zshrc"
+    fi
+
+    # Plugin de wofi que hace que la selección siga al ratón.
+    local wofidir="$base/config/wofi"
+    if command -v gcc &>/dev/null && [ -x "$wofidir/build-hover.sh" ]; then
+        if ( cd "$wofidir" && ./build-hover.sh >/dev/null 2>&1 ); then
+            link_dotfile "$wofidir/libwofi-hover.so" "$CONFIG_HOME/wofi/libwofi-hover.so"
+            success "Plugin wofi-hover compilado"
+        else
+            warn "No se pudo compilar wofi-hover; wofi funciona sin seguir al ratón"
+        fi
+    elif [ ! -f "$wofidir/libwofi-hover.so" ]; then
+        warn "gcc no encontrado: wofi funciona sin seguir al ratón"
+    fi
+
+    # Iconos monocromo para wofi (si el script está disponible).
+    if [ -x "$wofidir/monochrome-icons.sh" ] && command -v wofi &>/dev/null; then
+        if bash "$wofidir/monochrome-icons.sh" >/dev/null 2>&1; then
+            success "Tema de iconos wofi-mono generado"
+        fi
+    fi
+
+    if command -v zsh &>/dev/null && [ "${SHELL:-}" != "$(command -v zsh)" ]; then
+        info "Para usar zsh por defecto: chsh -s $(command -v zsh)"
+    fi
+}
+
+# ---------------------------------------------------------------------------
 # Hyprland config
 # ---------------------------------------------------------------------------
 
@@ -763,7 +848,7 @@ main() {
        && [ ! -e "$CONFIG_DIR" ] && [ ! -L "$CONFIG_DIR" ]; then
         warn "No existing installation found; running a normal install"
         UPDATE_ONLY=0
-        DEPS_MODE="ask"; HYPR_MODE="ask"; SDDM_MODE="ask"; FONT_MODE="ask"
+        DEPS_MODE="ask"; HYPR_MODE="ask"; SDDM_MODE="ask"; DOTFILES_MODE="ask"; FONT_MODE="ask"
     fi
 
     DISTRO="$(detect_distro)"
@@ -786,6 +871,7 @@ main() {
     echo ""
     install_font
     install_config
+    install_dotfiles
     install_hypr
     setup_dirs
     install_sddm

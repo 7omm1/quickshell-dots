@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Lanza wofi con un XDG_CONFIG_HOME propio para que use el tema de
+# iconos monocromo sin afectar al resto de aplicaciones GTK.
+export XDG_CONFIG_HOME="$HOME/.config/wofi-gtk"
+# GTK en Wayland toma gtk-icon-theme-name de GSettings y eso pisa el
+# settings.ini. El backend keyfile nos deja fijar el tema solo para wofi.
+export GSETTINGS_BACKEND=keyfile
+exec wofi "$@"

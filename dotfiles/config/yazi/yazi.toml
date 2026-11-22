@@ -1,0 +1,34 @@
+[opener]
+# Neovim se mantiene intacto y con bloqueo en la terminal (block = true)
+edit = [ { run = 'nvim %s', block = true, desc = "Neovim" } ]
+image = [ { run = 'imv %s', orphan = true, desc = "imv" } ]
+media = [ { run = 'mpv --player-operation-mode=pseudo-gui %s', orphan = true, desc = "MPV" } ]
+pdf = [ { run = 'zathura %s', orphan = true, desc = "Zathura" } ]
+# Única corrección real: el nombre del binario para NixOS
+office = [ { run = 'onlyoffice-desktopeditors %s', orphan = true, desc = "OnlyOffice" } ]
+
+[open]
+prepend_rules = [
+    # Archivos de texto/código explícitos hacia Neovim
+    { url = "*.{sh,py,json,ts,tsx,js,lua,md,txt,conf}", use = "edit" },
+    
+    # --- IMÁGENES ---
+    { mime = "image/*", use = "image" },
+    { url = "*.{jpg,jpeg,png,gif,webp,bmp,svg}", use = "image" },
+    
+    # --- MULTIMEDIA ---
+    { mime = "video/*", use = "media" },
+    { mime = "audio/*", use = "media" },
+    
+    # --- PDFs ---
+    { mime = "application/pdf", use = "pdf" },
+    { url = "*.pdf", use = "pdf" },
+    
+    # --- ONLYOFFICE (Documentos) ---
+    { url = "*.{doc,docx,xls,xlsx,ppt,pptx,odt,ods,odp}", use = "office" }
+]
+
+append_rules = [
+    # Respetamos tu configuración original: Todo lo que no coincida arriba, se abre con Neovim
+    { url = "*", use = "edit" }
+]

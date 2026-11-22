@@ -1,3 +1,6 @@
 *.log
 *.tmp
 .DS_Store
+
+# Compilado por install.sh (no versionar)
+dotfiles/config/wofi/libwofi-hover.so

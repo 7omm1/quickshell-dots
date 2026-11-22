@@ -1,0 +1,33 @@
+# ~/.zshrc - Quickshell Dots
+# Rutas relativas a $HOME para que funcione en cualquier equipo.
+
+# opencode (si está instalado en el perfil de usuario)
+if [ -d "$HOME/.opencode/bin" ]; then
+    path=("$HOME/.opencode/bin" $path)
+fi
+
+# herd-lite (PHP/Laravel)
+if [ -d "$HOME/.config/herd-lite/bin" ]; then
+    export PATH="$HOME/.config/herd-lite/bin:$PATH"
+    export PHP_INI_SCAN_DIR="$HOME/.config/herd-lite/bin:$PHP_INI_SCAN_DIR"
+fi
+
+# DBeaver sin instalarlo permanentemente (solo si hay Nix)
+if command -v nix-shell >/dev/null 2>&1; then
+    alias dbv='nix-shell -p dbeaver-bin --run dbeaver'
+fi
+
+# Historial y edición
+HISTFILE="$HOME/.zsh_history"
+HISTSIZE=10000
+SAVEHIST=10000
+setopt HIST_IGNORE_ALL_DUPS HIST_VERIFY SHARE_HISTORY
+bindkey -e 2>/dev/null || true
+
+# Prompt básico si no hay framework (oh-my-zsh, starship, etc.)
+if [ -z "$ZSH_THEME" ] && ! command -v starship >/dev/null 2>&1; then
+    PROMPT='%F{blue}%n%f@%F{green}%m%f %F{cyan}%~%f %# '
+fi
+
+# Carga extras opcionales
+[ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"

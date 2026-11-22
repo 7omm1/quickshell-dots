@@ -10,9 +10,10 @@
 -- Variables Locales
 -- ==========================================================
 local terminal = "kitty"
-local fileManager = "kitty -e yazi"
--- El lanzador propio del shell (no necesita wofi/rofi).
-local menu = "qs ipc call shell toggleLauncher"
+local fileManager = [[sh -c 'if command -v yazi >/dev/null; then exec kitty -e yazi; else exec kitty; fi']]
+-- Wofi con el plugin de selección por ratón; si no está instalado,
+-- cae al lanzador propio del shell.
+local menu = [[sh -c 'if [ -x "$HOME/.config/wofi/wofi-hover" ]; then exec "$HOME/.config/wofi/wofi-hover" --show drun --conf "$HOME/.config/wofi/config" --style "$HOME/.config/wofi/style.css"; else exec qs ipc call shell toggleLauncher; fi']]
 
 -- ==========================================================
 -- Monitores

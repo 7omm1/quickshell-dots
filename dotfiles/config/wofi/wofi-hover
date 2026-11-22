@@ -1,0 +1,8 @@
+#!/usr/bin/env bash
+# Lanza wofi con la selección siguiendo al ratón.
+# El plugin se compila con build-hover.sh; si no existe, usa wofi normal.
+lib="$HOME/.config/wofi/libwofi-hover.so"
+if [ -f "$lib" ]; then
+    export LD_PRELOAD="$lib${LD_PRELOAD:+:$LD_PRELOAD}"
+fi
+exec wofi "$@"

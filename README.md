@@ -55,6 +55,12 @@ gets the whole setup in one command.
 | awww or swww / mpvpaper | Wallpapers (optional) |
 | power-profiles-daemon | Power profiles (optional) |
 | pywal | Dynamic colors (optional) |
+| kitty | Terminal used by the keybinds |
+| wofi | Launcher (`wofi-hover` plugin included) |
+| zsh | Shell config (`~/.zshrc`) |
+| yazi, cava, btop | File manager, visualizer, monitor (optional) |
+| imv, zathura, mpv | Openers configured in yazi (optional) |
+| papirus-icon-theme | Icons used by the Qt/Wofi configs (optional) |
 
 Hyprland is required, not optional: workspaces, IPC and window recording all
 use Hyprland's API. Other compositors (niri, sway, etc.) are not supported
@@ -75,11 +81,13 @@ The installer:
 2. Installs the JetBrainsMono Nerd Font.
 3. Symlinks `~/.config/quickshell` to this repo (so updates are just
    `git pull`; use `--copy` to copy instead).
-4. Links `~/.config/hypr/hyprland.lua` to `hypr/hyprland.lua` (after backing
+4. Links the app configs from `dotfiles/` (wofi, kitty, zsh, yazi, cava,
+   btop, GTK/Qt), building the `wofi-hover` plugin and the mono icon theme.
+5. Links `~/.config/hypr/hyprland.lua` to `hypr/hyprland.lua` (after backing
    up yours) and creates `~/.config/hypr/quickshell-host.lua` for
    machine-specific settings (monitors, GPU, keyboard).
-5. Optionally installs the SDDM theme.
-6. Restarts a running quickshell.
+6. Optionally installs the SDDM theme.
+7. Restarts a running quickshell.
 
 Prefer to do it by hand? Put this repo in `~/.config/quickshell`, install the
 requirements above, and start `quickshell` (or add `exec-once = qs` to your
@@ -97,6 +105,8 @@ Hyprland config). The Hyprland keybinds live in `hypr/hyprland.lua`.
       --no-hypr    leave ~/.config/hypr untouched
       --sddm       install/update the SDDM theme
       --no-sddm    skip SDDM
+      --dotfiles   install/update the app configs (wofi, kitty, zsh...)
+      --no-dotfiles leave ~/.config app folders untouched
       --no-font    skip the Nerd Font
       --copy       copy files instead of symlinking
       --no-restart do not restart quickshell
@@ -131,6 +141,29 @@ hl.env("XCURSOR_THEME", "Bibata-Modern-Ice")
 
 Apply changes with `hyprctl reload`. Keybinds and programs (terminal, file
 manager) are at the top of `hypr/hyprland.lua`.
+
+## App configs (dotfiles)
+
+The `dotfiles/` tree is symlinked into `~/.config` (and `~/.zshrc`), so
+editing them is editing this repo:
+
+```
+dotfiles/config/wofi/       config, style, wofi-hover (mouse-follow plugin)
+dotfiles/config/wofi-gtk/   monochrome icon settings used by wofi-mono
+dotfiles/config/kitty/      kitty.conf + current-theme.conf
+dotfiles/config/yazi/       yazi.toml (openers)
+dotfiles/config/cava/       cava config
+dotfiles/config/btop/       caelestia theme
+dotfiles/config/gtk-3.0/    gtk.css + thunar.css
+dotfiles/config/gtk-4.0/    gtk.css + thunar.css
+dotfiles/config/qtengine/   Qt colors + config
+dotfiles/home/.zshrc        zsh config
+```
+
+`install.sh` compiles `libwofi-hover.so` locally with `gcc` (it is not
+committed, it is ABI-independent thanks to `LD_PRELOAD`) and regenerates the
+`wofi-mono` icon theme. Use `--no-dotfiles` to skip all of this. zsh is not
+forced as login shell; the installer prints the `chsh` command.
 
 ## Distro notes
 
@@ -227,6 +260,9 @@ The installer copies `sddm-theme-quickshell/` to
 │   ├── hyprland.lua                 # generic Hyprland config
 │   ├── quickshell-host.example.lua  # template for per-machine settings
 │   └── ...
+├── dotfiles/
+│   ├── config/                      # wofi, kitty, cava, yazi, btop, GTK/Qt
+│   └── home/.zshrc
 ├── scripts/                         # recording, casting, printers, voice
 ├── sddm-theme-quickshell/           # SDDM greeter (+ nixos.nix)
 └── nixos/quickshell-services.nix    # CUPS/Avahi module

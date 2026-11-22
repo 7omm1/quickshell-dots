@@ -1,0 +1,13 @@
+show=drun
+width=400
+height=600
+prompt=Search...
+allow_markup=true
+insensitive=true
+no_actions=true
+single_click=true
+halign=fill
+orientation=vertical
+content_halign=fill
+allow_images=true
+image_size=20
