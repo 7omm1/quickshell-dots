@@ -69,23 +69,51 @@ The script detects your distro (Arch-based, Fedora, Debian/Ubuntu, openSUSE,
 NixOS) and tells you exactly which packages to install if something is
 missing. It does not install packages by itself.
 
+If Quickshell Dots is already installed, running `./install.sh` again
+**updates it in place** instead of overwriting it:
+
+- Installed folder is a git clone of this repo: it runs `git pull --ff-only`.
+- Installed folder is a plain copy: it creates a timestamped backup next to
+  it (`quickshell.backup.<date>`) and copies the new files over, keeping any
+  extra files you added.
+- A running quickshell is restarted so the new code is loaded.
+
+For non-interactive updates use the `--update` flag:
+
+```bash
+./install.sh --update        # skip font/SDDM prompts
+./install.sh --update --yes  # fully automatic
+```
+
+Other options: `--no-restart` (do not restart the shell) and `--sddm` (also
+refresh the SDDM theme). See `./install.sh --help`.
+
 Manual install: put this repo in `~/.config/quickshell`, make sure the
 requirements above are met, and start `quickshell` (or add
 `exec-once = quickshell` to your Hyprland config).
 
 ## Updating
 
-If `~/.config/quickshell` is a git clone of this repo (recommended), update
-in place; quickshell hot-reloads the changes:
+Run the installer again from a fresh checkout, and it detects the existing
+installation and updates it:
+
+```bash
+git clone https://github.com/7omm1/quickshell-dots /tmp/quickshell-dots
+/tmp/quickshell-dots/install.sh --update
+```
+
+If `~/.config/quickshell` is a git clone of this repo (recommended) it simply
+runs `git pull --ff-only` there, so local changes and git history are kept.
+If it is a plain copy, the installer backs it up to
+`quickshell.backup.<date>` and copies the new files over it — files you added
+yourself stay in place. A running quickshell is restarted automatically.
+
+You can still update a git clone by hand; quickshell hot-reloads the changes:
 
 ```bash
 cd ~/.config/quickshell
 git pull
 ```
-
-Switching from a different existing config: run `./install.sh` again. It
-backs up the old folder to `quickshell.backup.<date>` before copying, and
-offers to stop and restart quickshell so it never breaks mid-copy.
 
 ## IPC
 
