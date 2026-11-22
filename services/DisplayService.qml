@@ -67,9 +67,14 @@ Singleton {
         // elegir 1.25/1.5 y la interfaz se vería más grande sin querer.
         const mon = _getMonitor(name)
         const sc = (mon && mon.scale > 0) ? mon.scale : 1
-        let s = 'hl.monitor({ output = "' + n + '", mode = "preferred", position = "auto", scale = ' + sc
+        // IMPORTANTE: disabled = false explícito. Si el monitor estaba
+        // desactivado, mode/position/scale solos NO lo reactivan.
+        let s = 'hl.monitor({ output = "' + n + '", mode = "preferred", position = "auto", scale = ' + sc + ', disabled = false'
+        // IMPORTANTE: siempre pasar mirror explícito. En la API Lua de Hyprland
+        // 0.56, omitir el campo NO desactiva un mirror previo; solo "none" lo
+        // limpia. Sin esto, pasar de Duplicar a Extender no hacía nada.
         const m = _safe(mirror)
-        if (m !== "") s += ', mirror = "' + m + '"'
+        s += ', mirror = "' + (m !== "" ? m : "none") + '"'
         return s + " })"
     }
 
@@ -177,8 +182,23 @@ Singleton {
             if (a.external !== b.external) return a.external ? 1 : -1
             return a.name < b.name ? -1 : 1
         })
+        // Auto-proyección: si aparece una pantalla externa nueva (hotplug),
+        // extender el escritorio automáticamente. Se omite en la primera
+        // carga para no pisar lo que el usuario tenía configurado.
+        const hadLoad = loaded
+        const prevExt = {}
+        if (hadLoad) {
+            for (let i = 0; i < monitors.length; i++)
+                if (monitors[i].external) prevExt[monitors[i].name] = true
+        }
+        let hotplug = false
+        if (hadLoad) {
+            for (let i = 0; i < list.length; i++)
+                if (list[i].external && !list[i].disabled && !prevExt[list[i].name]) hotplug = true
+        }
         monitors = list
         loaded = true
         busy = false
+        if (hotplug) setMode("extend")
     }
 }
