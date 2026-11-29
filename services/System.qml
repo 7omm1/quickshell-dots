@@ -31,9 +31,25 @@ Singleton {
     property int    batPercent: 100
     property bool   batCharging: false
     property bool   batLowNotified: false
+    property int    batMinutes: -1
+    property real   batPower: 0
+
+    readonly property string batTimeLabel: {
+        if (!root.hasBattery) return ""
+        if (root.batMinutes <= 0)
+            return root.batCharging ? "Cargando" : ""
+        const total = Math.round(root.batMinutes)
+        const h = Math.floor(total / 60)
+        const m = total % 60
+        const time = h > 0 ? h + " h " + (m < 10 ? "0" : "") + m + " min" : m + " min"
+        if (root.batCharging) return "Carga completa en " + time
+        const watts = root.batPower > 0.1 ? " · " + root.batPower.toFixed(1) + " W" : ""
+        return "Autonomía ~" + time + watts
+    }
 
     property string powerProfile: "balanced"
     property bool   powerProfileAvailable: false
+    property bool   _powerProfileSynced: false
 
     property real   volume:     0.5
     property bool   muted:      false
@@ -88,9 +104,19 @@ Singleton {
     function setPowerProfile(profile) {
         if (!root.powerProfileAvailable) return
         if (profile !== "power-saver" && profile !== "balanced" && profile !== "performance") return
-        root.powerProfile = profile
-        root.execCmd("powerprofilesctl set " + profile)
+        root.applyPowerProfile(profile)
         powerProfileRefresh.restart()
+    }
+
+    // No basta con `powerprofilesctl`: el script aplica/restaura también la
+    // frecuencia de la pantalla y los efectos de Hyprland, que son los que
+    // marcan la diferencia real en el consumo.
+    function applyPowerProfile(profile) {
+        if (profile !== "power-saver" && profile !== "balanced" && profile !== "performance") return
+        root.powerProfile = profile
+        root._powerProfileSynced = true
+        const script = Quickshell.shellPath("scripts/power-profile.sh")
+        root.execCmd('bash "' + script + '" ' + profile)
     }
 
     function setVolume(newVal) {
@@ -275,6 +301,7 @@ Singleton {
     function execCmd(cmd) {
         const p = Qt.createQmlObject('import Quickshell.Io; Process {}', root)
         p.command = ["bash", "-c", cmd]
+        p.onExited.connect(function() { p.destroy() })
         p.running = true
     }
 
@@ -335,13 +362,16 @@ Singleton {
             "NET=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -1 || echo ''); " +
             "BAT_CAP=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || echo -1); " +
             "BAT_ST=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1 || echo ''); " +
+            "BAT_ENERGY=$(cat /sys/class/power_supply/BAT*/energy_now 2>/dev/null | head -1 || echo 0); " +
+            "BAT_FULL=$(cat /sys/class/power_supply/BAT*/energy_full 2>/dev/null | head -1 || echo 0); " +
+            "BAT_POWER=$(cat /sys/class/power_supply/BAT*/power_now 2>/dev/null | head -1 || echo 0); " +
             "DF=$(df -P / 2>/dev/null | awk 'NR==2{gsub(\"%\",\"\",$5); print $5+0}'); " +
-            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$NET|$BAT_CAP|$BAT_ST|$DF\""
+            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$NET|$BAT_CAP|$BAT_ST|$DF|$BAT_ENERGY|$BAT_FULL|$BAT_POWER\""
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = this.text.trim().split("|")
-                if (p.length < 9) return
+                if (p.length < 12) return
                 root.cpu = Math.min(100, parseInt(p[0]) || 0)
                 root.ram = Math.min(100, parseInt(p[1]) || 0)
                 const g = parseInt(p[2])
@@ -381,6 +411,25 @@ Singleton {
                         root.batLowNotified = true
                         root.notifyLowBattery(bCap)
                     }
+
+                    // La alerta de batería baja desaparece sola en cuanto la
+                    // batería vuelve al 20 % o se conecta el cargador.
+                    if (charging || bCap >= 20)
+                        AlertCenter.resolveSource("battery")
+
+                    // Autonomía estimada: energy_now / potencia (µWh / µW).
+                    const eNow  = parseFloat(p[9]) || 0
+                    const eFull = parseFloat(p[10]) || 0
+                    const pNow  = parseFloat(p[11]) || 0
+                    root.batPower = pNow / 1000000
+                    if (pNow > 0 && eNow > 0) {
+                        if (charging)
+                            root.batMinutes = eFull > eNow ? (eFull - eNow) / pNow * 60 : -1
+                        else
+                            root.batMinutes = eNow / pNow * 60
+                    } else {
+                        root.batMinutes = -1
+                    }
                 }
             }
         }
@@ -401,6 +450,10 @@ Singleton {
                 const profile = (lines[1] || "balanced").trim()
                 if (profile === "power-saver" || profile === "balanced" || profile === "performance")
                     root.powerProfile = profile
+                // Al arrancar, sincroniza Hyprland con el perfil que ya tenía
+                // power-profiles-daemon (por ejemplo, si quedó en ahorro).
+                if (!root._powerProfileSynced)
+                    root.applyPowerProfile(root.powerProfile)
             }
         }
     }
@@ -539,9 +592,12 @@ Singleton {
         }
     }
 
-    Timer { interval: 700;   running: true; repeat: true; triggeredOnStart: true; onTriggered: p_fast.running = true }
-    Timer { interval: 2500;  running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
-    Timer { interval: 4000;  running: true; repeat: true; triggeredOnStart: true; onTriggered: p_powerProfile.running = true }
+    // En ahorro se espacian las consultas: cada proceso que despierta al CPU
+    // cuenta en un portátil. Los valores se siguen actualizando, solo que
+    // con menos frecuencia.
+    Timer { interval: root.powerProfile === "power-saver" ? 1800 : 700;  running: true; repeat: true; triggeredOnStart: true; onTriggered: p_fast.running = true }
+    Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
+    Timer { interval: root.powerProfile === "power-saver" ? 10000 : 4000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_powerProfile.running = true }
     Timer { interval: 60000; running: true; repeat: true; onTriggered: p_static.running = true }
 
     Timer { id: powerProfileRefresh; interval: 900;  onTriggered: p_powerProfile.running = true }

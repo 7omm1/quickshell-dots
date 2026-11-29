@@ -212,6 +212,7 @@ Scope {
                             openAnim.stop(); closeAnim.restart()
                         }
                     }
+                    function onTabRequested(index) { panel.activeTab = index }
                 }
 
                 x: leftGap
@@ -568,49 +569,216 @@ Scope {
                                 }
                             }
 
-                            // ── Pestaña Música: colores (temas) ──
+                            // ── Pestaña Música: selector de paletas expandible ──
+                            // Se despliega en el propio sidebar, igual que los
+                            // detalles del clima, mostrando las cajas de color
+                            // justo debajo de la cabecera del selector.
                             Rectangle {
+                                id: themeCard
                                 visible: panel.activeTab === 0
+                                property bool expanded: themeHover.hovered || LeftSidebarState.paletteOpen
+                                property real progress: 0
                                 Layout.fillWidth: true
-                                implicitHeight: 48
-                                color: Theme.bgCard
+                                implicitHeight: 56 + (paletteCol.implicitHeight - 56) * progress
+                                color: themeHover.hovered ? Theme.bgCardHover : Theme.bgCard
+                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
                                 radius: Theme.radiusLg
-                                border.color: Theme.borderCard
+                                border.color: expanded ? Theme.borderFocus : Theme.borderCard
+                                Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
                                 border.width: 1
+                                clip: true
 
-                                RowLayout {
-                                    anchors { fill: parent; leftMargin: 14; rightMargin: 12 }
-                                    spacing: 7
+                                // Misma apertura con pequeño rebote que el clima.
+                                SequentialAnimation {
+                                    id: paletteOpenAnim
+                                    NumberAnimation { target: themeCard; property: "progress"; to: 1.04; duration: 260; easing.type: Easing.OutCubic }
+                                    NumberAnimation { target: themeCard; property: "progress"; to: 1.0;  duration: 160; easing.type: Easing.InOutQuad }
+                                }
 
-                                    Text {
-                                        text: "󰏘 " + Theme.currentTheme
-                                        color: Theme.fg
-                                        font.family: Theme.font
-                                        font.pixelSize: Theme.fontSm
-                                        font.bold: true
-                                        elide: Text.ElideRight
+                                NumberAnimation {
+                                    id: paletteCloseAnim
+                                    target: themeCard; property: "progress"
+                                    to: 0; duration: 220; easing.type: Easing.InCubic
+                                }
+
+                                onExpandedChanged: {
+                                    if (expanded) { paletteCloseAnim.stop(); paletteOpenAnim.restart() }
+                                    else          { paletteOpenAnim.stop();  paletteCloseAnim.restart() }
+                                }
+
+                                HoverHandler { id: themeHover }
+
+                                ColumnLayout {
+                                    id: paletteCol
+                                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 12 }
+                                    spacing: 10
+
+                                    // Cabecera siempre visible del selector
+                                    RowLayout {
                                         Layout.fillWidth: true
+                                        spacing: 10
+
+                                        Text {
+                                            text: "󰏘"
+                                            color: Theme.accent
+                                            font.family: Theme.font
+                                            font.pixelSize: 17
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 1
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: Theme.currentThemeEntry.name
+                                                color: Theme.fg
+                                                font.family: Theme.font
+                                                font.pixelSize: Theme.fontSm
+                                                font.bold: true
+                                                elide: Text.ElideRight
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: "Cambiar paleta de colores"
+                                                color: Theme.fgMute
+                                                font.family: Theme.font
+                                                font.pixelSize: Theme.fontXs
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+
+                                        // Mini muestras de la paleta activa
+                                        Row {
+                                            spacing: 3
+
+                                            Repeater {
+                                                model: Theme.swatches(Theme.currentTheme)
+
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    width: 10
+                                                    height: 18
+                                                    radius: 3
+                                                    color: modelData
+                                                    border.width: 1
+                                                    border.color: Qt.rgba(0, 0, 0, 0.16)
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            text: themeCard.expanded ? "󰅃" : "󰅀"
+                                            color: Theme.fgMute
+                                            font.family: Theme.font
+                                            font.pixelSize: 11
+                                        }
                                     }
 
-                                    Repeater {
-                                        model: Theme.themeList
-                                        delegate: Rectangle {
-                                            required property var modelData
-                                            readonly property bool active: Theme.currentTheme === modelData.id
-                                            width: 18; height: 18; radius: 9
-                                            color: modelData.accent
-                                            border.width: active ? 2 : 1
-                                            border.color: active ? Theme.fg : Theme.borderCard
-                                            scale: active ? 1.18 : 1.0
-                                            Behavior on scale { NumberAnimation { duration: Theme.animFast } }
+                                    // Separador antes de las cajas de color
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        height: 1
+                                        color: Theme.borderSep
+                                    }
 
-                                            MouseArea {
-                                                anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: Theme.applyTheme(modelData.id)
+                                    // Cajas de color: dos bases + resalte por paleta
+                                    Grid {
+                                        id: paletteGrid
+                                        Layout.fillWidth: true
+                                        columns: 2
+                                        spacing: 8
+
+                                        Repeater {
+                                            model: Theme.themeList
+
+                                            delegate: Rectangle {
+                                                id: paletteCard
+                                                required property var modelData
+                                                readonly property bool active: Theme.currentTheme === modelData.id
+                                                readonly property var sw: Theme.swatches(modelData.id)
+
+                                                width: (paletteGrid.width - paletteGrid.spacing) / 2
+                                                height: 78
+                                                radius: Theme.radiusMd
+                                                color: active
+                                                    ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16)
+                                                    : (cardHover.hovered ? Theme.bgCardHover : Theme.bgSurface)
+                                                border.width: active ? 2 : 1
+                                                border.color: active ? Theme.accent : Theme.borderCard
+                                                clip: true
+
+                                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                                Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
+
+                                                HoverHandler { id: cardHover }
+
+                                                ColumnLayout {
+                                                    anchors.fill: parent
+                                                    anchors.margins: 8
+                                                    spacing: 6
+
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 3
+
+                                                        Repeater {
+                                                            model: paletteCard.sw
+
+                                                            delegate: Rectangle {
+                                                                required property var modelData
+                                                                Layout.fillWidth: true
+                                                                Layout.preferredHeight: 26
+                                                                radius: 4
+                                                                color: modelData
+                                                                border.width: 1
+                                                                border.color: Qt.rgba(0, 0, 0, 0.14)
+                                                            }
+                                                        }
+                                                    }
+
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 4
+
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: paletteCard.modelData.icon + " " + paletteCard.modelData.name
+                                                            color: paletteCard.active ? Theme.accent : Theme.fg
+                                                            font.family: Theme.font
+                                                            font.pixelSize: Theme.fontXs
+                                                            font.bold: true
+                                                            elide: Text.ElideRight
+                                                        }
+
+                                                        Text {
+                                                            visible: paletteCard.active
+                                                            text: "󰄬"
+                                                            color: Theme.accent
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 11
+                                                        }
+                                                    }
+                                                }
+
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    // Aplica al instante y deja el panel abierto
+                                                    // para poder comparar paletas.
+                                                    onClicked: Theme.applyTheme(paletteCard.modelData.id)
+                                                }
                                             }
                                         }
                                     }
+                                }
+
+                                // Zona de la cabecera: fija/desfija el panel.
+                                MouseArea {
+                                    anchors { top: parent.top; left: parent.left; right: parent.right }
+                                    height: 56
+                                    cursorShape: Qt.PointingHandCursor
+                                    onClicked: LeftSidebarState.togglePalette()
                                 }
                             }
 

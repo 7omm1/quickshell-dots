@@ -12,7 +12,6 @@ Singleton {
     property bool rightOpen:      false
     property bool launcherOpen:   false
     property bool calendarOpen:   false
-    property bool wallpapersOpen: false
 
     // ═══ Pantallas reales (sin monitores virtuales HEADLESS) ═══
     // Todos los paneles UI deben usar este listado para que los popups
@@ -64,11 +63,10 @@ Singleton {
 
     // ═══ Panel mutual exclusion ═══
     function closeAll() {
-        leftOpen       = false
-        rightOpen      = false
-        launcherOpen   = false
-        calendarOpen   = false
-        wallpapersOpen = false
+        leftOpen     = false
+        rightOpen    = false
+        launcherOpen = false
+        calendarOpen = false
     }
 
     function toggleLeft() {
@@ -94,12 +92,6 @@ Singleton {
         const next = !calendarOpen
         closeAll()
         calendarOpen = next
-    }
-
-    function toggleWallpapers() {
-        const next = !wallpapersOpen
-        closeAll()
-        wallpapersOpen = next
     }
 
     // ═══ Notification history ═══

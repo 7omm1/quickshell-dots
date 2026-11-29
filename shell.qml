@@ -7,7 +7,6 @@ import "sidebar"
 import "osd"
 import "notifications"
 import "launcher"
-import "wallpapers"
 
 ShellRoot {
     Bar {}
@@ -25,7 +24,6 @@ ShellRoot {
     OSD {}
     NotificationPopups {}
     Launcher {}
-    WallpaperSelector {}
 
     // Manejador IPC global: permite controlar Quickshell desde Hyprland (qs ipc call shell <fn>)
     IpcHandler {
@@ -35,7 +33,7 @@ ShellRoot {
         function toggleLeft(): void { UIState.toggleLeft() }
         function toggleRight(): void { UIState.toggleRight() }
         function toggleCalendar(): void { UIState.toggleCalendar() }
-        function toggleWallpapers(): void { UIState.toggleWallpapers() }
+        function openWallpapers(): void { LeftSidebarState.showTab(2) }
         function toggleBatteryPanel(): void { BatteryPanelState.toggle() }
         function toggleAlerts(): void { AlertCenter.toggle() }
         function clearAlerts(): void { AlertCenter.clearAll() }

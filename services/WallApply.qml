@@ -4,9 +4,8 @@ import Quickshell.Io
 import QtQuick
 import "."
 
-// Singleton: aplicación de wallpapers compartida por el WallpaperSelector
-// (panel inferior) y el carrusel del LeftSidebar. Fuente de verdad sobre
-// el fondo activo: la guarda en ~/.cache/quickshell_last_wallpaper.
+// Singleton: aplicación de wallpapers usada por el carrusel del LeftSidebar.
+// Fuente de verdad sobre el fondo activo: la guarda en ~/.cache/quickshell_last_wallpaper.
 Singleton {
     id: s
 

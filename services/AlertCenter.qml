@@ -38,6 +38,18 @@ Singleton {
         return n
     }
 
+    // Detecta el origen de la notificación para poder retirarla sola cuando
+    // la condición que la provocó se resuelva (p. ej. batería > 20 %).
+    function sourceFor(n) {
+        const text = ((n.summary || "") + " " + (n.body || "")).toLowerCase()
+        if (!/bater[íi]|battery|upower/.test(text)) return ""
+        const m = text.match(/(\d{1,3})\s*%/)
+        if (m && parseInt(m[1], 10) < 20) return "battery"
+        if (/bater[íi]a baja|low battery|critically low|conecta (el|tu) cargador|plug (in|your)/.test(text))
+            return "battery"
+        return ""
+    }
+
     // Clasificación por contenido: solo son importantes ("critical") las
     // notificaciones que informan errores o revisión de logs, o batería por
     // debajo del 20 %. Todo lo demás es "normal" (general, desechable).
@@ -98,9 +110,11 @@ Singleton {
     function pushNotification(n) {
         const severity = classify(n)
         const appIcon = n.appIcon || ""
+        const source = sourceFor(n)
         const item = {
             id: "n" + (++_seq),
             severity: severity,
+            source: source,
             icon: glyphFor(severity),
             appName: n.appName || "Sistema",
             appIconPath: (appIcon !== "" && Quickshell.hasThemeIcon(appIcon))
@@ -108,10 +122,22 @@ Singleton {
             title: n.summary || "Notificación",
             body: n.body || "",
             time: Qt.formatDateTime(new Date(), "HH:mm"),
-            stamp: Date.now()
+            stamp: Date.now(),
+            read: open
         }
 
-        let copy = alerts.slice(0)
+        // Una nueva alerta del mismo origen sustituye a la anterior
+        // (p. ej. varios avisos de batería baja no se acumulan).
+        let copy
+        if (source !== "") {
+            // La alerta anterior del mismo origen se sustituye; descuenta su
+            // posible estado sin leer para no inflar el contador.
+            const unreadRemoved = alerts.filter(a => a.source === source && !a.read).length
+            unread = Math.max(0, unread - unreadRemoved)
+            copy = alerts.filter(a => a.source !== source)
+        } else {
+            copy = alerts.slice(0)
+        }
         copy.unshift(item)
         if (copy.length > 50) copy = copy.slice(0, 50)
         alerts = copy
@@ -129,6 +155,9 @@ Singleton {
         UIState.closeAll()
         open = true
         unread = 0
+        // Marca todo como leído para que el contador no descuadre al
+        // desaparecer alertas resueltas más tarde.
+        alerts = alerts.map(a => a.read ? a : Object.assign({}, a, { read: true }))
     }
 
     function hide() {
@@ -146,8 +175,24 @@ Singleton {
     }
 
     function dismiss(id) {
+        const target = alerts.find(a => a.id === id)
+        if (target && !target.read) unread = Math.max(0, unread - 1)
         alerts = alerts.filter(a => a.id !== id)
         if (expandedId === id) expandedId = ""
+    }
+
+    // Retira las alertas de un origen cuando la condición ya no se cumple.
+    // Ejemplo: al subir la batería por encima del 20 % o enchufar el cargador.
+    function resolveSource(source) {
+        if (source === "") return
+        const removed = alerts.filter(a => a.source === source)
+        if (removed.length === 0) return
+        const unreadRemoved = removed.filter(a => !a.read).length
+        unread = Math.max(0, unread - unreadRemoved)
+        const next = alerts.filter(a => a.source !== source)
+        alerts = next
+        if (expandedId !== "" && !next.some(a => a.id === expandedId))
+            expandedId = ""
     }
 
     function clearAll() {

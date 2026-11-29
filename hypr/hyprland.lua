@@ -175,7 +175,7 @@ hl.bind("SUPER + P", hl.dsp.window.pin())
 -- Paneles del shell
 hl.bind("SUPER + A", hl.dsp.exec_cmd("qs ipc call shell toggleLeft"))
 hl.bind("SUPER + D", hl.dsp.exec_cmd("qs ipc call shell toggleRight"))
-hl.bind("SUPER + W", hl.dsp.exec_cmd("qs ipc call shell toggleWallpapers"))
+hl.bind("SUPER + W", hl.dsp.exec_cmd("qs ipc call shell openWallpapers"))
 hl.bind("SUPER + X", hl.dsp.exec_cmd("qs ipc call shell toggleCalendar"))
 
 -- Capturas

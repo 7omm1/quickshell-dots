@@ -23,8 +23,7 @@ gets the whole setup in one command.
   projection modes, Wi-Fi casting and a session menu
 - Built-in lock screen with PAM authentication (no hyprlock/swaylock needed)
 - Full-screen launcher, notification history with severity colors, OSD
-- Wallpaper selector for `~/Pictures/Wallpapers` (images via `awww`/`swww`,
-  videos via `mpvpaper`)
+- Wallpaper selector in the left sidebar for `~/Pictures/Wallpapers`
 - 5 color themes plus pywal integration
 - Hyprland config: keybinds, gradients, blur/shadows, per-app window rules and
   the layer rules the shell needs
@@ -215,7 +214,7 @@ Control the shell with `qs ipc call shell <function>`:
 
 ```
 toggleLauncher   toggleLeft     toggleRight    toggleCalendar
-toggleWallpapers toggleDnd      volUp/volDown  volMute
+openWallpapers   toggleDnd      volUp/volDown  volMute
 brightUp/brightDown             reloadTheme
 lock             unlock         logout         restartShell
 toggleCapture    captureFullScreen             captureRegion
@@ -229,7 +228,7 @@ hl.bind("SUPER + SPACE", hl.dsp.exec_cmd("qs ipc call shell toggleLauncher"))
 hl.bind("SUPER + A",     hl.dsp.exec_cmd("qs ipc call shell toggleLeft"))
 hl.bind("SUPER + D",     hl.dsp.exec_cmd("qs ipc call shell toggleRight"))
 hl.bind("SUPER + X",     hl.dsp.exec_cmd("qs ipc call shell toggleCalendar"))
-hl.bind("SUPER + W",     hl.dsp.exec_cmd("qs ipc call shell toggleWallpapers"))
+hl.bind("SUPER + W",     hl.dsp.exec_cmd("qs ipc call shell openWallpapers"))
 ```
 
 ## Themes

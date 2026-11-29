@@ -134,6 +134,13 @@ Scope {
                                     font.pixelSize: 14
                                     font.bold: true
                                 }
+                                Text {
+                                    visible: System.batTimeLabel !== ""
+                                    text: System.batTimeLabel
+                                    color: Theme.fgMute
+                                    font.family: Theme.font
+                                    font.pixelSize: 10
+                                }
                             }
 
                             Item { Layout.fillWidth: true }

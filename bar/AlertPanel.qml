@@ -429,13 +429,6 @@ Scope {
                                     font.pixelSize: 12
                                     font.bold: true
                                 }
-                                Text {
-                                    Layout.alignment: Qt.AlignHCenter
-                                    text: "Las notificaciones del sistema aparecerán aquí"
-                                    color: Theme.fgDim
-                                    font.family: Theme.font
-                                    font.pixelSize: 10
-                                }
                             }
                         }
                     }

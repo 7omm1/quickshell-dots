@@ -19,6 +19,10 @@ Scope {
 
             property var focusOrder: ({})
 
+            // El corazón del workspace enfocado se mantiene dorado aunque
+            // cambie la paleta global de la interfaz.
+            readonly property color workspaceGold: "#F6C177"
+
             Connections {
                 target: Hyprland
                 function onActiveToplevelChanged() {
@@ -255,7 +259,7 @@ Scope {
                                     width: 16
                                     height: 8
                                     radius: 4
-                                    color: Theme.gold
+                                    color: win.workspaceGold
                                     opacity: 0
 
                                     Behavior on x { NumberAnimation { duration: 520; easing.type: Easing.OutQuad } }
@@ -303,9 +307,9 @@ Scope {
                                             width: 27
                                             height: 27
                                             full: true
-                                            heartColor: Theme.gold
-                                            shineColor: Qt.lighter(Theme.gold, 1.5)
-                                            shadeColor: Qt.darker(Theme.gold, 1.3)
+                                            heartColor: win.workspaceGold
+                                            shineColor: Qt.lighter(win.workspaceGold, 1.5)
+                                            shadeColor: Qt.darker(win.workspaceGold, 1.3)
                                         }
                                     }
                                 }
@@ -337,7 +341,7 @@ Scope {
                                     radius: 12
                                     color: "transparent"
                                     border.width: 2
-                                    border.color: Qt.rgba(Theme.gold.r, Theme.gold.g, Theme.gold.b, 0.9)
+                                    border.color: Qt.rgba(win.workspaceGold.r, win.workspaceGold.g, win.workspaceGold.b, 0.9)
                                     opacity: 0
 
                                     transform: Scale {
@@ -429,7 +433,11 @@ Scope {
                             readonly property real clockRight: clockPill.x + clockPill.width
                             readonly property real gapW: Math.max(0, rightZone.x - clockRight)
 
-                            width: Math.min(300, Math.max(0, gapW - 16))
+                            // Con alertas ocupa el hueco central; sin ellas queda
+                            // como un botón compacto siempre accesible.
+                            width: alertCapsule.total > 0
+                                ? Math.min(300, Math.max(0, gapW - 16))
+                                : alertCapsule.compactWidth
                             x: clockRight + (gapW - width) / 2
                         }
 

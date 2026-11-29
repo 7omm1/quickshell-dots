@@ -15,8 +15,13 @@ Item {
     property int pendingDir: 1
     property real fade: 1
 
-    visible: total > 0
-    implicitWidth: visible ? 300 : 0
+    // Siempre visible: con alertas muestra el carrusel y, sin ellas, una
+    // campana compacta que da acceso al historial del Centro de alertas.
+    readonly property int badgeCount: AlertCenter.unread > 0 ? AlertCenter.unread : AlertCenter.count
+    readonly property real compactWidth: idleRow.implicitWidth + 22
+
+    visible: true
+    implicitWidth: total > 0 ? 300 : compactWidth
     implicitHeight: 34
 
     function colorFor(severity) {
@@ -85,12 +90,96 @@ Item {
         border.width: 0
     }
 
+    // ── Estado sin alertas: campana fija para abrir el centro ──
+    Item {
+        id: idleBell
+        anchors.fill: parent
+        visible: root.total === 0
+
+        Rectangle {
+            id: bellBg
+            anchors.centerIn: parent
+            width: idleRow.implicitWidth + 22
+            height: 30
+            radius: 15
+            color: AlertCenter.open
+                ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.16)
+                : (hover.hovered ? Theme.bgCardHover : "transparent")
+            Behavior on color { ColorAnimation { duration: 150 } }
+
+            Row {
+                id: idleRow
+                anchors.centerIn: parent
+                spacing: 12
+
+                Item {
+                    id: bellSlot
+                    width: 15
+                    height: 15
+
+                    Text {
+                        id: bellIcon
+                        anchors.centerIn: parent
+                        text: "󰂚"
+                        color: AlertCenter.open ? Theme.accent : (hover.hovered ? Theme.fg : Theme.fgDim)
+                        font.family: Theme.font
+                        font.pixelSize: 15
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+
+                    // Contador de notificaciones guardadas; en rosa si hay sin leer.
+                    Rectangle {
+                        visible: root.badgeCount > 0
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.horizontalCenterOffset: 6
+                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.verticalCenterOffset: -8
+                        width: Math.max(15, badgeLabel.implicitWidth + 7)
+                        height: 15
+                        radius: 7.5
+                        color: AlertCenter.unread > 0 ? Theme.rose : Theme.bgCardHover
+                        border.width: 1
+                        border.color: Theme.bgShell
+
+                        Text {
+                            id: badgeLabel
+                            anchors.centerIn: parent
+                            text: root.badgeCount > 99 ? "99+" : root.badgeCount
+                            color: AlertCenter.unread > 0 ? Theme.bgShell : Theme.fgDim
+                            font.family: Theme.font
+                            font.pixelSize: 8
+                            font.bold: true
+                        }
+                    }
+                }
+
+                Item {
+                    id: labelSlot
+                    width: labelText.implicitWidth
+                    height: 15
+
+                    Text {
+                        id: labelText
+                        anchors.centerIn: parent
+                        text: "Notificaciones"
+                        color: AlertCenter.open ? Theme.accent : (hover.hovered ? Theme.fg : Theme.fgDim)
+                        font.family: Theme.font
+                        font.pixelSize: 11
+                        font.bold: true
+                        Behavior on color { ColorAnimation { duration: 150 } }
+                    }
+                }
+            }
+        }
+    }
+
     RowLayout {
         anchors.fill: parent
         anchors.leftMargin: 8
         anchors.rightMargin: 9
         spacing: 8
         opacity: root.fade
+        visible: root.total > 0
 
         // Campana simple, coloreada según la severidad de la alerta actual
         Text {

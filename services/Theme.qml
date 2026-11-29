@@ -9,75 +9,73 @@ Singleton {
     // ═══════════════════════════════════════════════════════════════
     //  THEME ENGINE STATE — Multi-palette + Pywal support
     // ═══════════════════════════════════════════════════════════════
-    property string currentTheme: "rose-pine"
+    readonly property string defaultTheme: "petrol-copper"
+    property string currentTheme: defaultTheme
     property bool usePywal: false
 
     readonly property var themeList: [
-        { id: "rose-pine",   name: "Rosé Pine",        icon: "󰌪", accent: "#c4a7e7", bg: "#191724" },
-        { id: "oled",        name: "OLED Cyber",       icon: "🌑", accent: "#00f5d4", bg: "#050508" },
-        { id: "catppuccin",  name: "Catppuccin Mocha", icon: "󰄛", accent: "#89b4fa", bg: "#1e1e2e" },
-        { id: "papel",       name: "Papel Tinta",      icon: "☕", accent: "#3b5bdb", bg: "#f4f3ef" },
-        { id: "pywal",       name: "Pywal Wallpaper",  icon: "🎨", accent: root.accent, bg: "#12121a" }
+        { id: "petrol-copper",     name: "Copper × Petrol × Acid",              icon: "⚗" },
+        { id: "burgundy-sage",     name: "Burgundy × Sage × Tangerine",         icon: "🍷" },
+        { id: "cobalt-amber",      name: "Cobalt × Amber × Vermilion",          icon: "🔷" },
+        { id: "plum-olive",        name: "Plum × Olive × Electric Lime",        icon: "🟣" },
+        { id: "slate-terracotta",  name: "Slate × Terracotta × Cyan",           icon: "🌊" },
+        { id: "chocolate-scarlet", name: "Chocolate × Lavender Grey × Scarlet", icon: "🍫" },
+        { id: "pywal",             name: "Pywal Wallpaper",                     icon: "🎨" }
     ]
 
+    // Cada paleta son EXACTAMENTE tres colores: dos bases complementarias
+    // (c1/c2) y un tercero que resalta (c3). No se añaden negros, blancos ni
+    // derivados extra dentro de la paleta.
     readonly property var palettes: ({
-        "rose-pine": {
-            bgBase:   "#14121d",
-            bgCard:   "#1f1d2e",
-            fg:       "#e0def4",
-            fgDim:    "#908caa",
-            fgMute:   "#6e6a86",
-            fgSubtle: "#524f67",
-            accent:   "#c4a7e7",
-            gold:     "#f6c177",
-            rose:     "#eb6f92",
-            pine:     "#31748f",
-            foam:     "#9ccfd8",
-            iris:     "#ebbcba"
-        },
-        "oled": {
-            bgBase:   "#040407",
-            bgCard:   "#0d0e14",
-            fg:       "#f0f4f8",
-            fgDim:    "#b8c4d0",
-            fgMute:   "#6c7a89",
-            fgSubtle: "#3e4856",
-            accent:   "#00f5d4",
-            gold:     "#fee440",
-            rose:     "#ff4d6d",
-            pine:     "#38b000",
-            foam:     "#00bbf9",
-            iris:     "#9b5de5"
-        },
-        "catppuccin": {
-            bgBase:   "#11111b",
-            bgCard:   "#1e1e2e",
-            fg:       "#cdd6f4",
-            fgDim:    "#a6adc8",
-            fgMute:   "#7f849c",
-            fgSubtle: "#585b70",
-            accent:   "#89b4fa",
-            gold:     "#f9e2af",
-            rose:     "#f38ba8",
-            pine:     "#a6e3a1",
-            foam:     "#94e2d5",
-            iris:     "#cba6f7"
-        },
-        "papel": {
-            bgBase:   "#f4f3ef",
-            bgCard:   "#fbfaf7",
-            fg:       "#1c1b1a",
-            fgDim:    "#5c5a56",
-            fgMute:   "#8c8a84",
-            fgSubtle: "#c2bfb8",
-            accent:   "#3b5bdb",
-            gold:     "#e8590c",
-            rose:     "#d6336c",
-            pine:     "#2f9e44",
-            foam:     "#0c8599",
-            iris:     "#7048e8"
-        }
+        "petrol-copper":     { c1: "#245B58", c2: "#B76E45", c3: "#D6DC42" },
+        "burgundy-sage":     { c1: "#713B48", c2: "#829477", c3: "#F18A42" },
+        "cobalt-amber":      { c1: "#315B9A", c2: "#C49A45", c3: "#E34C38" },
+        "plum-olive":        { c1: "#69445F", c2: "#777D3C", c3: "#D2F044" },
+        "slate-terracotta":  { c1: "#526C7B", c2: "#B76549", c3: "#54D6D0" },
+        "chocolate-scarlet": { c1: "#694A37", c2: "#8D849A", c3: "#ED414B" }
     })
+
+    // Construye la paleta a partir de los tres colores, sin inventar tonos:
+    // c1 es el fondo, c2 las superficies y c3 el acento que resalta.
+    function _trioPalette(p) {
+        return {
+            bgBase:     p.c1,
+            bgCard:     p.c2,
+            bgElevated: p.c2,
+            fg:         "#F4F1E8",
+            accent:     p.c3,
+            gold:       p.c3,
+            rose:       p.c3,
+            pine:       p.c2,
+            foam:       p.c1,
+            iris:       p.c2
+        }
+    }
+
+    readonly property var resolvedPalettes: {
+        const out = {}
+        for (const id in palettes) out[id] = _trioPalette(palettes[id])
+        return out
+    }
+
+    readonly property var currentThemeEntry: {
+        for (let i = 0; i < themeList.length; i++) {
+            if (themeList[i].id === currentTheme) return themeList[i]
+        }
+        return themeList[0]
+    }
+
+    // Muestras de color de una paleta para las cards del selector.
+    // Son las tres únicas piezas de cada paleta: base 1, base 2 y resalte.
+    // Pywal se lee en vivo, así refleja los colores del wallpaper actual.
+    function swatches(themeId) {
+        if (themeId === "pywal")
+            return [bgShell, foam, accent]
+
+        const p = resolvedPalettes[themeId]
+        if (!p) return []
+        return [p.foam, p.pine, p.accent]
+    }
 
     // ═══════════════════════════════════════════════════════════════
     //  BACKGROUNDS — Glassmorphism depth layers (Initialized to Rosé Pine)
@@ -154,14 +152,18 @@ Singleton {
     // ═══════════════════════════════════════════════════════════════
     //  PALETTE APPLICATION & PERSISTENCE
     // ═══════════════════════════════════════════════════════════════
-    function _setGlassLayers(baseHex, cardHex, accentHex) {
+    function _setGlassLayers(baseHex, cardHex, accentHex, elevatedHex) {
         const b = Qt.color(baseHex)
         const c = Qt.color(cardHex)
+        const e = elevatedHex
+            ? Qt.color(elevatedHex)
+            : Qt.rgba(Math.min(1, c.r + 0.05), Math.min(1, c.g + 0.05), Math.min(1, c.b + 0.07), 1.0)
 
         root.bgShell     = Qt.rgba(b.r, b.g, b.b, 0.80)
         root.bgCard      = Qt.rgba(c.r, c.g, c.b, 0.74)
-        root.bgCardHover = Qt.rgba(Math.min(1, c.r + 0.05), Math.min(1, c.g + 0.05), Math.min(1, c.b + 0.07), 0.84)
-        root.bgInput     = Qt.rgba(Math.max(0, b.r - 0.01), Math.max(0, b.g - 0.01), Math.max(0, b.b - 0.01), 0.88)
+        root.bgCardHover = Qt.rgba(e.r, e.g, e.b, 0.88)
+        root.bgInput     = Qt.rgba(b.r, b.g, b.b, 0.90)
+        root.bgSurface   = Qt.rgba(e.r, e.g, e.b, 0.30)
 
         root.borderAccent = accentHex
         root.borderFocus  = Qt.rgba(1.0, 1.0, 1.0, 0.16)
@@ -169,6 +171,10 @@ Singleton {
 
     function _mix(a, b, t) {
         return Qt.rgba(a.r + (b.r - a.r) * t, a.g + (b.g - a.g) * t, a.b + (b.b - a.b) * t, 1.0)
+    }
+
+    function _mul(c, factor) {
+        return Qt.rgba(Math.min(1, c.r * factor), Math.min(1, c.g * factor), Math.min(1, c.b * factor), 1.0)
     }
 
     function _shifted(c, deg, sat, val) {
@@ -190,7 +196,7 @@ Singleton {
                 sat: c.hsvSaturation
             })
         }
-        if (cols.length === 0) { root.applyTheme("rose-pine", false); return }
+        if (cols.length === 0) { root.applyTheme(root.defaultTheme, false); return }
 
         cols.sort((a, b) => a.lum - b.lum)
         const darkP = cols[0]
@@ -252,7 +258,7 @@ Singleton {
     // Decodifica el stream RGB24 crudo (hex de ffmpeg+od) y deriva la paleta
     function _applyWallpaperPixels(hexStream, w, h) {
         const t = (hexStream || "").replace(/[^0-9a-fA-F]/g, "")
-        if (t.length < w * h * 6) { root.applyTheme("rose-pine", false); return }
+        if (t.length < w * h * 6) { root.applyTheme(root.defaultTheme, false); return }
 
         const buckets = {}
         let brightest = null
@@ -304,15 +310,18 @@ Singleton {
             return
         }
 
-        const target = (themeId in root.palettes) ? themeId : "rose-pine"
-        const p = root.palettes[target]
+        const target = (themeId in root.resolvedPalettes) ? themeId : root.defaultTheme
+        const p = root.resolvedPalettes[target]
         root.currentTheme = target
         root.usePywal = false
 
+        // El texto es un neutro fijo de la interfaz (no forma parte de la
+        // paleta). Su jerarquía se resuelve con opacidad, sin mezclar tonos.
+        const f = Qt.color(p.fg)
         root.fg       = p.fg
-        root.fgDim    = p.fgDim
-        root.fgMute   = p.fgMute
-        root.fgSubtle = p.fgSubtle
+        root.fgDim    = Qt.rgba(f.r, f.g, f.b, 0.72)
+        root.fgMute   = Qt.rgba(f.r, f.g, f.b, 0.52)
+        root.fgSubtle = Qt.rgba(f.r, f.g, f.b, 0.34)
 
         root.accent   = p.accent
         root.gold     = p.gold
@@ -321,7 +330,7 @@ Singleton {
         root.foam     = p.foam
         root.iris     = p.iris
 
-        _setGlassLayers(p.bgBase, p.bgCard, p.accent)
+        _setGlassLayers(p.bgBase, p.bgCard, p.accent, p.bgElevated)
 
         if (saveToDisk) {
             saveThemeProc.command = ["bash", "-c", "printf '%s' '" + root.currentTheme + "' > ~/.cache/quickshell_theme"]
@@ -355,7 +364,7 @@ Singleton {
 
     // Legacy helpers — togglePaletteMode() now cycles through all themes!
     function resetDefaultPalette() {
-        applyTheme("rose-pine")
+        applyTheme(root.defaultTheme)
     }
 
     function reloadWalColors() {
@@ -419,7 +428,7 @@ Singleton {
             onStreamFinished: {
                 const t = (this.text || "").trim()
                 if (t === "") {
-                    root.applyTheme("rose-pine", false)
+                    root.applyTheme(root.defaultTheme, false)
                     return
                 }
 
@@ -454,7 +463,7 @@ Singleton {
                         }
                         root._setGlassLayers(baseHex, cardHex, root.accent)
                     } catch (e) {
-                        root.applyTheme("rose-pine", false)
+                        root.applyTheme(root.defaultTheme, false)
                     }
                     return
                 }
