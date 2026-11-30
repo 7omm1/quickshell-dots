@@ -41,6 +41,8 @@ WFR="${WFR:-$HOME/.nix-profile/bin/wf-recorder}"
 STATE="$HOME/.cache/qs-record-state"
 READY="$HOME/.cache/qs-record-ready"
 CANCEL="$HOME/.cache/qs-record-cancel"
+MOVED="$HOME/.cache/qs-record-moved"
+WATCH_PID="$HOME/.cache/qs-record-watch.pid"
 REC_WS="qs_rec"   # (legado) workspace temporal del antiguo flujo headless
 
 # ── Audio del escritorio ──────────────────────────────────────────
@@ -98,6 +100,14 @@ cleanup_headless_orphans() {
     pgrep -x wf-recorder >/dev/null 2>&1 && return 0
     pgrep -f '[g]pu-screen-recorder' >/dev/null 2>&1 && return 0
 
+    # Sesión que murió antes de limpiar: cortar su vigilante y devolver la
+    # ventana movida al workspace original.
+    if [ -f "$WATCH_PID" ]; then
+        kill "$(cat "$WATCH_PID" 2>/dev/null)" 2>/dev/null
+        rm -f "$WATCH_PID"
+    fi
+    restore_moved_window
+
     local aw
     aw=$(hyprctl -j activeworkspace 2>/dev/null | grep -m1 -oP '"name": *"\K[^"]*')
     [ -z "$aw" ] && aw=1
@@ -149,20 +159,61 @@ cleanup_headless_orphans() {
 }
 
 # Datos de una ventana desde `hyprctl -j clients` (JSON pretty):
-#   $1 = dirección   →  imprime "ws_id|ws_name|at|size"
+#   $1 = dirección   →  imprime "ws_id|ws_name|at|size|fullscreen"
 client_info() {
     local cj; cj=$(mktemp "${TMPDIR:-/tmp}/qs-clients.XXXXXX")
     hyprctl -j clients > "$cj" 2>/dev/null
     local blk
-    blk=$(grep -A24 "\"address\": \"$1\"" "$cj" | head -30)
+    blk=$(grep -A32 "\"address\": \"$1\"" "$cj" | head -40)
     rm -f "$cj"
     [ -z "$blk" ] && return 1
-    local ws wname at size
+    local ws wname at size fullscreen
     ws=$(echo "$blk" | grep -m1 -oP '"id": *\K-?[0-9]+' || true)
     wname=$(echo "$blk" | sed -n '/"workspace": {/,/}/p' | grep -m1 -oP '"name": *"\K[^"]*' || true)
     at=$(echo "$blk" | grep -m1 -oP '"at": *\[\K-?[0-9]+, -?[0-9]+' || true)
     size=$(echo "$blk" | grep -m1 -oP '"size": *\[\K[0-9]+, [0-9]+' || true)
-    echo "$ws|$wname|$at|$size"
+    fullscreen=$(echo "$blk" | grep -m1 -oP '"fullscreen": *\K[0-9]+' || true)
+    echo "$ws|$wname|$at|$size|${fullscreen:-0}"
+}
+
+# Nombre del workspace activo de un monitor concreto.
+headless_ws_of() {  # $1 = nombre del monitor
+    monitor_json "$1" | awk '
+        /"activeWorkspace"/ { a=1; next }
+        a && /"name":/ {
+            if (match($0, /"name": *"[^"]*"/)) {
+                s = substr($0, RSTART, RLENGTH)
+                sub(/.*"name": *"/, "", s); sub(/"$/, "", s)
+                print s; exit
+            }
+        }'
+}
+
+# Workspaces que el usuario está viendo ahora (uno por monitor, más los
+# especiales activos). Una ventana en cualquiera de ellos ya se renderiza.
+visible_workspaces() {
+    hyprctl -j monitors 2>/dev/null | awk '
+        /"(activeWorkspace|specialWorkspace)": *\{/ { a=1; next }
+        a && /"name":/ {
+            if (match($0, /"name": *"[^"]*"/)) {
+                s = substr($0, RSTART, RLENGTH)
+                sub(/.*"name": *"/, "", s); sub(/"$/, "", s)
+                if (s != "") print s
+            }
+            a=0
+        }'
+}
+
+window_ws_name() {  # $1 = dirección
+    client_info "$1" | cut -d'|' -f2
+}
+
+# ¿La ventana está en un workspace que se está renderizando?
+window_visible() {  # $1 = dirección
+    local wsn
+    wsn=$(window_ws_name "$1")
+    [ -z "$wsn" ] && return 0   # sin datos: no tocarla
+    visible_workspaces | grep -qxF "$wsn"
 }
 
 # Monitor de un workspace (por id) desde `hyprctl -j workspaces`
@@ -236,6 +287,44 @@ move_window_to_ws() {  # $1 = dirección, $2 = nombre de workspace
     hl_dispatch "hl.dsp.window.move({ workspace = $(ws_spec "$2"), follow = false, window = \"address:$1\" })"
 }
 
+# Lleva la ventana al workspace del monitor virtual y la pone en fullscreen
+# para que ocupe exactamente el tamaño grabado. Así el compositor y la app la
+# siguen considerando visible y no reducen la calidad de render.
+move_window_to_headless() {  # $1 = addr, $2 = ws headless, $3 = fullscreen previo, $4 = ws original
+    # Marcar ANTES de mover: si el proceso muere a mitad, la restauración
+    # (o la limpieza de huérfanos) sabrá cómo devolverla.
+    printf 'win=%s\nws=%s\norigfs=%s\n' "$1" "$4" "$3" > "$MOVED"
+    move_window_to_ws "$1" "$2"
+    if [ "$3" = "0" ]; then
+        hl_dispatch "hl.dsp.window.fullscreen({ window = \"address:$1\" })"
+    fi
+}
+
+# Devuelve la ventana que se movió al monitor virtual y deshace el fullscreen
+# que se le puso para que llenara ese monitor. Lee el marcador MOVED.
+restore_moved_window() {
+    [ -f "$MOVED" ] || return 0
+    local mwin mws mfs curfs
+    mwin=$(state_get win)
+    mws=$(state_get ws)
+    mfs=$(state_get origfs)
+    # El marcador puede vivir sin STATE (sesión interrumpida).
+    [ -z "$mwin" ] && mwin=$(grep -m1 '^win=' "$MOVED" 2>/dev/null | cut -d= -f2-)
+    [ -z "$mws" ] && mws=$(grep -m1 '^ws=' "$MOVED" 2>/dev/null | cut -d= -f2-)
+    [ -z "$mfs" ] && mfs=$(grep -m1 '^origfs=' "$MOVED" 2>/dev/null | cut -d= -f2-)
+    if [ -n "$mwin" ] && [ -n "$mws" ]; then
+        echo "restaurando ventana $mwin → ws $mws"
+        move_window_to_ws "$mwin" "$mws"
+        # Si no estaba en fullscreen antes, quitarlo ahora que ya volvió:
+        # Hyprland restaura así su geometría y estado originales.
+        curfs=$(client_info "$mwin" | cut -d'|' -f5)
+        if [ "$mfs" = "0" ] && [ -n "$curfs" ] && [ "$curfs" != "0" ]; then
+            hl_dispatch "hl.dsp.window.fullscreen({ window = \"address:$mwin\" })"
+        fi
+    fi
+    rm -f "$MOVED"
+}
+
 # Devuelve la sesión a como estaba: en el flujo nuevo (región de ventana)
 # vuelve a tu workspace anterior; en el antiguo headless, devuelve la ventana
 # y elimina el monitor virtual.
@@ -247,6 +336,7 @@ cleanup_state() {
     if [ "$mode" = "window" ]; then
         local hn
         hn=$(state_get headless)
+        restore_moved_window
         [ -n "$hn" ] && hyprctl output remove "$hn" >/dev/null 2>&1
         rm -f "$STATE" "$READY"
         return 0
@@ -300,6 +390,12 @@ clamp_region() {  # $1 = x, $2 = y, $3 = w, $4 = h, $5 = monitor
 }
 
 stop() {
+    # Cortar primero el vigilante de visibilidad: si sigue vivo mientras se
+    # restaura la ventana, podría volver a moverla a un monitor ya eliminado.
+    if [ -f "$WATCH_PID" ]; then
+        kill "$(cat "$WATCH_PID" 2>/dev/null)" 2>/dev/null
+        rm -f "$WATCH_PID"
+    fi
     # Leer el estado ANTES de limpiarlo
     local file=""
     if [ -f "$STATE" ]; then
@@ -340,10 +436,11 @@ record_geom() {  # $1 = "x,y WxH"
     wait "$!" 2>/dev/null
 }
 
-# Graba una ventana por dirección SIN moverla ni enfocarla. Quickshell pinta
-# la ventana (protocolo hyprland-toplevel-export) en un monitor virtual
-# HEADLESS; wf-recorder graba ese monitor. El usuario puede seguir en su
-# workspace y la ventana nunca se mueve, así que no quedan ventanas fantasma.
+# Graba una ventana por dirección. Quickshell pinta la ventana (protocolo
+# hyprland-toplevel-export) en un monitor virtual HEADLESS; wf-recorder graba
+# ese monitor. Si la ventana queda oculta (otro workspace), se traslada al
+# workspace del monitor virtual en fullscreen para que siga renderizándose a
+# plena calidad; al terminar se devuelve a su workspace y geometría originales.
 window_headless() {  # $1 = dirección de la ventana, $2 = token de sesión (opcional)
     local addr="$1" token="${2:-}"
     [ -z "$addr" ] && { notify-send "Grabar ventana" "Falta la dirección de la ventana"; return 1; }
@@ -360,11 +457,14 @@ window_headless() {  # $1 = dirección de la ventana, $2 = token de sesión (opc
     cleanup_headless_orphans
     rm -f "$READY"
 
-    local info ws wname at size
+    local info ws wname at size origfs
     info=$(client_info "$addr") || { notify-send "Grabar ventana" "No se encontró la ventana (¿se cerró?)"; return 1; }
     ws="${info%%|*}"; info="${info#*|}"
     wname="${info%%|*}"; info="${info#*|}"
-    at="${info%%|*}"; size="${info##*|}"
+    at="${info%%|*}"; info="${info#*|}"
+    size="${info%%|*}"; info="${info#*|}"
+    origfs="${info%%|*}"
+    [ -z "$origfs" ] && origfs=0
     local w h
     w=${size%%,*}; h=${size##*, }
     if [ -z "$w" ] || [ -z "$h" ] || [ "$w" -le 0 ] || [ "$h" -le 0 ]; then
@@ -380,6 +480,15 @@ window_headless() {  # $1 = dirección de la ventana, $2 = token de sesión (opc
         return 1
     fi
 
+    # Workspace que Hyprland creó en el monitor virtual. La ventana se moverá
+    # allí si está oculta, para que siga renderizándose a plena calidad.
+    local hws="" _
+    for _ in $(seq 1 30); do
+        hws=$(headless_ws_of "$hn")
+        [ -n "$hws" ] && break
+        sleep 0.1
+    done
+
     # El estado se escribe ANTES de esperar al primer frame: Quickshell lo lee,
     # crea la superficie de captura en $hn y escribe $READY cuando ya pinta.
     # Escritura atómica: si FileView leyera el archivo a medio escribir, vería
@@ -390,12 +499,21 @@ mode=window
 win=$addr
 ws=$wname
 headless=$hn
+headless_ws=$hws
+origfs=$origfs
 size=${w}x${h}
 file=$FILE
 EOF
     mv -f "$state_tmp" "$STATE"
 
-    echo "grabando ventana $addr (ws $wname) en $hn ${w}x${h} (offscreen, sin mover)"
+    # Si la ventana ya está oculta al empezar, no esperar al primer cambio:
+    # moverla ya al monitor virtual evita grabar el primer tramo degradado.
+    if [ -n "$hws" ] && ! window_visible "$addr"; then
+        echo "ventana oculta: moviéndola al monitor virtual $hn ($hws)"
+        move_window_to_headless "$addr" "$hws" "$origfs" "$wname"
+    fi
+
+    echo "grabando ventana $addr (ws $wname) en $hn ${w}x${h} (offscreen)"
     echo "audio: $AUDIO_ARGS"
     local ready=0
     for _ in $(seq 1 90); do
@@ -419,6 +537,23 @@ EOF
 
     "$WFR" -o "$hn" $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
     local pid=$!
+
+    # Si el usuario se cambia de workspace durante la grabación, la ventana
+    # pasa a estar oculta y algunas apps reducen su calidad de render. En ese
+    # momento la llevamos al monitor virtual en fullscreen: sigue "visible"
+    # para el compositor y la app, y la grabación conserva su tamaño real.
+    (
+        while kill -0 "$pid" 2>/dev/null; do
+            if [ ! -f "$MOVED" ] && [ -n "$hws" ] && ! window_visible "$addr"; then
+                echo "ventana oculta durante la grabación: moviéndola a $hws"
+                move_window_to_headless "$addr" "$hws" "$origfs" "$wname"
+            fi
+            sleep 0.75
+        done
+    ) &
+    local watcher=$!
+    printf '%s' "$watcher" > "$WATCH_PID"
+
     sleep 1
     if ! kill -0 "$pid" 2>/dev/null; then
         cleanup_state
@@ -427,6 +562,9 @@ EOF
     fi
     # Sin aviso de inicio: el punto rojo parpadeante de la barra ya lo indica.
     wait "$pid" 2>/dev/null
+    kill "$watcher" 2>/dev/null
+    wait "$watcher" 2>/dev/null
+    rm -f "$WATCH_PID"
     # Si terminó por sí solo (no vía stop), limpiar y avisar solo si falló
     if [ -f "$STATE" ]; then
         local f; f=$(state_get file)

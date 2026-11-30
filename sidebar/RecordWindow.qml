@@ -8,8 +8,10 @@ import "../services"
 
 // Superficie de captura offscreen para grabar ventanas: Quickshell pinta la
 // ventana elegida en el monitor virtual HEADLESS y wf-recorder graba ese
-// monitor (la ventana real no se mueve ni se enfoca). El SELECTOR de grabación
-// vive ahora dentro del panel derecho (RightSidebar), bajo el botón "Grabar".
+// monitor. Si la ventana queda oculta (otro workspace), record.sh la traslada
+// al workspace del monitor virtual en fullscreen para que siga renderizándose
+// a plena calidad, y la devuelve al terminar. El SELECTOR de grabación vive
+// ahora dentro del panel derecho (RightSidebar), bajo el botón "Grabar".
 Scope {
     // ═══ Superficie de captura offscreen (solo mientras dura la sesión) ═══
     Variants {
