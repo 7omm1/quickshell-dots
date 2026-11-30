@@ -129,7 +129,7 @@ Scope {
                                 implicitHeight: 50
                                 radius: Theme.radiusMd
                                 color: isSel ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
-                                             : (rma.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : Qt.rgba(1, 1, 1, 0.02))
+                                             : (rma.containsMouse ? Theme.tint : Theme.tintSoft)
                                 border.color: isSel ? Theme.borderFocus : "transparent"
                                 border.width: 1
 
@@ -182,7 +182,7 @@ Scope {
                                         Text {
                                             anchors.centerIn: parent
                                             text: isSel ? "↵" : (index + 1) + ""
-                                            color: isSel ? "#0b0b10" : Theme.fgMute
+                                            color: isSel ? Theme.onAccent : Theme.fgMute
                                             font.family: Theme.font
                                             font.pixelSize: 11
                                             font.bold: true

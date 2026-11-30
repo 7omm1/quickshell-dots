@@ -1,10 +1,11 @@
 import QtQuick
 import QtQuick.Shapes
+import "../services"
 
 // Esquina cóncava: rellena el hueco entre la barra y el lateral del panel
 Shape {
     id: c
-    property color color: "#1c1b22"
+    property color color: Theme.bgShell
     property real r: 20
     property bool mirror: false   // false = aleta izquierda, true = derecha
 

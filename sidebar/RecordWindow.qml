@@ -26,7 +26,7 @@ Scope {
             visible: UIState.windowRecording
                      && UIState.windowRecOutput !== ""
                      && modelData.name === UIState.windowRecOutput
-            color: "black"
+            color: Theme.bgShell
             WlrLayershell.namespace: "qs-record-capture"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None

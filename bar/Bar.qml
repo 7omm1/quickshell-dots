@@ -19,9 +19,9 @@ Scope {
 
             property var focusOrder: ({})
 
-            // El corazón del workspace enfocado se mantiene dorado aunque
-            // cambie la paleta global de la interfaz.
-            readonly property color workspaceGold: "#F6C177"
+            // El workspace enfocado usa el único acento de la paleta, igual
+            // que el resto de indicadores del shell.
+            readonly property color workspaceGold: Theme.accent
 
             Connections {
                 target: Hyprland
@@ -612,7 +612,7 @@ Scope {
                                                     id: badgeLabel
                                                     anchors.centerIn: parent
                                                     text: group.windows.length
-                                                    color: "#0a0a0f"
+                                                    color: Theme.onAccent
                                                     font.family: Theme.font
                                                     font.pixelSize: 8
                                                     font.bold: true

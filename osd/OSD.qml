@@ -42,7 +42,7 @@ Scope {
                     Item {
                         width: 130; height: 6
                         anchors.verticalCenter: parent.verticalCenter
-                        Rectangle { anchors.fill: parent; radius: 3; color: Qt.rgba(1, 1, 1, 0.12) }
+                        Rectangle { anchors.fill: parent; radius: 3; color: Theme.tintHover }
                         Rectangle {
                             width: parent.width * Math.max(0, Math.min(1, System.osdValue))
                             height: parent.height; radius: 3

@@ -8,19 +8,27 @@ Rectangle {
 
     width: Screen.width
     height: Screen.height
-    color: "#14121d"
+    color: root.bgBase
 
-    // ── Paleta Rosé Pine ─────────────────────────────────────────────
-    readonly property color bgBase:  "#14121d"
-    readonly property color bgCard:  "#1f1d2e"
-    readonly property color fg:      "#e0def4"
-    readonly property color fgDim:   "#908caa"
-    readonly property color fgMute:  "#6e6a86"
-    readonly property color accent:  "#c4a7e7"
-    readonly property color foam:    "#9ccfd8"
-    readonly property color iris:    "#ebbcba"
-    readonly property color gold:    "#f6c177"
-    readonly property color rose:    "#eb6f92"
+    // ── Paleta (60 % primario · 30 % secundario · 10 % acento) ───────
+    readonly property color bgBase:  "#1B4532"
+    readonly property color bgCard:  "#25553F"
+    readonly property color bgInput: "#1E4A35"
+    readonly property color fg:      "#EEE2CB"
+    readonly property color fgDim:   Qt.rgba(fg.r, fg.g, fg.b, 0.72)
+    readonly property color fgMute:  Qt.rgba(fg.r, fg.g, fg.b, 0.52)
+    readonly property color accent:  "#EE4129"
+    readonly property color onAccent:"#EEE2CB"
+    readonly property color foam:    root.accent
+    readonly property color iris:    root.accent
+    readonly property color gold:    root.accent
+    readonly property color rose:    root.accent
+
+    // Tintes del secundario para bordes y estados (sin blancos/negros).
+    readonly property color line:        Qt.rgba(fg.r, fg.g, fg.b, 0.10)
+    readonly property color tintHover:   Qt.rgba(fg.r, fg.g, fg.b, 0.10)
+    readonly property color accentSoft:  Qt.rgba(accent.r, accent.g, accent.b, 0.15)
+    readonly property color accentLine:  Qt.rgba(accent.r, accent.g, accent.b, 0.42)
 
     readonly property string fontFamily: "JetBrainsMono Nerd Font"
 
@@ -109,16 +117,16 @@ Rectangle {
 
     Rectangle {
         anchors.fill: parent
-        color: "#5c0b0a12"
+        color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.36)
     }
 
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0;  color: "#d90b0a12" }
-            GradientStop { position: 0.42; color: "#330b0a12" }
-            GradientStop { position: 1.0;  color: "#b30b0a12" }
+            GradientStop { position: 0.0;  color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.85) }
+            GradientStop { position: 0.42; color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.20) }
+            GradientStop { position: 1.0;  color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.70) }
         }
     }
 
@@ -184,10 +192,10 @@ Rectangle {
         width: 400
         height: 500
         radius: 28
-        color: Qt.rgba(0.122, 0.114, 0.180, 0.90)
+        color: Qt.rgba(root.bgCard.r, root.bgCard.g, root.bgCard.b, 0.94)
         border.width: 1
-        border.color: root.failed ? Qt.rgba(0.922, 0.435, 0.573, 0.65)
-                                  : Qt.rgba(0.769, 0.655, 0.906, 0.30)
+        border.color: root.failed ? Qt.rgba(root.rose.r, root.rose.g, root.rose.b, 0.65)
+                                  : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.30)
 
         property real shakeX: 0
         property real cardScale: 1
@@ -225,9 +233,9 @@ Rectangle {
                 width: 76
                 height: 76
                 radius: 38
-                color: Qt.rgba(0.769, 0.655, 0.906, 0.15)
+                color: root.accentSoft
                 border.width: 1.5
-                border.color: Qt.rgba(0.769, 0.655, 0.906, 0.45)
+                border.color: root.accentLine
 
                 Text {
                     anchors.centerIn: parent
@@ -262,9 +270,9 @@ Rectangle {
                 Layout.topMargin: 6
                 implicitHeight: 46
                 radius: 14
-                color: root.bgBase
+                color: root.bgInput
                 border.width: 1
-                border.color: userInput.activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.08)
+                border.color: userInput.activeFocus ? root.accent : root.line
                 Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 RowLayout {
@@ -292,7 +300,7 @@ Rectangle {
                             text: userModel.lastUser ? userModel.lastUser : ""
                             color: root.fg
                             selectionColor: root.accent
-                            selectedTextColor: root.bgBase
+                            selectedTextColor: root.onAccent
                             font.family: root.fontFamily
                             font.pixelSize: 13
                             clip: true
@@ -320,10 +328,10 @@ Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 46
                 radius: 14
-                color: root.bgBase
+                color: root.bgInput
                 border.width: 1
                 border.color: root.failed ? root.rose
-                            : (passInput.activeFocus ? root.accent : Qt.rgba(1, 1, 1, 0.08))
+                            : (passInput.activeFocus ? root.accent : root.line)
                 Behavior on border.color { ColorAnimation { duration: 150 } }
 
                 RowLayout {
@@ -353,7 +361,7 @@ Rectangle {
                             passwordCharacter: "●"
                             color: root.fg
                             selectionColor: root.accent
-                            selectedTextColor: root.bgBase
+                            selectedTextColor: root.onAccent
                             font.family: root.fontFamily
                             font.pixelSize: 13
                             clip: true
@@ -436,7 +444,7 @@ Rectangle {
                 Text {
                     anchors.centerIn: parent
                     text: root.busy ? "Iniciando..." : "Iniciar sesión"
-                    color: root.bgBase
+                    color: root.onAccent
                     font.family: root.fontFamily
                     font.pixelSize: 13
                     font.bold: true
@@ -468,10 +476,10 @@ Rectangle {
                     id: sessionBox
                     Layout.fillWidth: true
                     height: 34
-                    color: root.bgBase
-                    borderColor: Qt.rgba(1, 1, 1, 0.08)
+                    color: root.bgInput
+                    borderColor: root.line
                     focusColor: root.accent
-                    hoverColor: Qt.rgba(0.769, 0.655, 0.906, 0.35)
+                    hoverColor: root.accentLine
                     menuColor: root.bgCard
                     textColor: root.fg
                     arrowColor: "transparent"

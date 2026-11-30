@@ -63,7 +63,7 @@ Singleton {
     // Pywal se lee en vivo, así refleja los colores del wallpaper actual.
     function swatches(themeId) {
         if (themeId === "pywal")
-            return [bgShell, foam, accent]
+            return [primary, secondary, accent]
 
         const p = resolvedPalettes[themeId]
         if (!p) return []
@@ -71,43 +71,76 @@ Singleton {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  BACKGROUNDS — Glassmorphism depth layers (Initialized to Rosé Pine)
+    //  ROLES — 60 % primario · 30 % secundario · 10 % acento
+    //  El primario domina fondos y superficies grandes; el secundario
+    //  (texto) tiñe cards, controles y estados de hover; el acento se
+    //  reserva para iconos activos, indicadores y selección.
     // ═══════════════════════════════════════════════════════════════
-    property color bgShell:     Qt.rgba(0.078, 0.071, 0.114, 0.80)
-    property color bgCard:      Qt.rgba(0.122, 0.114, 0.180, 0.74)
-    property color bgCardHover: Qt.rgba(0.172, 0.164, 0.250, 0.84)
-    property color bgInput:     Qt.rgba(0.068, 0.061, 0.104, 0.88)
-    property color bgSurface:   Qt.rgba(1.0, 1.0, 1.0, 0.07)
-    property color bgOverlay:   Qt.rgba(0.0, 0.0, 0.0, 0.45)
+    property color primary:     "#1B4532"
+    property color secondary:   "#EEE2CB"
+
+    // ── Backgrounds (primario) ─────────────────────────────────────
+    property color bgShell:     Qt.rgba(0.106, 0.271, 0.196, 0.86)
+    property color bgCard:      Qt.rgba(0.222, 0.357, 0.280, 0.80)
+    property color bgCardHover: Qt.rgba(0.321, 0.431, 0.352, 0.92)
+    property color bgInput:     Qt.rgba(0.164, 0.314, 0.238, 0.90)
+    property color bgSurface:   Qt.rgba(0.933, 0.886, 0.796, 0.10)
+    property color bgOverlay:   Qt.rgba(0.106, 0.271, 0.196, 0.55)
 
     // ═══════════════════════════════════════════════════════════════
-    //  TEXT HIERARCHY — Refined legibility scale
+    //  TEXT HIERARCHY — siempre derivada del secundario
     // ═══════════════════════════════════════════════════════════════
-    property color fg:          "#e0def4"
-    property color fgDim:       "#908caa"
-    property color fgMute:      "#6e6a86"
-    property color fgSubtle:    "#524f67"
+    property color fg:          "#EEE2CB"
+    property color fgDim:       Qt.rgba(0.933, 0.886, 0.796, 0.72)
+    property color fgMute:      Qt.rgba(0.933, 0.886, 0.796, 0.52)
+    property color fgSubtle:    Qt.rgba(0.933, 0.886, 0.796, 0.34)
 
     // ═══════════════════════════════════════════════════════════════
-    //  ACCENT COLORS — Multi-theme & Pywal-updatable palette
+    //  ACCENT — único resalte permitido (10 %)
+    //  Los antiguos tokens de color se mantienen como alias del acento
+    //  para que ningún módulo introduzca tonos fuera de la paleta.
     // ═══════════════════════════════════════════════════════════════
-    property color accent:      "#c4a7e7"
-    property color gold:        "#f6c177"
-    property color rose:        "#eb6f92"
-    property color pine:        "#31748f"
-    property color foam:        "#9ccfd8"
-    property color iris:        "#ebbcba"
+    property color accent:      "#EE4129"
+    property color gold:        "#EE4129"
+    property color rose:        "#EE4129"
+    property color pine:        "#EE4129"
+    property color foam:        "#EE4129"
+    property color iris:        "#EE4129"
 
     // ═══════════════════════════════════════════════════════════════
-    //  BORDERS — Glass depth system (Refined Glass + Minimal Ink)
+    //  BORDERS & TINTS — derivados del secundario, sin blancos/negros
     // ═══════════════════════════════════════════════════════════════
-    property color border:       Qt.rgba(1.0, 1.0, 1.0, 0.06)
-    property color borderSep:    Qt.rgba(1.0, 1.0, 1.0, 0.08)
-    property color borderCard:   Qt.rgba(1.0, 1.0, 1.0, 0.09)
-    // Foco/selección neutro: el acento celeste queda reservado a iconos,
-    // indicadores y texto. Nunca como borde de hover/selección.
-    property color borderFocus:  Qt.rgba(1.0, 1.0, 1.0, 0.16)
-    property color borderAccent: "#c4a7e7"
+    readonly property color border:       Qt.rgba(fg.r, fg.g, fg.b, 0.07)
+    readonly property color borderSep:    Qt.rgba(fg.r, fg.g, fg.b, 0.10)
+    readonly property color borderCard:   Qt.rgba(fg.r, fg.g, fg.b, 0.13)
+    readonly property color borderFocus:  Qt.rgba(accent.r, accent.g, accent.b, 0.55)
+    readonly property color borderAccent: accent
+
+    // Superficies y estados interactivos: tinte del secundario.
+    readonly property color tintSoft:     Qt.rgba(fg.r, fg.g, fg.b, 0.04)
+    readonly property color tint:         Qt.rgba(fg.r, fg.g, fg.b, 0.06)
+    readonly property color tintHover:    Qt.rgba(fg.r, fg.g, fg.b, 0.10)
+    readonly property color tintActive:   Qt.rgba(fg.r, fg.g, fg.b, 0.16)
+    readonly property color tintStrong:   Qt.rgba(fg.r, fg.g, fg.b, 0.22)
+    readonly property color line:         Qt.rgba(fg.r, fg.g, fg.b, 0.08)
+    readonly property color lineStrong:   Qt.rgba(fg.r, fg.g, fg.b, 0.18)
+    readonly property color track:        Qt.rgba(fg.r, fg.g, fg.b, 0.12)
+
+    // Sombras y scrims: derivados del primario.
+    readonly property color shadow:       Qt.rgba(primary.r, primary.g, primary.b, 0.55)
+    readonly property color shadowSoft:   Qt.rgba(primary.r, primary.g, primary.b, 0.38)
+    readonly property color scrim:        Qt.rgba(primary.r, primary.g, primary.b, 0.62)
+
+    // Acento en capas (para selección, focos y badges).
+    readonly property color accentSoft:   Qt.rgba(accent.r, accent.g, accent.b, 0.14)
+    readonly property color accentMedium: Qt.rgba(accent.r, accent.g, accent.b, 0.22)
+    readonly property color accentLine:   Qt.rgba(accent.r, accent.g, accent.b, 0.38)
+
+    // Texto/icono legible sobre el acento (contraste automático).
+    readonly property color onAccent: {
+        const l = 0.2126 * accent.r + 0.7152 * accent.g + 0.0722 * accent.b
+        return l > 0.55 ? primary : secondary
+    }
 
     // ═══════════════════════════════════════════════════════════════
     //  GEOMETRY — Consistent spacing and radii
@@ -145,21 +178,23 @@ Singleton {
     // ═══════════════════════════════════════════════════════════════
     //  PALETTE APPLICATION & PERSISTENCE
     // ═══════════════════════════════════════════════════════════════
-    function _setGlassLayers(baseHex, cardHex, accentHex, elevatedHex) {
+    // Reparte las tres piezas de la paleta en capas coherentes:
+    // primario = fondos · secundario = superficies/texto · acento = resalte.
+    function _setGlassLayers(baseHex, accentHex) {
         const b = Qt.color(baseHex)
-        const c = Qt.color(cardHex)
-        const e = elevatedHex
-            ? Qt.color(elevatedHex)
-            : Qt.rgba(Math.min(1, c.r + 0.05), Math.min(1, c.g + 0.05), Math.min(1, c.b + 0.07), 1.0)
+        const f = Qt.color(root.fg)
+        const card  = _mix(b, f, 0.14)
+        const hover = _mix(b, f, 0.26)
+        const input = _mix(b, f, 0.07)
 
-        root.bgShell     = Qt.rgba(b.r, b.g, b.b, 0.80)
-        root.bgCard      = Qt.rgba(c.r, c.g, c.b, 0.74)
-        root.bgCardHover = Qt.rgba(e.r, e.g, e.b, 0.88)
-        root.bgInput     = Qt.rgba(b.r, b.g, b.b, 0.90)
-        root.bgSurface   = Qt.rgba(e.r, e.g, e.b, 0.30)
-
-        root.borderAccent = accentHex
-        root.borderFocus  = Qt.rgba(1.0, 1.0, 1.0, 0.16)
+        root.primary     = baseHex
+        root.secondary   = root.fg
+        root.bgShell     = Qt.rgba(b.r, b.g, b.b, 0.86)
+        root.bgCard      = Qt.rgba(card.r, card.g, card.b, 0.80)
+        root.bgCardHover = Qt.rgba(hover.r, hover.g, hover.b, 0.92)
+        root.bgInput     = Qt.rgba(input.r, input.g, input.b, 0.90)
+        root.bgSurface   = Qt.rgba(f.r, f.g, f.b, 0.10)
+        root.bgOverlay   = Qt.rgba(b.r, b.g, b.b, 0.55)
     }
 
     function _mix(a, b, t) {
@@ -206,9 +241,6 @@ Singleton {
             fgC = _mix(fgC, Qt.color("#000000"), Math.min(0.6, (fgP.lum - 0.22) * 0.8))
         const fgHex = fgC.toString()
         const b = Qt.color(bgHex)
-        const cardHex = (isLight
-            ? _mix(b, Qt.color("#000000"), 0.08)
-            : _mix(b, Qt.color("#ffffff"), 0.05)).toString()
 
         // Acento base: el color más vivaz en rango medio
         let accs = cols.filter(p =>
@@ -228,16 +260,16 @@ Singleton {
         root.fgMute   = _mix(f, b, 0.52)
         root.fgSubtle = _mix(f, b, 0.74)
 
-        // Familia armónica: variaciones de tono del acento dominante
+        // Un único acento: no se inventan tonos fuera de la paleta.
         const A = accs[0].c
-        root.accent = _shifted(A, 0,   isLight ? 0.60 : 0.70, isLight ? 0.55 : 0.85)
-        root.gold   = _shifted(A, 35,  isLight ? 0.55 : 0.60, isLight ? 0.60 : 0.85)
-        root.rose   = _shifted(A, -45, isLight ? 0.55 : 0.65, isLight ? 0.55 : 0.80)
-        root.pine   = _shifted(A, 140, isLight ? 0.45 : 0.50, isLight ? 0.50 : 0.75)
-        root.foam   = _shifted(A, 175, isLight ? 0.45 : 0.50, isLight ? 0.50 : 0.80)
-        root.iris   = _shifted(A, 265, isLight ? 0.45 : 0.55, isLight ? 0.55 : 0.80)
+        root.accent = _shifted(A, 0, isLight ? 0.60 : 0.70, isLight ? 0.55 : 0.85)
+        root.gold   = root.accent
+        root.rose   = root.accent
+        root.pine   = root.accent
+        root.foam   = root.accent
+        root.iris   = root.accent
 
-        root._setGlassLayers(bgHex, cardHex, root.accent)
+        root._setGlassLayers(bgHex, root.accent)
     }
 
     function _toHex(r, g, b) {
@@ -323,7 +355,7 @@ Singleton {
         root.foam     = p.foam
         root.iris     = p.iris
 
-        _setGlassLayers(p.bgBase, p.bgCard, p.accent, p.bgElevated)
+        _setGlassLayers(p.bgBase, p.accent)
 
         if (saveToDisk) {
             saveThemeProc.command = ["bash", "-c", "printf '%s' '" + root.currentTheme + "' > ~/.cache/quickshell_theme"]
@@ -431,14 +463,10 @@ Singleton {
                         const data = JSON.parse(t)
                         const c = data.colors
                         const sp = data.special
-                        let baseHex = "#14121d"
-                        let cardHex = "#1f1d2e"
+                        let baseHex = "#1B4532"
 
-                        if (sp && sp.background) {
+                        if (sp && sp.background)
                             baseHex = sp.background
-                            const bb = Qt.color(sp.background)
-                            cardHex = Qt.rgba(Math.min(1, bb.r + 0.04), Math.min(1, bb.g + 0.04), Math.min(1, bb.b + 0.05), 1.0).toString()
-                        }
                         if (sp && sp.foreground) {
                             root.fg = sp.foreground
                             const f = Qt.color(sp.foreground)
@@ -446,15 +474,14 @@ Singleton {
                             root.fgMute   = _mix(f, Qt.color(baseHex), 0.52)
                             root.fgSubtle = _mix(f, Qt.color(baseHex), 0.74)
                         }
-                        if (c) {
-                            if (c.color4) root.accent = c.color4
-                            if (c.color3) root.gold   = c.color3
-                            if (c.color1) root.rose   = c.color1
-                            if (c.color2) root.pine   = c.color2
-                            if (c.color6) root.foam   = c.color6
-                            if (c.color5) root.iris   = c.color5
-                        }
-                        root._setGlassLayers(baseHex, cardHex, root.accent)
+                        if (c && c.color4) root.accent = c.color4
+                        // Los antiguos tokens de color son alias del acento.
+                        root.gold = root.accent
+                        root.rose = root.accent
+                        root.pine = root.accent
+                        root.foam = root.accent
+                        root.iris = root.accent
+                        root._setGlassLayers(baseHex, root.accent)
                     } catch (e) {
                         root.applyTheme(root.defaultTheme, false)
                     }

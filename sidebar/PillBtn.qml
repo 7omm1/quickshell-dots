@@ -40,7 +40,7 @@ Item {
         width: parent.width - root.depth
         height: parent.height - root.depth
         radius: root.bodyRadius
-        color: Qt.rgba(0, 0, 0, 0.40)
+        color: Theme.shadow
     }
 
     // ── Cara superior: se hunde hasta apoyarse en la sombra al pulsar ──
@@ -60,11 +60,11 @@ Item {
         }
 
         color: root.active
-            ? Qt.rgba(1, 1, 1, hover.hovered ? 0.20 : 0.15)
-            : (hover.hovered ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06))
+            ? (hover.hovered ? Theme.tintStrong : Theme.tintActive)
+            : (hover.hovered ? Theme.tintHover : Theme.tint)
         Behavior on color { ColorAnimation { duration: 130 } }
 
-        border.color: Qt.rgba(1, 1, 1, 0.09)
+        border.color: Theme.borderCard
         border.width: 1
 
         RowLayout {

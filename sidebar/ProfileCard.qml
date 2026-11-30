@@ -51,7 +51,7 @@ Rectangle {
                 id: disc
                 anchors.centerIn: parent
                 width: 72; height: 72; radius: 36
-                color: Qt.rgba(1, 1, 1, 0.06)
+                color: Theme.tint
                 border.color: Theme.borderFocus
                 border.width: 1.5
             }

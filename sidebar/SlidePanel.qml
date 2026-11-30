@@ -1,4 +1,5 @@
 import QtQuick
+import "../services"
 
 Item {
     id: root
@@ -6,7 +7,7 @@ Item {
     property bool open: false
     property int panelWidth: 380
     property int panelRadius: 20
-    property color panelColor: "#1c1b22"
+    property color panelColor: Theme.bgShell
     // true = anclado a la derecha (RightSidebar), false = a la izquierda
     property bool fromRight: true
 

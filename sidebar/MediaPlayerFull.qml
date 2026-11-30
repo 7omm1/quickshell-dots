@@ -556,7 +556,7 @@ Item {
                     id: artMask
                     anchors.fill: parent
                     radius: Theme.radiusMd
-                    color: "black"
+                    color: Theme.bgShell
                     visible: false
                 }
 
@@ -570,14 +570,14 @@ Item {
                 Rectangle {
                     anchors.fill: parent
                     radius: Theme.radiusMd
-                    color: artImg.status !== Image.Ready ? Qt.rgba(1, 1, 1, 0.05) : "transparent"
+                    color: artImg.status !== Image.Ready ? Theme.tint : "transparent"
                     border.color: Theme.borderCard
                     border.width: 1
 
                     Text {
                         anchors.centerIn: parent
                         text: "󰝚"
-                        color: Qt.rgba(1, 1, 1, 0.18)
+                        color: Theme.tintStrong
                         font.family: Theme.font
                         font.pixelSize: 56
                         visible: artImg.status !== Image.Ready
@@ -656,7 +656,7 @@ Item {
                         id: progressBg
                         anchors.fill: parent
                         radius: height / 2
-                        color: Qt.rgba(1, 1, 1, 0.08)
+                        color: Theme.tintHover
                         border.width: 1
                         border.color: progressMa.containsMouse ? Theme.borderFocus : Theme.borderCard
                         Behavior on border.color { ColorAnimation { duration: 150 } }
@@ -718,7 +718,7 @@ Item {
                     width: 32
                     height: 32
                     radius: 9
-                    color: root.showLyrics ? Qt.rgba(1, 1, 1, 0.18) : Qt.rgba(1, 1, 1, 0.05)
+                    color: root.showLyrics ? Theme.tintStrong : Theme.tint
                     border.color: root.showLyrics ? Theme.borderFocus : Theme.borderCard
                     border.width: 1
 
@@ -803,7 +803,7 @@ Item {
                     // Párrafos largos crecen menos para que el re-wrapeo no sea tan brusco
                     font.pixelSize: parent.isCurrent ? (parent.isLong ? 18 : 24) : 12
                     font.bold: parent.isCurrent
-                    color: parent.isCurrent ? "#ffffff" : (parent.isPast ? Theme.fgSubtle : Theme.fgMute)
+                    color: parent.isCurrent ? Theme.fg : (parent.isPast ? Theme.fgSubtle : Theme.fgMute)
                     opacity: parent.isCurrent ? 1.0 : (parent.isPast ? 0.38 : 0.58)
                     wrapMode: Text.WordWrap
                     horizontalAlignment: Text.AlignHCenter
@@ -814,10 +814,10 @@ Item {
                     Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack } }
                     Behavior on opacity { NumberAnimation { duration: 220 } }
 
-                    // Resplandor blanco tipo neón en la frase que se canta
+                    // Resplandor del secundario en la frase que se canta
                     layer.enabled: isCurrent
                     layer.effect: Glow {
-                        color: "#ffffff"
+                        color: Theme.fg
                         radius: 10
                         samples: 21
                         spread: 0.15
@@ -872,7 +872,7 @@ Item {
             height: 32
             radius: 9
             anchors { top: parent.top; right: parent.right; margins: 10 }
-            color: Qt.rgba(1, 1, 1, 0.18)
+            color: Theme.tintStrong
             border.color: Theme.borderFocus
             border.width: 1
 

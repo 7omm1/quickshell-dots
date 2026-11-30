@@ -91,7 +91,7 @@ Item {
         width: 24
         height: 24
         radius: 6
-        color: stbMa.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : Qt.rgba(1, 1, 1, 0.04)
+        color: stbMa.containsMouse ? Theme.tintHover : Theme.tintSoft
         Behavior on color { ColorAnimation { duration: 120 } }
 
         Text {
@@ -153,7 +153,7 @@ Item {
                     width: 10
                     height: 10
                     radius: 5
-                    color: "#0b0b10"
+                    color: Theme.onAccent
                     Behavior on x { NumberAnimation { duration: 150; easing.type: Easing.OutQuad } }
                 }
             }
@@ -201,7 +201,7 @@ Item {
                 width: 28
                 height: 28
                 radius: 8
-                color: closeMa.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                color: closeMa.containsMouse ? Theme.tintHover : "transparent"
                 Text {
                     anchors.centerIn: parent
                     text: "󰅂"
@@ -670,7 +670,7 @@ Item {
                                     radius: 10
                                     color: Theme[modelData]
                                     border.width: 2
-                                    border.color: root.colorV === modelData ? Theme.fg : Qt.rgba(0, 0, 0, 0.35)
+                                    border.color: root.colorV === modelData ? Theme.fg : Theme.shadow
                                     Behavior on border.color { ColorAnimation { duration: 120 } }
 
                                     MouseArea {
@@ -723,7 +723,7 @@ Item {
                             Text {
                                 anchors.centerIn: parent
                                 text: root.editingId !== "" ? "Guardar" : "Añadir"
-                                color: "#0b0b10"
+                                color: Theme.onAccent
                                 font.family: Theme.font
                                 font.pixelSize: Theme.fontSm
                                 font.bold: true

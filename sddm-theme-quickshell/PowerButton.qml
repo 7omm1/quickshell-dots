@@ -4,17 +4,21 @@ Rectangle {
     id: btn
 
     property string icon: ""
-    property color fg: "#e0def4"
-    property color fgMute: "#908caa"
+    property color fg: "#EEE2CB"
+    property color fgMute: Qt.rgba(fg.r, fg.g, fg.b, 0.52)
 
     signal clicked()
 
     width: 42
     height: 42
     radius: 21
-    color: mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.10) : Qt.rgba(1, 1, 1, 0.05)
+    color: mouse.containsMouse
+        ? Qt.rgba(fg.r, fg.g, fg.b, 0.10)
+        : Qt.rgba(fg.r, fg.g, fg.b, 0.05)
     border.width: 1
-    border.color: mouse.containsMouse ? Qt.rgba(1, 1, 1, 0.20) : Qt.rgba(1, 1, 1, 0.08)
+    border.color: mouse.containsMouse
+        ? Qt.rgba(fg.r, fg.g, fg.b, 0.20)
+        : Qt.rgba(fg.r, fg.g, fg.b, 0.08)
     scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
 
     Behavior on color { ColorAnimation { duration: 150 } }

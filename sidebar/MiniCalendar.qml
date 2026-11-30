@@ -84,7 +84,7 @@ Item {
                     Layout.fillWidth: true
                     Rectangle {
                         width: 28; height: 28; radius: 8
-                        color: pm.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                        color: pm.containsMouse ? Theme.tintHover : "transparent"
                         Text { anchors.centerIn: parent; text: "󰅁"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: 16 }
                         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: { root.mo--; if (root.mo < 0) { root.mo = 11; root.yr-- } } }
                     }
@@ -98,7 +98,7 @@ Item {
 
                     Rectangle {
                         width: 28; height: 28; radius: 8
-                        color: nm.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                        color: nm.containsMouse ? Theme.tintHover : "transparent"
                         Text { anchors.centerIn: parent; text: "󰅂"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: 16 }
                         MouseArea { id: nm; anchors.fill: parent; hoverEnabled: true; onClicked: { root.mo++; if (root.mo > 11) { root.mo = 0; root.yr++ } } }
                     }
@@ -148,7 +148,7 @@ Item {
                     width: root.width / 7; height: 34; radius: 8
                     color: isToday ? Theme.accent
                          : isSelected ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
-                         : (ma.containsMouse ? Qt.rgba(1, 1, 1, 0.06) : "transparent")
+                         : (ma.containsMouse ? Theme.tint : "transparent")
                     border.width: isSelected && !isToday ? 1 : 0
                     border.color: Theme.borderFocus
                     Behavior on color { ColorAnimation { duration: 100 } }
@@ -156,7 +156,7 @@ Item {
                     Text {
                         anchors.centerIn: parent
                         text: parent.displayNum
-                        color: parent.isToday ? "#0b0b10"
+                        color: parent.isToday ? Theme.onAccent
                              : parent.isSelected ? Theme.accent
                              : (parent.isCurrentMonth ? Theme.fg : Theme.fgSubtle)
                         font.family: Theme.font; font.pixelSize: 12; font.bold: parent.isToday || parent.isSelected || parent.isCurrentMonth
@@ -171,7 +171,7 @@ Item {
                             model: cell.dayDots
                             Rectangle {
                                 width: 3; height: 3; radius: 1.5
-                                color: cell.isToday ? "#0b0b10" : Theme[modelData || "accent"]
+                                color: cell.isToday ? Theme.onAccent : Theme[modelData || "accent"]
                             }
                         }
                     }

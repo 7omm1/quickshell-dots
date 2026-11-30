@@ -53,7 +53,7 @@ Item {
             Rectangle {
                 anchors.verticalCenter: parent.verticalCenter
                 width: parent.width; height: 6; radius: 3
-                color: Qt.rgba(1, 1, 1, 0.10)
+                color: Theme.track
             }
 
             Rectangle {

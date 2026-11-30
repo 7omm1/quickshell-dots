@@ -199,7 +199,7 @@ Scope {
                             Rectangle {
                                 width: 30; height: 30; radius: 10
                                 color: closeMa.containsMouse
-                                    ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+                                    ? Theme.tintHover : "transparent"
                                 Behavior on color { ColorAnimation { duration: 140 } }
 
                                 Text {
@@ -370,7 +370,7 @@ Scope {
                                                         radius: 13
                                                         color: discardMa.containsMouse
                                                             ? Qt.rgba(Theme.rose.r, Theme.rose.g, Theme.rose.b, 0.2)
-                                                            : Qt.rgba(1, 1, 1, 0.05)
+                                                            : Theme.tint
                                                         border.width: 1
                                                         border.color: discardMa.containsMouse
                                                             ? Qt.rgba(Theme.rose.r, Theme.rose.g, Theme.rose.b, 0.5)

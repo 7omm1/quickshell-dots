@@ -16,7 +16,7 @@ Rectangle {
     implicitWidth: row.implicitWidth + 20
     radius: 15
     color: root.active
-        ? Qt.rgba(1, 1, 1, 0.15)
+        ? Theme.tintActive
         : (ma.containsMouse ? Theme.bgCardHover : Theme.bgSurface)
     border.width: 1
     border.color: Theme.borderCard

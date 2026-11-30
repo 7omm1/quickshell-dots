@@ -188,7 +188,7 @@ Item {
             font.family: Theme.font
             font.pixelSize: card.isCenter ? 13 : 10
             style: Text.Outline
-            styleColor: Qt.rgba(0, 0, 0, 0.55)
+            styleColor: Theme.shadow
         }
 
         MouseArea {

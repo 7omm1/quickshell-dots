@@ -179,7 +179,7 @@ Scope {
                                     width: 16; height: 16; radius: 8
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: System.wifiEnabled ? (parent.width - width - 3) : 3
-                                    color: System.wifiEnabled ? "#0a0a0f" : Theme.fgMute
+                                    color: System.wifiEnabled ? Theme.onAccent : Theme.fgMute
                                     Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                 }
 
@@ -583,7 +583,7 @@ Scope {
                                             anchors.centerIn: parent
                                             visible: pwdModal.remember
                                             text: "󰄬"
-                                            color: "#0a0a0f"
+                                            color: Theme.onAccent
                                             font.family: Theme.font; font.pixelSize: 9
                                         }
                                         MouseArea {
@@ -641,7 +641,7 @@ Scope {
                                         Text {
                                             anchors.centerIn: parent
                                             text: pwdModal.busy ? "..." : "Conectar"
-                                            color: "#0a0a0f"
+                                            color: Theme.onAccent
                                             font.family: Theme.font; font.pixelSize: 11; font.bold: true
                                         }
                                         MouseArea {

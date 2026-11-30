@@ -1,18 +1,21 @@
 import QtQuick
+import "../services"
 
 // Corazón pixel-art fiel a Minecraft, dibujado sobre la rejilla 9x9 de los
 // sprites originales (hud/heart/full.png y hud/heart/container.png).
-//   full = true  -> corazón rojo lleno (brillo + sombra)  = workspace ocupado
+//   full = true  -> corazón lleno (brillo + sombra)       = workspace ocupado
 //   full = false -> contenedor vacío (borde + relleno)    = workspace sin ventanas
 Canvas {
     id: root
 
     property bool full: true
-    property color heartColor: "#ff1313"    // rojo del corazón de Minecraft
-    property color shineColor: "#ffc8c8"    // brillo arriba-izquierda
-    property color shadeColor: "#bb1313"    // sombra abajo-derecha
-    property color emptyColor: "#6b6470"    // borde del contenedor vacío
-    property color emptyFillColor: "#282828" // relleno del contenedor vacío
+    // Todo sale de la paleta: secundario para los workspaces ocupados, acento
+    // para el enfocado (se pasa desde Bar.qml) y contenedor atenuado si vacío.
+    property color heartColor: Theme.fgDim
+    property color shineColor: Qt.lighter(heartColor, 1.25)
+    property color shadeColor: Qt.darker(heartColor, 1.3)
+    property color emptyColor: Theme.fgSubtle
+    property color emptyFillColor: Theme.bgCard
 
     width: 27   // 9 columnas x 3 px
     height: 27  // 9 filas    x 3 px

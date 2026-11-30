@@ -225,7 +225,7 @@ Scope {
                                         font.pixelSize: 13
                                         selectByMouse: true
                                         selectionColor: Theme.accent
-                                        selectedTextColor: "#0b0b10"
+                                        selectedTextColor: Theme.onAccent
 
                                         onTextChanged: {
                                             textCarousel.index = 0

@@ -29,7 +29,7 @@ Item {
         width: parent.width - root.depth
         height: parent.height - root.depth
         radius: Theme.radiusMd
-        color: Qt.rgba(0, 0, 0, 0.40)
+        color: Theme.shadow
     }
 
     // ── Cara superior: se hunde hasta apoyarse en la sombra al pulsar ──
@@ -49,11 +49,11 @@ Item {
         }
 
         color: root.on
-            ? Qt.rgba(1, 1, 1, faceMa.containsMouse ? 0.20 : 0.15)
-            : (faceMa.containsMouse ? Qt.rgba(1, 1, 1, 0.12) : Qt.rgba(1, 1, 1, 0.06))
+            ? (faceMa.containsMouse ? Theme.tintStrong : Theme.tintActive)
+            : (faceMa.containsMouse ? Theme.tintHover : Theme.tint)
         Behavior on color { ColorAnimation { duration: 130 } }
 
-        border.color: Qt.rgba(1, 1, 1, 0.09)
+        border.color: Theme.borderCard
         border.width: 1
 
         ColumnLayout {

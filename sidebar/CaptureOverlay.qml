@@ -50,7 +50,7 @@ Scope {
 
             Rectangle {
                 anchors.fill: parent
-                color: Qt.rgba(0, 0, 0, 0.45)
+                color: Theme.shadow
             }
 
             Canvas {
@@ -75,7 +75,7 @@ Scope {
                     }
 
                     // Zona seleccionada más clara
-                    ctx.fillStyle = Qt.rgba(1, 1, 1, 0.06)
+                    ctx.fillStyle = Theme.accentSoft
                     ctx.fillRect(minX, minY, maxX - minX, maxY - minY)
 
                     // Trazo
@@ -92,7 +92,7 @@ Scope {
                     // Marco del rectángulo
                     ctx.lineWidth = 1
                     ctx.setLineDash([6, 5])
-                    ctx.strokeStyle = Qt.rgba(1, 1, 1, 0.55)
+                    ctx.strokeStyle = Theme.accent
                     ctx.strokeRect(minX, minY, maxX - minX, maxY - minY)
                     ctx.setLineDash([])
                 }
@@ -109,7 +109,7 @@ Scope {
                     implicitWidth: hintRow.implicitWidth + 28
                     implicitHeight: 34
                     radius: 17
-                    color: Qt.rgba(0, 0, 0, 0.62)
+                    color: Theme.scrim
                     border.width: 1
                     border.color: Theme.borderCard
 

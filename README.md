@@ -247,6 +247,13 @@ echo "forest-vermilion" > ~/.cache/quickshell_theme
 
 Theme IDs: `forest-vermilion`, `aubergine-amber`, `midnight-lime`, `pywal`.
 
+Every theme is built from exactly three colors and follows a strict visual
+proportion: **60 % primario** (fondos y superficies grandes), **30 %
+secundario** (texto, cards y controles) and **10 % acento** (iconos activos,
+indicadores, selección y focos). All borders, tints, shadows and text
+hierarchy are derived from those three colors, so no module introduces
+off-palette colors.
+
 ## SDDM
 
 The installer copies `sddm-theme-quickshell/` to

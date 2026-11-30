@@ -8,7 +8,7 @@ RowLayout {
 
     Rectangle {
         width: 28; height: 28; radius: 8
-        color: muteMa.containsMouse ? Qt.rgba(1, 1, 1, 0.08) : "transparent"
+        color: muteMa.containsMouse ? Theme.tintHover : "transparent"
         Text {
             anchors.centerIn: parent
             text: System.muted || System.volume <= 0 ? "󰖁" : (System.volume < 0.35 ? "󰕿" : (System.volume < 0.70 ? "󰖀" : "󰕾"))
@@ -32,7 +32,7 @@ RowLayout {
         Rectangle {
             anchors.verticalCenter: parent.verticalCenter
             width: parent.width; height: 6; radius: 3
-            color: Qt.rgba(1, 1, 1, 0.10)
+            color: Theme.track
 
             Rectangle {
                 width: parent.width * (System.muted ? 0 : System.volume)

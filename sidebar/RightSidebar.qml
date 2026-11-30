@@ -480,7 +480,7 @@ Scope {
                                                             Text {
                                                                 anchors.centerIn: parent
                                                                 text: "W" + winRow.modelData.ws
-                                                                color: winRow.isActive ? "#0a0a0f" : Theme.fgMute
+                                                                color: winRow.isActive ? Theme.onAccent : Theme.fgMute
                                                                 font.family: Theme.font
                                                                 font.pixelSize: 9
                                                                 font.bold: true

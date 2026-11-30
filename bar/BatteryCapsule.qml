@@ -9,8 +9,8 @@ Rectangle {
     id: root
 
     readonly property bool  low:        System.batPercent < 20
-    readonly property color liquid:     low ? "#ff385c" : "#39ff88"
-    readonly property color liquidDeep: low ? "#7d1024" : "#087a3a"
+    readonly property color liquid:     low ? Theme.rose : Theme.accent
+    readonly property color liquidDeep: Qt.darker(liquid, 1.75)
 
     property bool framed: true
     property bool batteryFocus: BatteryPanelState.open
@@ -95,8 +95,8 @@ Rectangle {
             Rectangle {
                 anchors.fill: parent
                 radius: height / 2
-                color: Qt.rgba(0, 0, 0, 0.38)
-                border.color: Qt.rgba(1, 1, 1, 0.10)
+                color: Theme.shadowSoft
+                border.color: Theme.tintHover
                 border.width: 1
             }
 
@@ -187,7 +187,7 @@ Rectangle {
                             const br = 0.7 + (i % 3) * 0.35
                             ctx.beginPath()
                             ctx.arc(bx, by, br, 0, Math.PI * 2)
-                            ctx.fillStyle = "rgba(235,255,244,0.55)"
+                            ctx.fillStyle = root.rgba(Theme.fg, 0.55)
                             ctx.fill()
                         }
                     }
@@ -203,7 +203,7 @@ Rectangle {
                 color: "transparent"
                 border.color: root.low
                     ? Qt.rgba(root.liquid.r, root.liquid.g, root.liquid.b, 0.70)
-                    : Qt.rgba(1, 1, 1, 0.16)
+                    : Theme.tintActive
                 border.width: 1
                 Behavior on border.color { ColorAnimation { duration: 300 } }
             }
@@ -214,12 +214,12 @@ Rectangle {
                 anchors { verticalCenter: parent.verticalCenter; left: parent.left; leftMargin: 8 }
                 visible: System.batCharging
                 text: "\uf0e7"
-                color: root.low ? "#ffe4e8" : "#f4ffcc"
+                color: Theme.onAccent
                 font.family: Theme.font
                 font.pixelSize: 11
                 font.bold: true
                 style: Text.Outline
-                styleColor: root.low ? "#5c0a18" : "#0a3d1f"
+                styleColor: Theme.shadow
 
                 SequentialAnimation on opacity {
                     running: System.batCharging
@@ -234,12 +234,12 @@ Rectangle {
                 id: percentLabel
                 anchors.centerIn: parent
                 text: System.batPercent
-                color: "#f6fffa"
+                color: Theme.fg
                 font.family: Theme.font
                 font.pixelSize: 11
                 font.bold: true
                 style: Text.Outline
-                styleColor: Qt.rgba(0, 0, 0, 0.6)
+                styleColor: Theme.shadow
             }
         }
     }

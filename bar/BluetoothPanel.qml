@@ -165,7 +165,7 @@ Scope {
                                     width: 16; height: 16; radius: 8
                                     anchors.verticalCenter: parent.verticalCenter
                                     x: System.btPowered ? (parent.width - width - 3) : 3
-                                    color: System.btPowered ? "#0a0a0f" : Theme.fgMute
+                                    color: System.btPowered ? Theme.onAccent : Theme.fgMute
                                     Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                 }
 
@@ -278,7 +278,7 @@ Scope {
                                                     width: 12; height: 12; radius: 6
                                                     anchors.verticalCenter: parent.verticalCenter
                                                     x: modelData.connected ? (parent.width - width - 3) : 3
-                                                    color: modelData.connected ? "#0a0a0f" : Theme.fgMute
+                                                    color: modelData.connected ? Theme.onAccent : Theme.fgMute
                                                     Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                                 }
                                             }

@@ -63,7 +63,7 @@ Rectangle {
                 radius: 7
                 anchors.verticalCenter: parent.verticalCenter
                 x: root.on ? (parent.width - width - 3) : 3
-                color: root.on ? "#0a0a0f" : Theme.fgMute
+                color: root.on ? Theme.onAccent : Theme.fgMute
                 Behavior on x { NumberAnimation { duration: 200; easing.type: Easing.OutBack } }
             }
         }

@@ -23,10 +23,10 @@ Item {
         height: parent.height - 8
         radius: width / 2
 
-        color: root.big ? (ma.containsMouse ? Qt.rgba(1,1,1,0.14) : Qt.rgba(1,1,1,0.08)) 
-                        : (ma.containsMouse ? Qt.rgba(1,1,1,0.08) : "transparent")
-        
-        border.color: root.big ? (ma.containsMouse ? Qt.rgba(1,1,1,0.2) : Theme.borderCard) : "transparent"
+        color: root.big ? (ma.containsMouse ? Theme.tintActive : Theme.tintHover)
+                        : (ma.containsMouse ? Theme.tintHover : "transparent")
+
+        border.color: root.big ? (ma.containsMouse ? Theme.tintStrong : Theme.borderCard) : "transparent"
         border.width: 1
 
         // Físicas de rebote (scale)

@@ -38,7 +38,7 @@ Scope {
             // Velo muy tenue fuera de la tarjeta: el blur del compositor hace el resto.
             Rectangle {
                 anchors.fill: parent
-                color: Qt.rgba(0.035, 0.030, 0.055, 0.20)
+                color: Qt.rgba(Theme.primary.r, Theme.primary.g, Theme.primary.b, 0.20)
             }
 
             MouseArea {
@@ -57,14 +57,14 @@ Scope {
                 radius: 30
                 clip: true
                 border.width: 1
-                border.color: Qt.rgba(1, 1, 1, 0.10)
+                border.color: Theme.borderCard
                 z: 2
 
                 gradient: Gradient {
                     orientation: Gradient.Vertical
-                    GradientStop { position: 0.0; color: Qt.rgba(0.078, 0.071, 0.114, 0.86) }
-                    GradientStop { position: 0.55; color: Qt.rgba(0.055, 0.047, 0.086, 0.90) }
-                    GradientStop { position: 1.0; color: Qt.rgba(0.035, 0.030, 0.055, 0.93) }
+                    GradientStop { position: 0.0; color: Theme.bgShell }
+                    GradientStop { position: 0.55; color: Theme.bgCard }
+                    GradientStop { position: 1.0; color: Theme.bgInput }
                 }
 
                 ColumnLayout {
@@ -173,7 +173,7 @@ Scope {
                                     passwordCharacter: "●"
                                     color: Theme.fg
                                     selectionColor: Theme.accent
-                                    selectedTextColor: "#0a0a0f"
+                                    selectedTextColor: Theme.onAccent
                                     font.family: Theme.font
                                     font.pixelSize: 13
                                     clip: true
@@ -243,7 +243,7 @@ Scope {
                         Text {
                             anchors.centerIn: parent
                             text: LockState.authenticating ? "Verificando..." : "Desbloquear"
-                            color: "#0a0a0f"
+                            color: Theme.onAccent
                             font.family: Theme.font
                             font.pixelSize: 12
                             font.bold: true

@@ -105,7 +105,7 @@ Scope {
             font.bold: true
             elide: Text.ElideMiddle
             style: Text.Outline
-            styleColor: Qt.rgba(0, 0, 0, 0.7)
+            styleColor: Theme.shadow
         }
 
         MouseArea {
@@ -133,7 +133,7 @@ Scope {
                 id: badgeText
                 anchors.centerIn: parent
                 text: "● FONDO ACTUAL"
-                color: "#0a0a0f"
+                color: Theme.onAccent
                 font.family: Theme.font
                 font.pixelSize: 10
                 font.bold: true
@@ -303,7 +303,7 @@ Scope {
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: modelData.icon + " " + modelData.label
-                                                color: tabItem.index === panel.activeTab ? "#0a0a0f"
+                                                color: tabItem.index === panel.activeTab ? Theme.onAccent
                                                      : (tabItem.index === tabBar.hoveredTab ? Theme.fg : Theme.fgMute)
                                                 font.family: Theme.font
                                                 font.pixelSize: 12
@@ -659,7 +659,7 @@ Scope {
                                                     radius: 3
                                                     color: modelData
                                                     border.width: 1
-                                                    border.color: Qt.rgba(0, 0, 0, 0.16)
+                                                    border.color: Theme.shadowSoft
                                                 }
                                             }
                                         }
@@ -729,7 +729,7 @@ Scope {
                                                                 radius: 4
                                                                 color: modelData
                                                                 border.width: 1
-                                                                border.color: Qt.rgba(0, 0, 0, 0.14)
+                                                                border.color: Theme.shadowSoft
                                                             }
                                                         }
                                                     }
@@ -936,7 +936,7 @@ Scope {
                                             id: applyText
                                             anchors.centerIn: parent
                                             text: WallApply.applying ? "󰥔 Aplicando…" : "󰸉 Aplicar"
-                                            color: WallApply.applying ? Theme.fg : "#0a0a0f"
+                                            color: WallApply.applying ? Theme.fg : Theme.onAccent
                                             font.family: Theme.font
                                             font.pixelSize: Theme.fontXs
                                             font.bold: true
