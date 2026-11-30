@@ -299,4 +299,120 @@ Singleton {
         if (!node) return
         Pipewire.preferredDefaultAudioSource = node
     }
+
+    // ═══ Mezclador por aplicación (sink-inputs de PulseAudio) ════════
+    // Cada app que reproduce audio tiene un sink-input independiente.
+    // Se consulta `pactl` mientras el panel está abierto (PipeWire no
+    // expone el nombre de la app de forma uniforme en sus nodos).
+    property var appStreams: []
+
+    function refreshStreams() {
+        if (!streamProc.running) streamProc.running = true
+    }
+
+    Process {
+        id: streamProc
+        command: ["pactl", "-f", "json", "list", "sink-inputs"]
+        stdout: StdioCollector {
+            onStreamFinished: root.parseStreams(text)
+        }
+    }
+
+    Connections {
+        target: VolumePanelState
+        function onOpenChanged() {
+            if (VolumePanelState.open) root.refreshStreams()
+        }
+    }
+
+    // Refresco periódico mientras el panel está desplegado.
+    Timer {
+        interval: 1400
+        repeat: true
+        running: VolumePanelState.open
+        onTriggered: root.refreshStreams()
+    }
+
+    function parseStreams(text) {
+        let arr = []
+        try { arr = JSON.parse(String(text || "[]")) } catch (e) { arr = [] }
+        if (!Array.isArray(arr)) arr = []
+
+        const out = []
+        for (let i = 0; i < arr.length; i++) {
+            const s = arr[i]
+            if (!s) continue
+            const props = s.properties || {}
+
+            // Volumen medio de todos los canales (0..65536 en pactl).
+            let total = 0
+            let count = 0
+            const vols = s.volume || {}
+            for (const k in vols) {
+                const ch = vols[k]
+                if (ch && typeof ch.value === "number") {
+                    total += ch.value
+                    count++
+                }
+            }
+            const avg = count > 0 ? total / count : 0
+
+            const name = String(props["application.name"]
+                || props["application.process.binary"]
+                || props["media.name"] || "Aplicación")
+            const binary = String(props["application.process.binary"]
+                || props["application.name"] || "")
+
+            out.push({
+                index: s.index,
+                name: name,
+                binary: binary,
+                media: String(props["media.name"] || ""),
+                icon: root.streamIcon(binary || name),
+                volume: Math.max(0, Math.min(1, avg / 65536)),
+                muted: s.mute === true
+            })
+        }
+        root.appStreams = out
+    }
+
+    function streamIcon(name) {
+        const n = String(name || "").toLowerCase()
+        if (n.indexOf("spotify") !== -1) return "󰓇"
+        if (n.indexOf("firefox") !== -1) return "󰈹"
+        if (n.indexOf("chrom") !== -1 || n.indexOf("brave") !== -1) return "󰊯"
+        if (n.indexOf("discord") !== -1) return "󰙯"
+        if (n.indexOf("mpv") !== -1 || n.indexOf("vlc") !== -1) return "󰕼"
+        if (n.indexOf("telegram") !== -1) return "󰒱"
+        return "󰝚"
+    }
+
+    function setStreamVolume(index, value) {
+        const pct = Math.round(Math.max(0, Math.min(1, value)) * 100)
+        Quickshell.execDetached(["pactl", "set-sink-input-volume", String(index), pct + "%"])
+        // Refleja el cambio al instante y confirma con el siguiente refresco.
+        for (let i = 0; i < root.appStreams.length; i++) {
+            const s = root.appStreams[i]
+            if (s.index === index) {
+                const next = root.appStreams.slice()
+                next[i] = Object.assign({}, s, { volume: pct / 100 })
+                root.appStreams = next
+                break
+            }
+        }
+    }
+
+    function toggleStreamMute(index) {
+        for (let i = 0; i < root.appStreams.length; i++) {
+            const s = root.appStreams[i]
+            if (s.index === index) {
+                Quickshell.execDetached(["pactl", "set-sink-input-mute", String(index),
+                    s.muted ? "0" : "1"])
+                const next = root.appStreams.slice()
+                next[i] = Object.assign({}, s, { muted: !s.muted })
+                root.appStreams = next
+                return
+            }
+        }
+    }
 }

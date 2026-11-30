@@ -7,8 +7,8 @@ import "../sidebar"
 
 // Módulo de audio: volumen de salida, selector de dispositivo de salida,
 // volumen del micrófono y selector de dispositivo de entrada. Se despliega
-// desde la barra al pasar el cursor sobre el control de volumen; misma forma
-// y animación que el resto de paneles.
+// desde la barra al hacer clic en el control de volumen; misma forma y
+// animación que el resto de paneles.
 Scope {
     Variants {
         model: UIState.realScreens
@@ -27,19 +27,7 @@ Scope {
             MouseArea {
                 id: backdrop
                 anchors.fill: parent
-                onClicked: (mouse) => {
-                    // El panel overlay cubre la barra entera: si el clic cae
-                    // sobre el icono de volumen, redirigir al mute en vez de
-                    // cerrar (el hover reabriría el panel y tragaria todos
-                    // los clics del icono).
-                    const s = VolumePanelState
-                    if (mouse.x >= s.iconX - s.iconPadX && mouse.x <= s.iconX + s.iconW + s.iconPadX &&
-                        mouse.y >= s.iconY - s.iconPadY && mouse.y <= s.iconY + s.iconH + s.iconPadY) {
-                        System.toggleMute()
-                        return
-                    }
-                    VolumePanelState.hide()
-                }
+                onClicked: VolumePanelState.hide()
                 z: -1
             }
 
@@ -369,6 +357,85 @@ Scope {
                                                     cursorShape: Qt.PointingHandCursor
                                                     onClicked: Audio.setCardProfile(modelData)
                                                 }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+
+                        // ── Mezclador por aplicación ─────────────────────
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 2
+                            spacing: 6
+
+                            Text {
+                                Layout.fillWidth: true
+                                text: "APLICACIONES"
+                                color: Theme.fgMute
+                                font.family: Theme.font
+                                font.pixelSize: 9
+                                font.bold: true
+                                font.letterSpacing: 1
+                            }
+
+                            Text {
+                                text: Audio.appStreams.length
+                                color: Theme.fgSubtle
+                                font.family: Theme.font
+                                font.pixelSize: 9
+                            }
+                        }
+
+                        Rectangle {
+                            Layout.fillWidth: true
+                            implicitHeight: appsCol.implicitHeight + 20
+                            radius: Theme.radiusMd
+                            color: Theme.bgCard
+                            border.width: 1
+                            border.color: Theme.borderCard
+
+                            ColumnLayout {
+                                id: appsCol
+                                anchors.left: parent.left
+                                anchors.right: parent.right
+                                anchors.top: parent.top
+                                anchors.margins: 10
+                                spacing: 6
+
+                                Text {
+                                    visible: Audio.appStreams.length === 0
+                                    Layout.fillWidth: true
+                                    wrapMode: Text.WordWrap
+                                    text: "Ninguna aplicación está reproduciendo audio."
+                                    color: Theme.fgMute
+                                    font.family: Theme.font
+                                    font.pixelSize: 10
+                                }
+
+                                Flickable {
+                                    id: appsScroll
+                                    visible: Audio.appStreams.length > 0
+                                    Layout.fillWidth: true
+                                    implicitHeight: Math.min(160, appsList.implicitHeight + 2)
+                                    contentWidth: width
+                                    contentHeight: appsList.implicitHeight
+                                    boundsBehavior: Flickable.StopAtBounds
+                                    clip: true
+
+                                    ColumnLayout {
+                                        id: appsList
+                                        width: appsScroll.width
+                                        spacing: 2
+
+                                        Repeater {
+                                            model: Audio.appStreams
+
+                                            delegate: AppVolumeRow {
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                stream: modelData
                                             }
                                         }
                                     }
