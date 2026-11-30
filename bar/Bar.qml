@@ -121,6 +121,73 @@ Scope {
                                 }
                             }
 
+                            // System tray: a la izquierda de los workspaces
+                            Rectangle {
+                                id: trayPill
+                                visible: SystemTray.items.values.length > 0
+                                implicitWidth: trayRow.implicitWidth + 16
+                                implicitHeight: 34
+                                radius: 17
+                                color: Theme.bgCard
+                                border.width: 1
+                                border.color: Theme.borderCard
+                                Layout.alignment: Qt.AlignVCenter
+
+                                RowLayout {
+                                    id: trayRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: SystemTray.items
+                                        Rectangle {
+                                            id: trayItem
+                                            required property SystemTrayItem modelData
+                                            required property int index
+
+                                            // Hide duplicates (same id as an earlier item) and iconless items
+                                            readonly property bool isDuplicate: {
+                                                const items = SystemTray.items.values
+                                                for (let i = 0; i < index; i++) {
+                                                    if (items[i].id === modelData.id) return true
+                                                }
+                                                return false
+                                            }
+
+                                            visible: !isDuplicate && modelData.icon !== ""
+                                            width: 24; height: 24; radius: 12
+                                            color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
+
+                                            Image {
+                                                anchors.centerIn: parent
+                                                width: 18; height: 18
+                                                source: modelData.icon
+                                                smooth: true
+                                            }
+                                            MouseArea {
+                                                id: trayMa
+                                                anchors.fill: parent
+                                                hoverEnabled: true
+                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: (mouse) => {
+                                                    if (mouse.button === Qt.LeftButton) {
+                                                        if (modelData.onlyMenu && modelData.hasMenu)
+                                                            trayMenu.openFor(modelData.menu, trayItem)
+                                                        else
+                                                            modelData.activate()
+                                                    } else if (mouse.button === Qt.MiddleButton) {
+                                                        modelData.secondaryActivate()
+                                                    } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
+                                                        trayMenu.openFor(modelData.menu, trayItem)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                             // Workspaces: liquid-drop pill jumping between capsules
                             Rectangle {
                                 id: wsPill
@@ -452,74 +519,7 @@ Scope {
                             anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                             spacing: 8
 
-                            // 1. System tray
-                            Rectangle {
-                                visible: SystemTray.items.values.length > 0
-                                implicitWidth: trayRow.implicitWidth + 16
-                                implicitHeight: 34
-                                radius: 17
-                                color: Theme.bgCard
-                                border.width: 1
-                                border.color: Theme.borderCard
-
-                                RowLayout {
-                                    id: trayRow
-                                    anchors.centerIn: parent
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: SystemTray.items
-                                        Rectangle {
-                                            id: trayItem
-                                            required property SystemTrayItem modelData
-                                            required property int index
-
-                                            // Hide duplicates (same id as an earlier item) and iconless items
-                                            readonly property bool isDuplicate: {
-                                                const items = SystemTray.items.values
-                                                for (let i = 0; i < index; i++) {
-                                                    if (items[i].id === modelData.id) return true
-                                                }
-                                                return false
-                                            }
-
-                                            visible: !isDuplicate && modelData.icon !== ""
-                                            width: 24; height: 24; radius: 12
-                                            color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
-
-                                            // Uncomment to debug what Steam registers
-                                            // Component.onCompleted: console.log("TRAY:", modelData.id, "|", modelData.title, "|", modelData.icon)
-
-                                            Image {
-                                                anchors.centerIn: parent
-                                                width: 18; height: 18
-                                                source: modelData.icon
-                                                smooth: true
-                                            }
-                                            MouseArea {
-                                                id: trayMa
-                                                anchors.fill: parent
-                                                hoverEnabled: true
-                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                                cursorShape: Qt.PointingHandCursor
-                                                onClicked: (mouse) => {
-                                                    if (mouse.button === Qt.LeftButton) {
-                                                        if (modelData.onlyMenu && modelData.hasMenu)
-                                                            trayMenu.openFor(modelData.menu, trayItem)
-                                                        else
-                                                            modelData.activate()
-                                                    } else if (mouse.button === Qt.MiddleButton) {
-                                                        modelData.secondaryActivate()
-                                                    } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
-                                                        trayMenu.openFor(modelData.menu, trayItem)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
-                            // 2. Taskbar: open windows (app icons)
+                            // 1. Taskbar: open windows (app icons)
                             Rectangle {
                                 visible: win.groupedWindows.length > 0
                                 implicitWidth: taskRow.implicitWidth + 16
@@ -642,7 +642,7 @@ Scope {
                                 }
                             }
 
-                            // 3. Módulos del sistema: cada uno en su propia píldora
+                            // 2. Módulos del sistema: cada uno en su propia píldora
                             //    para separar visualmente los paneles.
                             Rectangle {
                                 id: sysCapsule
@@ -668,58 +668,7 @@ Scope {
                                         Layout.alignment: Qt.AlignVCenter
                                     }
 
-                                    // Portapapeles: abre el historial (cliphist).
-                                    // Publica su rectángulo para que el panel caiga debajo.
-                                    Rectangle {
-                                        id: clipPill
-                                        width: 34; height: 34; radius: 17
-                                        color: (clipMa.containsMouse || UIState.clipboardOpen)
-                                            ? Theme.bgCardHover : Theme.bgCard
-                                        border.width: 1
-                                        border.color: UIState.clipboardOpen ? Theme.borderFocus : Theme.borderCard
-                                        Behavior on color { ColorAnimation { duration: 150 } }
-
-                                        function reportRect() {
-                                            const p = clipPill.mapToGlobal(Qt.point(0, 0))
-                                            UIState.clipboardIconX = p.x + 10
-                                            UIState.clipboardIconY = p.y + 10
-                                            UIState.clipboardIconW = clipPill.width
-                                            UIState.clipboardIconH = clipPill.height
-                                        }
-
-                                        Component.onCompleted: Qt.callLater(reportRect)
-                                        onXChanged: reportRect()
-                                        onWidthChanged: reportRect()
-
-                                        Timer {
-                                            interval: 250
-                                            running: true
-                                            repeat: true
-                                            triggeredOnStart: true
-                                            onTriggered: clipPill.reportRect()
-                                        }
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: "󰅇"
-                                            font.family: Theme.font
-                                            font.pixelSize: 15
-                                            color: UIState.clipboardOpen
-                                                ? Theme.accent
-                                                : (clipMa.containsMouse ? Theme.fg : Theme.fgDim)
-                                            Behavior on color { ColorAnimation { duration: 150 } }
-                                        }
-
-                                        MouseArea {
-                                            id: clipMa
-                                            anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
-                                            onClicked: UIState.toggleClipboard()
-                                        }
-                                    }
-
-                                    // Red y Bluetooth comparten una sola píldora.
+                                    // Red, Bluetooth y portapapeles comparten una sola píldora.
                                     Rectangle {
                                         id: netPill
                                         implicitWidth: netRow.implicitWidth + 16
@@ -727,7 +676,7 @@ Scope {
                                         radius: 17
                                         color: Theme.bgCard
                                         border.width: 1
-                                        border.color: (WifiPanelState.open || BluetoothPanelState.open)
+                                        border.color: (WifiPanelState.open || BluetoothPanelState.open || UIState.clipboardOpen)
                                             ? Theme.borderFocus : Theme.borderCard
 
                                         RowLayout {
@@ -758,6 +707,60 @@ Scope {
                                                 active: BluetoothPanelState.open
                                                 Layout.alignment: Qt.AlignVCenter
                                                 onClicked: BluetoothPanelState.toggle()
+                                            }
+
+                                            Rectangle {
+                                                width: 1; height: 14
+                                                color: Theme.borderSep
+                                                Layout.alignment: Qt.AlignVCenter
+                                            }
+
+                                            // Portapapeles dentro de la misma píldora.
+                                            // Publica su rectángulo para que el panel caiga debajo.
+                                            Item {
+                                                id: clipIcon
+                                                implicitWidth: 26
+                                                implicitHeight: 26
+                                                Layout.alignment: Qt.AlignVCenter
+
+                                                function reportRect() {
+                                                    const p = clipIcon.mapToGlobal(Qt.point(0, 0))
+                                                    UIState.clipboardIconX = p.x + 10
+                                                    UIState.clipboardIconY = p.y + 10
+                                                    UIState.clipboardIconW = clipIcon.width
+                                                    UIState.clipboardIconH = clipIcon.height
+                                                }
+
+                                                Component.onCompleted: Qt.callLater(reportRect)
+                                                onXChanged: reportRect()
+                                                onWidthChanged: reportRect()
+
+                                                Timer {
+                                                    interval: 250
+                                                    running: true
+                                                    repeat: true
+                                                    triggeredOnStart: true
+                                                    onTriggered: clipIcon.reportRect()
+                                                }
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    text: "󰅇"
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 15
+                                                    color: UIState.clipboardOpen
+                                                        ? Theme.accent
+                                                        : (clipMa.containsMouse ? Theme.fg : Theme.fgDim)
+                                                    Behavior on color { ColorAnimation { duration: 150 } }
+                                                }
+
+                                                MouseArea {
+                                                    id: clipMa
+                                                    anchors.fill: parent
+                                                    hoverEnabled: true
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: UIState.toggleClipboard()
+                                                }
                                             }
                                         }
                                     }

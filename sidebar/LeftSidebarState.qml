@@ -11,7 +11,8 @@ Singleton {
     function show()   { UIState.closeAll(); UIState.leftOpen = true }
     function hide()   { paletteOpen = false; UIState.leftOpen = false }
 
-    // Abre el sidebar en una pestaña concreta (0 = Música, 2 = Wallpaper).
+    // Abre el sidebar en una pestaña concreta (0 = Música, 1 = Clima,
+    // 2 = Wallpaper, 3 = Traductor).
     signal tabRequested(int index)
     function showTab(index) {
         show()

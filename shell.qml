@@ -37,6 +37,7 @@ ShellRoot {
         function toggleCalendar(): void { UIState.toggleCalendar() }
         function toggleClipboard(): void { UIState.toggleClipboard() }
         function openWallpapers(): void { LeftSidebarState.showTab(2) }
+        function openTranslator(): void { LeftSidebarState.showTab(3) }
         function toggleBatteryPanel(): void { BatteryPanelState.toggle() }
         function toggleAlerts(): void { AlertCenter.toggle() }
         function clearAlerts(): void { AlertCenter.clearAll() }

@@ -17,7 +17,9 @@ gets the whole setup in one command.
 
 - Top bar: workspace pills, clock, tray with menus, taskbar, battery,
   Wi-Fi and Bluetooth flyouts
-- Left sidebar: live weather, MPRIS media player with album art, theme switcher
+- Left sidebar: live weather, MPRIS media player with album art, theme switcher,
+  and a `translate-shell` translator with auto language detection plus
+  natural-English tips (collocations, phrasal verbs, compounds, conciseness)
 - Right sidebar: system info, CPU/GPU/RAM rings, per-device audio, quick
   controls, screen recorder, capture tools, printers, accessibility,
   projection modes, Wi-Fi casting and a session menu
@@ -57,6 +59,7 @@ gets the whole setup in one command.
 | Linux-PAM | Lock screen authentication |
 | awww or swww / mpvpaper | Wallpapers (optional) |
 | power-profiles-daemon | Power profiles (optional) |
+| translate-shell (`trans`) | Sidebar translator (optional) |
 | pywal | Dynamic colors (optional) |
 | kitty | Terminal used by the keybinds |
 | wofi | Launcher (`wofi-hover` plugin included) |
@@ -218,7 +221,7 @@ Control the shell with `qs ipc call shell <function>`:
 
 ```
 toggleLauncher   toggleLeft     toggleRight    toggleCalendar
-toggleClipboard  openWallpapers toggleDnd      volUp/volDown
+toggleClipboard  openWallpapers openTranslator toggleDnd      volUp/volDown
 volMute          brightUp/brightDown           reloadTheme
 lock             unlock         logout         restartShell
 toggleCapture    captureFullScreen             captureRegion

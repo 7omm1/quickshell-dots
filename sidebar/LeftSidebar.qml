@@ -171,13 +171,20 @@ Scope {
                 readonly property real cr: 22
                 readonly property real leftGap: 10
                 readonly property real baseW: 420
-                readonly property real fullH: Math.min(parent.height - Theme.barH - 20, col.implicitHeight + 36)
+                readonly property real fullH: {
+                    // El análisis de naturalidad añade cards dinámicas; deja
+                    // margen extra para que ninguna quede recortada abajo.
+                    const extra = activeTab === 3 && Translator.styleSuggestions.length > 0 ? 70 : 0
+                    return Math.min(parent.height - Theme.barH - 20, col.implicitHeight + 36 + extra)
+                }
 
                 property real progress: 0
-                // Pestaña activa del sidebar (0 = Música, 1 = Clima, 2 = Wallpaper)
+                // Pestaña activa del sidebar (0 = Música, 1 = Clima, 2 = Wallpaper, 3 = Traductor)
                 property int activeTab: 0
                 onActiveTabChanged: {
-                    if (LeftSidebarState.visible && activeTab === 2) panel.forceActiveFocus()
+                    if (!LeftSidebarState.visible) return
+                    if (activeTab === 2) panel.forceActiveFocus()
+                    else if (activeTab === 3) translatorTab.forceInput()
                 }
 
                 // ENTER aplica el wallpaper del carrusel (pestaña Wallpaper)
@@ -208,6 +215,7 @@ Scope {
                         if (LeftSidebarState.visible) {
                             closeAnim.stop(); openAnim.restart()
                             if (panel.activeTab === 2) panel.forceActiveFocus()
+                            else if (panel.activeTab === 3) translatorTab.forceInput()
                         } else {
                             openAnim.stop(); closeAnim.restart()
                         }
@@ -283,7 +291,8 @@ Scope {
                                         model: [
                                             { icon: "󰝚", label: "Música" },
                                             { icon: "󰖙", label: "Clima" },
-                                            { icon: "󰸉", label: "Wallpaper" }
+                                            { icon: "󰸉", label: "Wallpaper" },
+                                            { icon: "󰗊", label: "Traducir" }
                                         ]
                                         delegate: Item {
                                             id: tabItem
@@ -776,6 +785,636 @@ Scope {
                                     height: 56
                                     cursorShape: Qt.PointingHandCursor
                                     onClicked: LeftSidebarState.togglePalette()
+                                }
+                            }
+
+                            // ── Pestaña Traductor: translate-shell ──
+                            Rectangle {
+                                id: translatorTab
+                                visible: panel.activeTab === 3
+                                Layout.fillWidth: true
+                                implicitHeight: transCol.implicitHeight + 28
+                                radius: Theme.radiusLg
+                                color: Theme.bgCard
+                                border.color: Theme.borderCard
+                                border.width: 1
+                                clip: true
+
+                                property string picker: ""
+
+                                function openPicker(which) {
+                                    picker = (picker === which) ? "" : which
+                                }
+
+                                function chooseLang(code) {
+                                    if (picker === "source") Translator.setSource(code)
+                                    else if (picker === "target") Translator.setTarget(code)
+                                    picker = ""
+                                }
+
+                                function forceInput() {
+                                    Qt.callLater(function() { transInput.forceActiveFocus() })
+                                }
+
+                                ColumnLayout {
+                                    id: transCol
+                                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14 }
+                                    spacing: 10
+
+                                    // Cabecera
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 10
+
+                                        Text {
+                                            text: "󰗊"
+                                            color: Theme.accent
+                                            font.family: Theme.font
+                                            font.pixelSize: 17
+                                        }
+
+                                        ColumnLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 1
+
+                                            Text {
+                                                text: "Traductor rápido"
+                                                color: Theme.fg
+                                                font.family: Theme.font
+                                                font.pixelSize: Theme.fontSm
+                                                font.bold: true
+                                            }
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: "translate-shell · frases y collocations"
+                                                color: Theme.fgMute
+                                                font.family: Theme.font
+                                                font.pixelSize: Theme.fontXs
+                                                elide: Text.ElideRight
+                                            }
+                                        }
+                                    }
+
+                                    // Idioma de origen · intercambiar · idioma destino
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 6
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            implicitHeight: 36
+                                            radius: Theme.radiusMd
+                                            color: (srcHover.hovered || translatorTab.picker === "source")
+                                                ? Theme.bgCardHover : Theme.bgSurface
+                                            border.width: 1
+                                            border.color: translatorTab.picker === "source"
+                                                ? Theme.borderFocus : Theme.borderCard
+                                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                                            HoverHandler { id: srcHover; cursorShape: Qt.PointingHandCursor }
+
+                                            RowLayout {
+                                                anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
+                                                spacing: 4
+
+                                                Text {
+                                                    text: Translator.languageShort(Translator.sourceLang)
+                                                    color: Theme.accent
+                                                    font.family: Theme.font
+                                                    font.pixelSize: Theme.fontXs
+                                                    font.bold: true
+                                                }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: Translator.languageName(Translator.sourceLang)
+                                                    color: Theme.fg
+                                                    font.family: Theme.font
+                                                    font.pixelSize: Theme.fontXs
+                                                    elide: Text.ElideRight
+                                                }
+                                                Text {
+                                                    text: "󰅀"
+                                                    color: Theme.fgMute
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 10
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: translatorTab.openPicker("source")
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            width: 34; height: 36; radius: Theme.radiusMd
+                                            color: Theme.accentSoft
+                                            border.width: 1
+                                            border.color: Theme.borderCard
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                text: "󰁔"
+                                                color: Theme.accent
+                                                font.family: Theme.font
+                                                font.pixelSize: 15
+                                            }
+
+                                            HoverHandler { cursorShape: Qt.PointingHandCursor }
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: Translator.swapLanguages()
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            implicitHeight: 36
+                                            radius: Theme.radiusMd
+                                            color: (dstHover.hovered || translatorTab.picker === "target")
+                                                ? Theme.bgCardHover : Theme.bgSurface
+                                            border.width: 1
+                                            border.color: translatorTab.picker === "target"
+                                                ? Theme.borderFocus : Theme.borderCard
+                                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                                            HoverHandler { id: dstHover; cursorShape: Qt.PointingHandCursor }
+
+                                            RowLayout {
+                                                anchors { fill: parent; leftMargin: 10; rightMargin: 8 }
+                                                spacing: 4
+
+                                                Text {
+                                                    text: Translator.languageShort(Translator.targetLang)
+                                                    color: Theme.accent
+                                                    font.family: Theme.font
+                                                    font.pixelSize: Theme.fontXs
+                                                    font.bold: true
+                                                }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: Translator.languageName(Translator.targetLang)
+                                                    color: Theme.fg
+                                                    font.family: Theme.font
+                                                    font.pixelSize: Theme.fontXs
+                                                    elide: Text.ElideRight
+                                                }
+                                                Text {
+                                                    text: "󰅀"
+                                                    color: Theme.fgMute
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 10
+                                                }
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: translatorTab.openPicker("target")
+                                            }
+                                        }
+                                    }
+
+                                    // Selector de idiomas
+                                    Rectangle {
+                                        visible: translatorTab.picker !== ""
+                                        Layout.fillWidth: true
+                                        implicitHeight: pickerFlow.implicitHeight + 18
+                                        radius: Theme.radiusMd
+                                        color: Theme.bgSurface
+                                        border.width: 1
+                                        border.color: Theme.borderCard
+                                        clip: true
+
+                                        Flow {
+                                            id: pickerFlow
+                                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 9 }
+                                            spacing: 6
+
+                                            Repeater {
+                                                model: translatorTab.picker === "source"
+                                                    ? Translator.sourceLanguages
+                                                    : Translator.languages
+
+                                                delegate: Rectangle {
+                                                    required property var modelData
+                                                    readonly property bool active: (translatorTab.picker === "source"
+                                                        ? Translator.sourceLang : Translator.targetLang) === modelData.code
+
+                                                    implicitWidth: langChip.implicitWidth + 18
+                                                    height: 28
+                                                    radius: 14
+                                                    color: active ? Theme.accent
+                                                         : (chipHover.hovered ? Theme.bgCardHover : Theme.bgCard)
+                                                    border.width: 1
+                                                    border.color: active ? Theme.accent : Theme.borderCard
+                                                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                                                    HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
+
+                                                    Text {
+                                                        id: langChip
+                                                        anchors.centerIn: parent
+                                                        text: modelData.short + "  " + modelData.name
+                                                        color: active ? Theme.onAccent : Theme.fg
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 10
+                                                        font.bold: active
+                                                    }
+
+                                                    MouseArea {
+                                                        anchors.fill: parent
+                                                        cursorShape: Qt.PointingHandCursor
+                                                        onClicked: translatorTab.chooseLang(modelData.code)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Caja de texto
+                                    Rectangle {
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: 96
+                                        radius: Theme.radiusMd
+                                        color: Theme.bgInput
+                                        border.width: 1
+                                        border.color: transInput.activeFocus ? Theme.borderFocus : Theme.borderCard
+                                        Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
+
+                                        TextEdit {
+                                            id: transInput
+                                            anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 9; bottomMargin: 24 }
+                                            text: Translator.inputText
+                                            color: Theme.fg
+                                            selectionColor: Theme.accent
+                                            selectedTextColor: Theme.onAccent
+                                            font.family: Theme.font
+                                            font.pixelSize: 12
+                                            wrapMode: TextEdit.Wrap
+                                            selectByMouse: true
+                                            clip: true
+                                            onTextChanged: {
+                                                if (Translator.inputText !== text)
+                                                    Translator.inputText = text
+                                            }
+                                            Keys.onPressed: (event) => {
+                                                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                                        && (event.modifiers & Qt.ControlModifier)) {
+                                                    Translator.translate()
+                                                    event.accepted = true
+                                                }
+                                            }
+                                        }
+
+                                        Text {
+                                            anchors { left: parent.left; leftMargin: 11; top: parent.top; topMargin: 9 }
+                                            visible: transInput.text === ""
+                                            text: "Escribe o pega un texto…"
+                                            color: Theme.fgSubtle
+                                            font.family: Theme.font
+                                            font.pixelSize: 12
+                                        }
+
+                                        Text {
+                                            anchors { right: parent.right; bottom: parent.bottom; margins: 8 }
+                                            text: "Ctrl+↵"
+                                            color: Theme.fgSubtle
+                                            font.family: Theme.font
+                                            font.pixelSize: 9
+                                        }
+
+                                        Connections {
+                                            target: Translator
+                                            function onInputTextChanged() {
+                                                if (transInput.text !== Translator.inputText)
+                                                    transInput.text = Translator.inputText
+                                            }
+                                        }
+                                    }
+
+                                    // Estado + botón traducir
+                                    RowLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 8
+
+                                        Text {
+                                            Layout.fillWidth: true
+                                            text: Translator.busy
+                                                ? "Traduciendo…"
+                                                : (Translator.detectedLang !== ""
+                                                    ? "Detectado: " + Translator.languageName(Translator.detectedLang)
+                                                    : "Detección automática")
+                                            color: Translator.busy ? Theme.accent : Theme.fgMute
+                                            font.family: Theme.font
+                                            font.pixelSize: Theme.fontXs
+                                            elide: Text.ElideRight
+                                        }
+
+                                        Rectangle {
+                                            implicitWidth: transBtnText.implicitWidth + 24
+                                            implicitHeight: 28
+                                            radius: 14
+                                            color: Translator.busy
+                                                ? Theme.accentMedium
+                                                : (transBtnHover.hovered ? Qt.lighter(Theme.accent, 1.08) : Theme.accent)
+                                            Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+                                            HoverHandler { id: transBtnHover; cursorShape: Qt.PointingHandCursor }
+
+                                            Text {
+                                                id: transBtnText
+                                                anchors.centerIn: parent
+                                                text: Translator.busy ? "󰥔 Traduciendo" : "󰗊 Traducir"
+                                                color: Theme.onAccent
+                                                font.family: Theme.font
+                                                font.pixelSize: Theme.fontXs
+                                                font.bold: true
+                                            }
+
+                                            MouseArea {
+                                                anchors.fill: parent
+                                                enabled: !Translator.busy
+                                                cursorShape: Qt.PointingHandCursor
+                                                onClicked: Translator.translate()
+                                            }
+                                        }
+                                    }
+
+                                    // Resultado
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 6
+                                        visible: Translator.resultText !== ""
+                                            || Translator.errorText !== ""
+                                            || Translator.busy
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 6
+
+                                            Text {
+                                                Layout.fillWidth: true
+                                                text: (Translator.detectedLang === "" || Translator.busy)
+                                                    ? ""
+                                                    : Translator.languageShort(Translator.detectedLang)
+                                                        + "  →  " + Translator.languageShort(Translator.targetLang)
+                                                color: Theme.accent
+                                                font.family: Theme.font
+                                                font.pixelSize: 9
+                                                font.bold: true
+                                            }
+
+                                            Text {
+                                                visible: Translator.resultText !== ""
+                                                text: "󰆏"
+                                                color: copyHover.hovered ? Theme.accent : Theme.fgMute
+                                                font.family: Theme.font
+                                                font.pixelSize: 13
+
+                                                HoverHandler { id: copyHover; cursorShape: Qt.PointingHandCursor }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: Quickshell.execDetached(["bash", "-c",
+                                                        'printf "%s" "$1" | wl-copy', "bash", Translator.resultText])
+                                                }
+                                            }
+                                        }
+
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            implicitHeight: resultCol.implicitHeight + 18
+                                            radius: Theme.radiusMd
+                                            color: Theme.bgSurface
+                                            border.width: 1
+                                            border.color: Theme.borderCard
+
+                                            ColumnLayout {
+                                                id: resultCol
+                                                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 9 }
+                                                spacing: 6
+
+                                                TextEdit {
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: Math.max(20, contentHeight)
+                                                    visible: Translator.resultText !== ""
+                                                    text: Translator.resultText
+                                                    color: Theme.fg
+                                                    selectionColor: Theme.accent
+                                                    selectedTextColor: Theme.onAccent
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 13
+                                                    wrapMode: TextEdit.Wrap
+                                                    readOnly: true
+                                                    selectByMouse: true
+                                                    activeFocusOnPress: false
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    visible: Translator.errorText !== ""
+                                                    text: Translator.errorText
+                                                    color: Theme.rose
+                                                    font.family: Theme.font
+                                                    font.pixelSize: Theme.fontXs
+                                                    wrapMode: Text.Wrap
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    visible: Translator.alternatives.length > 0
+                                                    text: "Otras: " + Translator.alternatives.join("  ·  ")
+                                                    color: Theme.fgMute
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 10
+                                                    wrapMode: Text.Wrap
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    // Naturalidad en inglés: collocations,
+                                    // phrasal verbs, compuestos y concisión.
+                                    ColumnLayout {
+                                        Layout.fillWidth: true
+                                        spacing: 6
+                                        visible: Translator.conciseRewrite !== ""
+                                            || Translator.styleSuggestions.length > 0
+
+                                        RowLayout {
+                                            Layout.fillWidth: true
+                                            spacing: 8
+
+                                            Text {
+                                                text: "󰌵"
+                                                color: Theme.accent
+                                                font.family: Theme.font
+                                                font.pixelSize: 15
+                                            }
+
+                                            ColumnLayout {
+                                                Layout.fillWidth: true
+                                                spacing: 0
+                                                Text {
+                                                    text: "Naturalidad en inglés"
+                                                    color: Theme.fg
+                                                    font.family: Theme.font
+                                                    font.pixelSize: Theme.fontSm
+                                                    font.bold: true
+                                                }
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    text: "collocations · phrasal verbs · compuestos · concisión"
+                                                    color: Theme.fgMute
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 9
+                                                    elide: Text.ElideRight
+                                                }
+                                            }
+                                        }
+
+                                        // Reescritura concisa del texto en inglés
+                                        Rectangle {
+                                            Layout.fillWidth: true
+                                            visible: Translator.conciseRewrite !== ""
+                                            implicitHeight: conciseCol.implicitHeight + 16
+                                            radius: Theme.radiusMd
+                                            color: Theme.accentSoft
+                                            border.width: 1
+                                            border.color: Theme.accentLine
+
+                                            ColumnLayout {
+                                                id: conciseCol
+                                                anchors { top: parent.top; left: parent.left; right: parent.right; margins: 8 }
+                                                spacing: 4
+
+                                                RowLayout {
+                                                    Layout.fillWidth: true
+                                                    spacing: 6
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        text: "VERSIÓN CONCISA"
+                                                        color: Theme.accent
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 9
+                                                        font.bold: true
+                                                    }
+
+                                                    Text {
+                                                        text: "Aplicar"
+                                                        color: conciseHover.hovered ? Theme.accent : Theme.fgMute
+                                                        font.family: Theme.font
+                                                        font.pixelSize: Theme.fontXs
+                                                        font.bold: true
+                                                        HoverHandler { id: conciseHover; cursorShape: Qt.PointingHandCursor }
+                                                        MouseArea {
+                                                            anchors.fill: parent
+                                                            cursorShape: Qt.PointingHandCursor
+                                                            onClicked: Translator.applyConciseRewrite()
+                                                        }
+                                                    }
+                                                }
+
+                                                TextEdit {
+                                                    Layout.fillWidth: true
+                                                    Layout.preferredHeight: Math.max(20, contentHeight)
+                                                    text: Translator.conciseRewrite
+                                                    color: Theme.fg
+                                                    selectionColor: Theme.accent
+                                                    selectedTextColor: Theme.onAccent
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 12
+                                                    wrapMode: TextEdit.Wrap
+                                                    readOnly: true
+                                                    selectByMouse: true
+                                                    activeFocusOnPress: false
+                                                }
+                                            }
+                                        }
+
+                                        // Sugerencias individuales
+                                        Repeater {
+                                            model: Translator.styleSuggestions
+
+                                            delegate: Rectangle {
+                                                required property var modelData
+                                                Layout.fillWidth: true
+                                                implicitHeight: suggCol.implicitHeight + 14
+                                                radius: Theme.radiusMd
+                                                color: Theme.bgSurface
+                                                border.width: 1
+                                                border.color: Theme.borderCard
+
+                                                ColumnLayout {
+                                                    id: suggCol
+                                                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 7 }
+                                                    spacing: 3
+
+                                                    RowLayout {
+                                                        Layout.fillWidth: true
+                                                        spacing: 6
+
+                                                        Rectangle {
+                                                            implicitWidth: suggType.implicitWidth + 10
+                                                            implicitHeight: 16
+                                                            radius: 6
+                                                            color: Theme.accentSoft
+                                                            border.width: 1
+                                                            border.color: Theme.accentLine
+
+                                                            Text {
+                                                                id: suggType
+                                                                anchors.centerIn: parent
+                                                                text: Translator.styleLabel(modelData.type)
+                                                                color: Theme.accent
+                                                                font.family: Theme.font
+                                                                font.pixelSize: 8
+                                                                font.bold: true
+                                                            }
+                                                        }
+
+                                                        Text {
+                                                            Layout.fillWidth: true
+                                                            text: modelData.before + "  →  " + modelData.after
+                                                            color: Theme.fg
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 10
+                                                            wrapMode: Text.Wrap
+                                                        }
+
+                                                        Text {
+                                                            visible: modelData.apply
+                                                            text: "Aplicar"
+                                                            color: suggApplyHover.hovered ? Theme.accent : Theme.fgMute
+                                                            font.family: Theme.font
+                                                            font.pixelSize: 9
+                                                            font.bold: true
+                                                            HoverHandler { id: suggApplyHover; cursorShape: Qt.PointingHandCursor }
+                                                            MouseArea {
+                                                                anchors.fill: parent
+                                                                cursorShape: Qt.PointingHandCursor
+                                                                onClicked: Translator.applySuggestion(modelData)
+                                                            }
+                                                        }
+                                                    }
+
+                                                    Text {
+                                                        Layout.fillWidth: true
+                                                        visible: modelData.note !== ""
+                                                        text: modelData.note
+                                                        color: Theme.fgMute
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 9
+                                                        wrapMode: Text.Wrap
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             }
 
