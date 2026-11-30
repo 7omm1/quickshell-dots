@@ -818,7 +818,7 @@ print_summary() {
     echo -e "  ${CYAN}SUPER+M${NC} bloquear      ${CYAN}SUPER+S${NC} captura de región"
     echo ""
     echo -e "${BOLD}Per-machine:${NC}  $HYPR_DIR/quickshell-host.lua"
-    echo -e "${BOLD}Themes:${NC}       echo \"catppuccin\" > ~/.cache/quickshell_theme"
+    echo -e "${BOLD}Themes:${NC}       echo \"forest-vermilion\" > ~/.cache/quickshell_theme"
     echo -e "${BOLD}Wallpapers:${NC}   $WALLPAPER_DIR/"
     echo -e "${BOLD}Update:${NC}       git pull && ./install.sh --update"
 }

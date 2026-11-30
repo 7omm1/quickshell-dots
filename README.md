@@ -27,7 +27,7 @@ gets the whole setup in one command.
   persistent pinned entries (`SUPER + V`)
 - Per-application volume mixer in the audio panel (`pactl` sink-inputs)
 - Wallpaper selector in the left sidebar for `~/Pictures/Wallpapers`
-- 5 color themes plus pywal integration
+- 3 color themes plus pywal integration
 - Hyprland config: keybinds, gradients, blur/shadows, per-app window rules and
   the layer rules the shell needs
 - Matching SDDM greeter in `sddm-theme-quickshell/`
@@ -242,10 +242,10 @@ Change the theme from the UI (colored dots in the left sidebar) or from the
 terminal:
 
 ```bash
-echo "catppuccin" > ~/.cache/quickshell_theme
+echo "forest-vermilion" > ~/.cache/quickshell_theme
 ```
 
-Theme IDs: `rose-pine`, `oled`, `catppuccin`, `papel`, `pywal`.
+Theme IDs: `forest-vermilion`, `aubergine-amber`, `midnight-lime`, `pywal`.
 
 ## SDDM
 

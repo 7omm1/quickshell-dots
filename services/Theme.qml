@@ -9,46 +9,39 @@ Singleton {
     // ═══════════════════════════════════════════════════════════════
     //  THEME ENGINE STATE — Multi-palette + Pywal support
     // ═══════════════════════════════════════════════════════════════
-    readonly property string defaultTheme: "petrol-copper"
+    readonly property string defaultTheme: "forest-vermilion"
     property string currentTheme: defaultTheme
     property bool usePywal: false
 
     readonly property var themeList: [
-        { id: "petrol-copper",     name: "Copper × Petrol × Acid",              icon: "⚗" },
-        { id: "burgundy-sage",     name: "Burgundy × Sage × Tangerine",         icon: "🍷" },
-        { id: "cobalt-amber",      name: "Cobalt × Amber × Vermilion",          icon: "🔷" },
-        { id: "plum-olive",        name: "Plum × Olive × Electric Lime",        icon: "🟣" },
-        { id: "slate-terracotta",  name: "Slate × Terracotta × Cyan",           icon: "🌊" },
-        { id: "chocolate-scarlet", name: "Chocolate × Lavender Grey × Scarlet", icon: "🍫" },
-        { id: "pywal",             name: "Pywal Wallpaper",                     icon: "🎨" }
+        { id: "forest-vermilion",   name: "Forest × Cream × Vermilion",   icon: "🌲" },
+        { id: "aubergine-amber",    name: "Aubergine × Bone × Amber",     icon: "🍆" },
+        { id: "midnight-lime",      name: "Midnight × Periwinkle × Lime", icon: "🌌" },
+        { id: "pywal",              name: "Pywal Wallpaper",              icon: "🎨" }
     ]
 
-    // Cada paleta son EXACTAMENTE tres colores: dos bases complementarias
-    // (c1/c2) y un tercero que resalta (c3). No se añaden negros, blancos ni
-    // derivados extra dentro de la paleta.
+    // Cada paleta son EXACTAMENTE tres colores: fondo, texto y acento.
+    // No se añaden negros, blancos ni derivados extra dentro de la paleta.
     readonly property var palettes: ({
-        "petrol-copper":     { c1: "#245B58", c2: "#B76E45", c3: "#D6DC42" },
-        "burgundy-sage":     { c1: "#713B48", c2: "#829477", c3: "#F18A42" },
-        "cobalt-amber":      { c1: "#315B9A", c2: "#C49A45", c3: "#E34C38" },
-        "plum-olive":        { c1: "#69445F", c2: "#777D3C", c3: "#D2F044" },
-        "slate-terracotta":  { c1: "#526C7B", c2: "#B76549", c3: "#54D6D0" },
-        "chocolate-scarlet": { c1: "#694A37", c2: "#8D849A", c3: "#ED414B" }
+        "forest-vermilion": { bg: "#1B4532", fg: "#EEE2CB", accent: "#EE4129" },
+        "aubergine-amber":  { bg: "#2B1C33", fg: "#D9D3CC", accent: "#FF8C12" },
+        "midnight-lime":    { bg: "#1E1830", fg: "#8E7FE3", accent: "#C6FF24" }
     })
 
     // Construye la paleta a partir de los tres colores, sin inventar tonos:
-    // c1 es el fondo, c2 las superficies y c3 el acento que resalta.
+    // bg es el fondo (y las superficies), fg el texto y accent el resalte.
     function _trioPalette(p) {
         return {
-            bgBase:     p.c1,
-            bgCard:     p.c2,
-            bgElevated: p.c2,
-            fg:         "#F4F1E8",
-            accent:     p.c3,
-            gold:       p.c3,
-            rose:       p.c3,
-            pine:       p.c2,
-            foam:       p.c1,
-            iris:       p.c2
+            bgBase:     p.bg,
+            bgCard:     p.bg,
+            bgElevated: p.bg,
+            fg:         p.fg,
+            accent:     p.accent,
+            gold:       p.accent,
+            rose:       p.accent,
+            pine:       p.fg,
+            foam:       p.bg,
+            iris:       p.fg
         }
     }
 
@@ -74,7 +67,7 @@ Singleton {
 
         const p = resolvedPalettes[themeId]
         if (!p) return []
-        return [p.foam, p.pine, p.accent]
+        return [p.bgBase, p.fg, p.accent]
     }
 
     // ═══════════════════════════════════════════════════════════════
