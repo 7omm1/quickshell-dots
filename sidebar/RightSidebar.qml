@@ -90,10 +90,6 @@ Scope {
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: fullH * progress
-                HoverHandler {
-                    onHoveredChanged: RightSidebarState.panelHover = hovered
-                }
-
                 ConcaveCorner {
                     x: -r; y: 0
                     r: Math.min(panel.cr * panel.progress, panel.height)

@@ -2,16 +2,26 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 
-// Control de volumen de la barra. Publica su rectángulo global para que el
-// módulo de audio se abra al pasar el cursor; la rueda ajusta el volumen y
-// el clic izquierdo silencia/restaura.
+// Control de volumen de la barra. El clic izquierdo abre/cierra el módulo de
+// audio, el clic central silencia/restaura y la rueda ajusta el volumen.
 Item {
     id: root
 
     property var state: null
+    property bool framed: true
 
-    implicitWidth: content.implicitWidth + 8
-    implicitHeight: 24
+    implicitWidth: content.implicitWidth + (framed ? 20 : 8)
+    implicitHeight: framed ? 34 : 24
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.framed
+        radius: height / 2
+        color: ma.containsMouse ? Theme.bgCardHover : Theme.bgCard
+        border.width: 1
+        border.color: Theme.borderCard
+        Behavior on color { ColorAnimation { duration: 150 } }
+    }
 
     RowLayout {
         id: content
@@ -40,13 +50,11 @@ Item {
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        // Hover abre el panel individual (mismo esquema que wifi/bt).
-        onEntered: if (root.state) root.state.show()
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) {
-                if (root.state) root.state.toggle()
-            } else {
                 System.toggleMute()
+            } else if (root.state) {
+                root.state.toggle()
             }
         }
         onWheel: (wheel) => {

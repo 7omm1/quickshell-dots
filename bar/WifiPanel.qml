@@ -5,7 +5,7 @@ import QtQuick.Layouts
 import "../services"
 import "../sidebar"
 
-// Panel individual de Wi-Fi. Se despliega desde la barra al pasar el cursor
+// Panel individual de Wi-Fi. Se despliega desde la barra al hacer clic
 // sobre el icono de red; misma forma y animación que el panel de batería.
 Scope {
     Variants {
@@ -41,7 +41,6 @@ Scope {
             }
 
             onPwdSsidChanged: {
-                WifiPanelState.holdOpen = win.pwdSsid !== ""
                 if (win.pwdSsid !== "")
                     Qt.callLater(function() { pwdInput.forceActiveFocus() })
             }

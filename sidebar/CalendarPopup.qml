@@ -92,10 +92,6 @@ Scope {
                     }
                 }
 
-                HoverHandler {
-                    onHoveredChanged: CalendarState.panelHover = hovered
-                }
-
                 // Concave shoulders merging the panel with the bar
                 // (0.6px overlap over the body hides the AA seam)
                 ConcaveCorner {

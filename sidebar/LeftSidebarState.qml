@@ -18,11 +18,6 @@ Singleton {
         tabRequested(index)
     }
 
-    // Apertura por hover: botones de la barra (contador) + panel
-    property int btnCount: 0
-    readonly property bool btnHover: btnCount > 0
-    property bool panelHover: false
-
     // Selector de paletas desplegado dentro del sidebar: la card crece al
     // pasar el cursor y se queda fija si se hace clic en la cabecera.
     property bool paletteOpen: false
@@ -39,24 +34,5 @@ Singleton {
         paletteOpen = false
     }
 
-    onBtnHoverChanged: sync()
-    onPanelHoverChanged: sync()
     onVisibleChanged: if (!visible) paletteOpen = false
-
-    function sync() {
-        // El sidebar se mantiene solo mientras el cursor esté sobre el botón
-        // o sobre el panel (el selector expandido vive dentro del panel).
-        if (btnHover || panelHover) {
-            closeDelay.stop()
-            if (!UIState.leftOpen) show()
-        } else {
-            closeDelay.restart()
-        }
-    }
-
-    Timer {
-        id: closeDelay
-        interval: 200
-        onTriggered: s.hide()
-    }
 }

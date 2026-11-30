@@ -20,25 +20,4 @@ Singleton {
     function selectDay(dateStr) { if (dateStr !== "") s.selectedDate = dateStr }
     function clearSelection() { s.selectedDate = "" }
 
-    // Hover-driven open: bar button (hover count) + panel
-    property int btnCount: 0
-    readonly property bool btnHover: btnCount > 0
-    property bool panelHover: false
-    onBtnHoverChanged: sync()
-    onPanelHoverChanged: sync()
-
-    function sync() {
-        if (btnHover || panelHover) {
-            closeDelay.stop()
-            if (!UIState.calendarOpen) show()
-        } else {
-            closeDelay.restart()
-        }
-    }
-
-    Timer {
-        id: closeDelay
-        interval: 200
-        onTriggered: s.hide()
-    }
 }

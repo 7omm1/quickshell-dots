@@ -16,8 +16,11 @@ Item {
     Rectangle {
         anchors.fill: parent
         anchors.margins: 2
-        color: "transparent"
-        border.width: 0
+        radius: height / 2
+        color: (ma.containsMouse || root.active) ? Theme.bgCardHover : Theme.bgCard
+        border.width: 1
+        border.color: Theme.borderCard
+        Behavior on color { ColorAnimation { duration: 150 } }
     }
 
     Text {

@@ -1,8 +1,8 @@
 import QtQuick
 import "../services"
 
-// Icono de la barra que publica su rectángulo global al singleton de estado
-// indicado, para que su panel individual se abra al pasar el cursor encima.
+// Icono clicable de la barra. Publica su rectángulo global al singleton de
+// estado indicado y emite `clicked` cuando se pulsa con el botón izquierdo.
 Item {
     id: root
 
@@ -11,11 +11,25 @@ Item {
     property color  iconActiveColor: Theme.accent
     property bool   active: false
     property var    state: null
+    property bool   framed: true
 
-    // Ajustado al glifo del icono (2 px de holgura por lado) para que el
-    // hover no se active al pasar por zonas vacías de la cápsula.
-    implicitWidth: label.implicitWidth + 4
-    implicitHeight: label.implicitHeight + 4
+    signal clicked()
+
+    // En modo framed es una píldora de 34 px; si no, se ajusta al glifo.
+    implicitWidth: framed ? label.implicitWidth + 24 : label.implicitWidth + 4
+    implicitHeight: framed ? 34 : label.implicitHeight + 4
+
+    Rectangle {
+        anchors.fill: parent
+        visible: root.framed
+        radius: height / 2
+        color: root.active
+            ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
+            : (ma.containsMouse ? Theme.bgCardHover : Theme.bgCard)
+        border.width: 1
+        border.color: root.active ? Theme.borderFocus : Theme.borderCard
+        Behavior on color { ColorAnimation { duration: 150 } }
+    }
 
     Text {
         id: label
@@ -33,8 +47,9 @@ Item {
         id: ma
         anchors.fill: parent
         hoverEnabled: true
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
+        onClicked: root.clicked()
     }
 
     // Mismo criterio que BatteryCapsule: mapToGlobal entrega coordenadas

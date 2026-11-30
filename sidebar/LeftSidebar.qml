@@ -219,9 +219,6 @@ Scope {
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: fullH * progress
-                HoverHandler {
-                   onHoveredChanged: LeftSidebarState.panelHover = hovered
-                }
 
                 // Aleta cóncava (lado derecho) que une el panel con la barra
                 ConcaveCorner {

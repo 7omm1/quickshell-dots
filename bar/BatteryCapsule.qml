@@ -13,7 +13,7 @@ Rectangle {
     readonly property color liquidDeep: low ? "#7d1024" : "#087a3a"
 
     property bool framed: true
-    property bool batteryFocus: BatteryPanelState.overBattery || BatteryPanelState.open
+    property bool batteryFocus: BatteryPanelState.open
 
     property bool surging: false
     property real phase: 0
@@ -244,11 +244,9 @@ Rectangle {
         }
     }
 
-    // El estado del panel se resuelve sondeando la posición del puntero, así
-    // que aquí solo hace falta publicar el rectángulo del tanque (el icono
-    // visible), no el de toda la cápsula.
-    // mapToGlobal devuelve coordenadas relativas a la ventana de la barra;
-    // se suma su margen (10,10) para obtener las globales.
+    // Se publica el rectángulo del tanque (el icono visible) como información
+    // de geometría. mapToGlobal devuelve coordenadas relativas a la ventana de
+    // la barra; se suma su margen (10,10) para obtener las globales.
     function reportRect() {
         const p = tank.mapToGlobal(Qt.point(0, 0))
         BatteryPanelState.batX = p.x + 10
@@ -263,7 +261,8 @@ Rectangle {
 
     MouseArea {
         anchors.fill: parent
-        acceptedButtons: Qt.NoButton
+        acceptedButtons: Qt.LeftButton
         cursorShape: Qt.PointingHandCursor
+        onClicked: BatteryPanelState.toggle()
     }
 }
