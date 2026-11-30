@@ -116,7 +116,6 @@ Scope {
                                         anchors.fill: parent
                                         hoverEnabled: true
                                         cursorShape: Qt.PointingHandCursor
-                                        onContainsMouseChanged: LeftSidebarState.btnCount += containsMouse ? 1 : -1
                                         onClicked: LeftSidebarState.toggle()
                                     }
                                 }
@@ -127,7 +126,10 @@ Scope {
                                 id: wsPill
                                 implicitWidth: wsRow.implicitWidth + 14
                                 implicitHeight: 34
-                                color: "transparent"
+                                radius: 17
+                                color: Theme.bgCard
+                                border.width: 1
+                                border.color: Theme.borderCard
                                 clip: true
                                 Layout.alignment: Qt.AlignVCenter
 
@@ -380,7 +382,10 @@ Scope {
                             id: clockPill
                             implicitWidth: clockContent.implicitWidth + 28
                             implicitHeight: 34
-                            color: "transparent"
+                            radius: 17
+                            color: Theme.bgCard
+                            border.width: 1
+                            border.color: Theme.borderCard
                             anchors.centerIn: parent
 
                             RowLayout {
@@ -421,7 +426,7 @@ Scope {
                                 anchors.fill: parent
                                 hoverEnabled: true
                                 cursorShape: Qt.PointingHandCursor
-                                onContainsMouseChanged: CalendarState.btnCount += containsMouse ? 1 : -1
+                                onClicked: CalendarState.toggle()
                             }
                         }
 
@@ -452,7 +457,10 @@ Scope {
                                 visible: SystemTray.items.values.length > 0
                                 implicitWidth: trayRow.implicitWidth + 16
                                 implicitHeight: 34
-                                color: "transparent"
+                                radius: 17
+                                color: Theme.bgCard
+                                border.width: 1
+                                border.color: Theme.borderCard
 
                                 RowLayout {
                                     id: trayRow
@@ -516,7 +524,10 @@ Scope {
                                 visible: win.groupedWindows.length > 0
                                 implicitWidth: taskRow.implicitWidth + 16
                                 implicitHeight: 34
-                                color: "transparent"
+                                radius: 17
+                                color: Theme.bgCard
+                                border.width: 1
+                                border.color: Theme.borderCard
 
                                 RowLayout {
                                     id: taskRow
@@ -631,57 +642,134 @@ Scope {
                                 }
                             }
 
-                            // 3. Fila única: batería + volumen + red + bluetooth + engranaje
+                            // 3. Módulos del sistema: cada uno en su propia píldora
+                            //    para separar visualmente los paneles.
                             Rectangle {
                                 id: sysCapsule
-                                implicitWidth: sysRow.implicitWidth + 20
+                                implicitWidth: sysRow.implicitWidth
                                 implicitHeight: 34
                                 color: "transparent"
 
                                 RowLayout {
                                     id: sysRow
                                     anchors.centerIn: parent
-                                    spacing: 12
+                                    spacing: 8
 
-                                    // Batería (tanque de agua animado, sin marco propio)
+                                    // Batería (tanque de agua animado)
                                     BatteryCapsule {
-                                        framed: false
                                         visible: System.hasBattery
                                         Layout.alignment: Qt.AlignVCenter
                                     }
 
-                                    // Volumen: hover despliega su panel individual,
-                                    // clic silencia y la rueda ajusta
+                                    // Volumen: clic abre su panel, clic central
+                                    // silencia y la rueda ajusta
                                     VolumeCapsule {
                                         state: VolumePanelState
                                         Layout.alignment: Qt.AlignVCenter
                                     }
 
-                                    // Wi-Fi: al pasar el cursor se abre su panel individual
-                                    PanelIcon {
-                                        state: WifiPanelState
-                                        icon: System.netType === "ethernet" ? "󰈀"
-                                            : (System.netType === "wifi" ? "󰤨" : "󰤭")
-                                        iconColor: System.netType === "offline" ? Theme.fgMute : Theme.accent
-                                        iconActiveColor: Theme.foam
-                                        active: WifiPanelState.open
-                                        Layout.alignment: Qt.AlignVCenter
+                                    // Portapapeles: abre el historial (cliphist).
+                                    // Publica su rectángulo para que el panel caiga debajo.
+                                    Rectangle {
+                                        id: clipPill
+                                        width: 34; height: 34; radius: 17
+                                        color: (clipMa.containsMouse || UIState.clipboardOpen)
+                                            ? Theme.bgCardHover : Theme.bgCard
+                                        border.width: 1
+                                        border.color: UIState.clipboardOpen ? Theme.borderFocus : Theme.borderCard
+                                        Behavior on color { ColorAnimation { duration: 150 } }
+
+                                        function reportRect() {
+                                            const p = clipPill.mapToGlobal(Qt.point(0, 0))
+                                            UIState.clipboardIconX = p.x + 10
+                                            UIState.clipboardIconY = p.y + 10
+                                            UIState.clipboardIconW = clipPill.width
+                                            UIState.clipboardIconH = clipPill.height
+                                        }
+
+                                        Component.onCompleted: Qt.callLater(reportRect)
+                                        onXChanged: reportRect()
+                                        onWidthChanged: reportRect()
+
+                                        Timer {
+                                            interval: 250
+                                            running: true
+                                            repeat: true
+                                            triggeredOnStart: true
+                                            onTriggered: clipPill.reportRect()
+                                        }
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            text: "󰅇"
+                                            font.family: Theme.font
+                                            font.pixelSize: 15
+                                            color: UIState.clipboardOpen
+                                                ? Theme.accent
+                                                : (clipMa.containsMouse ? Theme.fg : Theme.fgDim)
+                                            Behavior on color { ColorAnimation { duration: 150 } }
+                                        }
+
+                                        MouseArea {
+                                            id: clipMa
+                                            anchors.fill: parent
+                                            hoverEnabled: true
+                                            cursorShape: Qt.PointingHandCursor
+                                            onClicked: UIState.toggleClipboard()
+                                        }
                                     }
 
-                                    // Bluetooth: al pasar el cursor se abre su panel individual
-                                    PanelIcon {
-                                        state: BluetoothPanelState
-                                        icon: System.btAvailable && System.btPowered ? "󰂯" : "󰂲"
-                                        iconColor: System.btAvailable && System.btPowered ? Theme.accent : Theme.fgMute
-                                        iconActiveColor: Theme.accent
-                                        active: BluetoothPanelState.open
-                                        Layout.alignment: Qt.AlignVCenter
+                                    // Red y Bluetooth comparten una sola píldora.
+                                    Rectangle {
+                                        id: netPill
+                                        implicitWidth: netRow.implicitWidth + 16
+                                        implicitHeight: 34
+                                        radius: 17
+                                        color: Theme.bgCard
+                                        border.width: 1
+                                        border.color: (WifiPanelState.open || BluetoothPanelState.open)
+                                            ? Theme.borderFocus : Theme.borderCard
+
+                                        RowLayout {
+                                            id: netRow
+                                            anchors.centerIn: parent
+                                            spacing: 9
+
+                                            // Wi-Fi: abre su panel individual con clic
+                                            PanelIcon {
+                                                framed: false
+                                                state: WifiPanelState
+                                                icon: System.netType === "ethernet" ? "󰈀"
+                                                    : (System.netType === "wifi" ? "󰤨" : "󰤭")
+                                                iconColor: System.netType === "offline" ? Theme.fgMute : Theme.accent
+                                                iconActiveColor: Theme.foam
+                                                active: WifiPanelState.open
+                                                Layout.alignment: Qt.AlignVCenter
+                                                onClicked: WifiPanelState.toggle()
+                                            }
+
+                                            // Bluetooth: abre su panel individual con clic
+                                            PanelIcon {
+                                                framed: false
+                                                state: BluetoothPanelState
+                                                icon: System.btAvailable && System.btPowered ? "󰂯" : "󰂲"
+                                                iconColor: System.btAvailable && System.btPowered ? Theme.accent : Theme.fgMute
+                                                iconActiveColor: Theme.accent
+                                                active: BluetoothPanelState.open
+                                                Layout.alignment: Qt.AlignVCenter
+                                                onClicked: BluetoothPanelState.toggle()
+                                            }
+                                        }
                                     }
 
-                                    // Engranaje: entrada a RightSidebar (hover o clic)
-                                    Item {
-                                        width: 24; height: 24
-                                        Layout.alignment: Qt.AlignVCenter
+                                    // Engranaje: entrada a RightSidebar con clic
+                                    Rectangle {
+                                        width: 34; height: 34; radius: 17
+                                        color: (rightMa.containsMouse || RightSidebarState.visible)
+                                            ? Theme.bgCardHover : Theme.bgCard
+                                        border.width: 1
+                                        border.color: RightSidebarState.visible ? Theme.borderFocus : Theme.borderCard
+                                        Behavior on color { ColorAnimation { duration: 150 } }
 
                                         Text {
                                             anchors.centerIn: parent
@@ -698,7 +786,6 @@ Scope {
                                             anchors.fill: parent
                                             hoverEnabled: true
                                             cursorShape: Qt.PointingHandCursor
-                                            onContainsMouseChanged: RightSidebarState.btnCount += containsMouse ? 1 : -1
                                             onClicked: RightSidebarState.toggle()
                                         }
                                     }

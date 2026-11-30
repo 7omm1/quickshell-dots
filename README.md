@@ -23,6 +23,9 @@ gets the whole setup in one command.
   projection modes, Wi-Fi casting and a session menu
 - Built-in lock screen with PAM authentication (no hyprlock/swaylock needed)
 - Full-screen launcher, notification history with severity colors, OSD
+- Clipboard history (`cliphist` + `wl-clipboard`): search, image previews and
+  persistent pinned entries (`SUPER + V`)
+- Per-application volume mixer in the audio panel (`pactl` sink-inputs)
 - Wallpaper selector in the left sidebar for `~/Pictures/Wallpapers`
 - 5 color themes plus pywal integration
 - Hyprland config: keybinds, gradients, blur/shadows, per-app window rules and
@@ -37,7 +40,8 @@ gets the whole setup in one command.
 | [Hyprland](https://hyprland.org) 0.56+ with Lua config | Wayland compositor (required) |
 | Qt 6 with 5Compat | Runtime |
 | [JetBrainsMono Nerd Font](https://www.nerdfonts.com/) | UI font |
-| PipeWire (`pactl`) | Audio |
+| PipeWire (`pactl`) | Audio and per-app mixer |
+| cliphist + wl-clipboard | Clipboard history panel |
 | brightnessctl | Brightness |
 | NetworkManager (`nmcli`) | Wi-Fi |
 | bluez (`bluetoothctl`) | Bluetooth |
@@ -214,8 +218,8 @@ Control the shell with `qs ipc call shell <function>`:
 
 ```
 toggleLauncher   toggleLeft     toggleRight    toggleCalendar
-openWallpapers   toggleDnd      volUp/volDown  volMute
-brightUp/brightDown             reloadTheme
+toggleClipboard  openWallpapers toggleDnd      volUp/volDown
+volMute          brightUp/brightDown           reloadTheme
 lock             unlock         logout         restartShell
 toggleCapture    captureFullScreen             captureRegion
 captureFreehand  captureCancel  toggleTool <printers|accessibility|projection|cast>
@@ -229,6 +233,7 @@ hl.bind("SUPER + A",     hl.dsp.exec_cmd("qs ipc call shell toggleLeft"))
 hl.bind("SUPER + D",     hl.dsp.exec_cmd("qs ipc call shell toggleRight"))
 hl.bind("SUPER + X",     hl.dsp.exec_cmd("qs ipc call shell toggleCalendar"))
 hl.bind("SUPER + W",     hl.dsp.exec_cmd("qs ipc call shell openWallpapers"))
+hl.bind("SUPER + V",     hl.dsp.exec_cmd("qs ipc call shell toggleClipboard"))
 ```
 
 ## Themes

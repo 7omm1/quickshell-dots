@@ -12,6 +12,12 @@ Singleton {
     property bool rightOpen:      false
     property bool launcherOpen:   false
     property bool calendarOpen:   false
+    property bool clipboardOpen:  false
+    // Rectángulo global del icono de portapapeles en la barra.
+    property real clipboardIconX: 0
+    property real clipboardIconY: 0
+    property real clipboardIconW: 0
+    property real clipboardIconH: 0
 
     // ═══ Pantallas reales (sin monitores virtuales HEADLESS) ═══
     // Todos los paneles UI deben usar este listado para que los popups
@@ -63,10 +69,11 @@ Singleton {
 
     // ═══ Panel mutual exclusion ═══
     function closeAll() {
-        leftOpen     = false
-        rightOpen    = false
-        launcherOpen = false
-        calendarOpen = false
+        leftOpen      = false
+        rightOpen     = false
+        launcherOpen  = false
+        calendarOpen  = false
+        clipboardOpen = false
     }
 
     function toggleLeft() {
@@ -92,6 +99,12 @@ Singleton {
         const next = !calendarOpen
         closeAll()
         calendarOpen = next
+    }
+
+    function toggleClipboard() {
+        const next = !clipboardOpen
+        closeAll()
+        clipboardOpen = next
     }
 
     // ═══ Notification history ═══

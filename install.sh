@@ -205,24 +205,24 @@ detect_distro() {
 pkg_hint() {
     case "$DISTRO" in
         arch)
-            echo "sudo pacman -S --needed hyprland qt6-base qt6-declarative qt6-5compat qt6-svg pipewire wireplumber brightnessctl networkmanager bluez bluez-utils power-profiles-daemon wf-recorder slurp grim swappy hyprsunset libnotify"
+            echo "sudo pacman -S --needed hyprland qt6-base qt6-declarative qt6-5compat qt6-svg pipewire wireplumber brightnessctl networkmanager bluez bluez-utils power-profiles-daemon wf-recorder slurp grim swappy hyprsunset libnotify cliphist wl-clipboard"
             echo "AUR: quickshell-git swww mpvpaper gpu-screen-recorder"
             ;;
         fedora)
-            echo "sudo dnf install hyprland qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtsvg pipewire wireplumber brightnessctl NetworkManager bluez power-profiles-daemon wf-recorder slurp grim swappy libnotify"
+            echo "sudo dnf install hyprland qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtsvg pipewire wireplumber brightnessctl NetworkManager bluez power-profiles-daemon wf-recorder slurp grim swappy libnotify cliphist wl-clipboard"
             echo "quickshell y los grabadores: COPR o compilar (ver docs oficiales)"
             ;;
         debian)
-            echo "sudo apt install pipewire wireplumber brightnessctl network-manager bluez power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin"
+            echo "sudo apt install pipewire wireplumber brightnessctl network-manager bluez power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin wl-clipboard cliphist"
             echo "hyprland y quickshell: repos recientes o compilar (ver wiki/docs)"
             ;;
         opensuse)
-            echo "sudo zypper install hyprland pipewire wireplumber brightnessctl NetworkManager bluez power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools"
+            echo "sudo zypper install hyprland pipewire wireplumber brightnessctl NetworkManager bluez power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools cliphist wl-clipboard"
             echo "quickshell: ver docs oficiales"
             ;;
         nixos)
             echo "Añade a configuration.nix:"
-            echo "  environment.systemPackages = with pkgs; [ quickshell hyprland brightnessctl swww mpvpaper power-profiles-daemon wf-recorder slurp grim swappy hyprsunset ];"
+            echo "  environment.systemPackages = with pkgs; [ quickshell hyprland brightnessctl swww mpvpaper power-profiles-daemon wf-recorder slurp grim swappy hyprsunset cliphist wl-clipboard ];"
             echo "O instala quickshell sin root: nix profile add nixpkgs#quickshell"
             ;;
         *)
@@ -272,7 +272,7 @@ install_dependencies() {
                   brightnessctl networkmanager bluez bluez-utils power-profiles-daemon
                   grim slurp wf-recorder swappy libnotify kitty wofi zsh neovim)
             hypr=(hyprland)
-            extra=(cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
+            extra=(cliphist wl-clipboard cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
                    hyprsunset nerd-dictation wvkbd gnome-network-displays btop cava yazi
                    imv zathura mpv papirus-icon-theme pokemon-colorscripts qtengine)
             ;;
@@ -281,7 +281,7 @@ install_dependencies() {
                   wireplumber brightnessctl NetworkManager bluez power-profiles-daemon
                   grim slurp wf-recorder swappy libnotify kitty wofi zsh neovim)
             hypr=(hyprland)
-            extra=(cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
+            extra=(cliphist wl-clipboard cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
                    hyprsunset nerd-dictation wvkbd gnome-network-displays btop cava yazi
                    imv zathura mpv papirus-icon-theme)
             ;;
@@ -290,7 +290,7 @@ install_dependencies() {
                   power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin
                   kitty wofi zsh neovim)
             hypr=(hyprland)
-            extra=(cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
+            extra=(cliphist wl-clipboard cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
                    nerd-dictation wvkbd gnome-network-displays btop cava yazi
                    imv zathura mpv papirus-icon-theme)
             ;;
@@ -299,7 +299,7 @@ install_dependencies() {
                   power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools
                   kitty wofi zsh neovim)
             hypr=(hyprland)
-            extra=(cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
+            extra=(cliphist wl-clipboard cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
                    hyprsunset nerd-dictation wvkbd gnome-network-displays btop cava yazi
                    imv zathura mpv papirus-icon-theme)
             ;;
@@ -364,7 +364,7 @@ install_dependencies_nixos() {
       environment.systemPackages = with pkgs; [
         quickshell hyprland qt6.qt5compat qt6.qtdeclarative
         brightnessctl swww mpvpaper power-profiles-daemon
-        wf-recorder slurp grim swappy hyprsunset
+        wf-recorder slurp grim swappy hyprsunset cliphist wl-clipboard
         kitty wofi zsh neovim btop cava yazi imv zathura mpv papirus-icon-theme
       ];
       programs.hyprland.enable = true;
@@ -392,7 +392,7 @@ check_dependencies() {
     local required=(pactl brightnessctl nmcli hyprctl quickshell)
     local optional=(awww swww mpvpaper bluetoothctl powerprofilesctl wf-recorder slurp grim
                     swappy gpu-screen-recorder hyprsunset lpstat system-config-printer
-                    nerd-dictation wvkbd-mobintl gnome-network-displays)
+                    nerd-dictation wvkbd-mobintl gnome-network-displays cliphist wl-copy)
     local missing=() miss_opt=() cmd
 
     for cmd in "${required[@]}"; do

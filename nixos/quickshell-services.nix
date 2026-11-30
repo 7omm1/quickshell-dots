@@ -40,6 +40,8 @@
     avahi
     usbutils
     wvkbd
+    cliphist
+    wl-clipboard
   ];
 
   # Miracast / Wi-Fi Display (RTSP y RTP).
