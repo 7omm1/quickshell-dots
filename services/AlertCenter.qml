@@ -151,8 +151,6 @@ Singleton {
 
     // ═══ Acciones ═══
     function show() {
-        // Cierra los demás paneles mutuamente excluyentes
-        UIState.closeAll()
         open = true
         unread = 0
         // Marca todo como leído para que el contador no descuadre al

@@ -10,6 +10,8 @@ import "launcher"
 import "clipboard"
 
 ShellRoot {
+    // Primero el capturador externo: queda debajo de la barra y de los paneles.
+    PanelCatcher {}
     Bar {}
     BatteryPanel {}
     AlertPanel {}

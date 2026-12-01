@@ -3,12 +3,12 @@ import Quickshell
 import QtQuick
 import "../services"
 
-// Proxy singleton: visibility is delegated to UIState for mutual exclusion
+// Proxy singleton: visibility is delegated to UIState
 Singleton {
     id: s
     readonly property bool visible: UIState.calendarOpen
     function toggle() { UIState.toggleCalendar() }
-    function show()   { UIState.closeAll(); UIState.calendarOpen = true }
+    function show()   { UIState.calendarOpen = true }
     function hide() {
         UIState.calendarOpen = false
         s.clearSelection()

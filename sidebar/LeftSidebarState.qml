@@ -3,12 +3,12 @@ import Quickshell
 import QtQuick
 import "../services"
 
-// Proxy singleton: delega en UIState para la exclusión mutua
+// Proxy singleton: delega en UIState
 Singleton {
     id: s
     readonly property bool visible: UIState.leftOpen
     function toggle() { UIState.toggleLeft() }
-    function show()   { UIState.closeAll(); UIState.leftOpen = true }
+    function show()   { UIState.leftOpen = true }
     function hide()   { paletteOpen = false; UIState.leftOpen = false }
 
     // Abre el sidebar en una pestaña concreta (0 = Música, 1 = Clima,

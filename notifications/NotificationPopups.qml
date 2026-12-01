@@ -27,13 +27,19 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-notifications"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+            // Ventana ajustada a las tarjetas: no captura clics fuera de ellas.
+            anchors.top: true; anchors.right: true
+            margins.top: 60 + Theme.barH + 16
+            margins.right: 14
+            implicitWidth: notifColumn.width
+            implicitHeight: notifColumn.implicitHeight
 
             Column {
-                anchors { top: parent.top; right: parent.right }
-                anchors.topMargin: Theme.barH + 16
-                anchors.rightMargin: 14
+                id: notifColumn
+                x: 0
+                y: 0
                 width: 360
                 spacing: 10
 

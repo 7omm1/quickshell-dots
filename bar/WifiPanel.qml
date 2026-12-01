@@ -19,8 +19,15 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-wifi-panel"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: win.pwdSsid !== "" ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+            // Ventana ajustada al panel: así el resto de la pantalla y la
+            // barra siguen recibiendo clics aunque haya varios paneles abiertos.
+            anchors.top: true; anchors.right: true
+            margins.top: 60
+            margins.right: 10
+            implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
             // Red cuya contraseña se está pidiendo ("" = vista de lista).
             property string pwdSsid: ""
@@ -45,13 +52,6 @@ Scope {
                     Qt.callLater(function() { pwdInput.forceActiveFocus() })
             }
 
-            MouseArea {
-                id: backdrop
-                anchors.fill: parent
-                onClicked: WifiPanelState.hide()
-                z: -1
-            }
-
             DropReveal {
                 target: panel
                 open: WifiPanelState.open
@@ -69,7 +69,7 @@ Scope {
 
                 property real progress: 0
 
-                x: parent.width - width - rightGap
+                x: parent.width - width
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: Math.max(0, fullH * progress)
@@ -77,7 +77,7 @@ Scope {
                 Binding {
                     target: WifiPanelState
                     property: "panelX"
-                    value: panel.parent.width - panel.baseW - panel.rightGap
+                    value: win.modelData.width - panel.baseW - panel.rightGap
                 }
                 Binding {
                     target: WifiPanelState

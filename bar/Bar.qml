@@ -81,7 +81,7 @@ Scope {
             implicitHeight: 50
 
             WlrLayershell.namespace: "qs-bar"
-            WlrLayershell.layer: WlrLayer.Top
+            WlrLayershell.layer: WlrLayer.Overlay
 
             Item {
                 anchors.fill: parent
@@ -111,80 +111,6 @@ Scope {
                                 iconColor: LeftSidebarState.visible ? Theme.accent : Theme.fg
                                 active: LeftSidebarState.visible
                                 onClicked: LeftSidebarState.toggle()
-                            }
-
-                            // System tray: a la izquierda de los workspaces
-                            Rectangle {
-                                id: trayPill
-                                visible: SystemTray.items.values.length > 0
-                                implicitWidth: trayRow.implicitWidth + 16
-                                implicitHeight: 34
-                                radius: 17
-                                color: Theme.bgCard
-                                border.width: 1
-                                border.color: Theme.borderCard
-                                Layout.alignment: Qt.AlignVCenter
-
-                                RowLayout {
-                                    id: trayRow
-                                    anchors.centerIn: parent
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: SystemTray.items
-                                        Rectangle {
-                                            property real jellyX: 1
-                                            property real jellyY: 1
-                                            id: trayItem
-                                            required property SystemTrayItem modelData
-                                            required property int index
-
-                                            // Hide duplicates (same id as an earlier item) and iconless items
-                                            readonly property bool isDuplicate: {
-                                                const items = SystemTray.items.values
-                                                for (let i = 0; i < index; i++) {
-                                                    if (items[i].id === modelData.id) return true
-                                                }
-                                                return false
-                                            }
-
-                                            visible: !isDuplicate && modelData.icon !== ""
-                                            width: 24; height: 24; radius: 12
-                                            color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
-
-                                            transform: Scale {
-                                                origin.x: trayItem.width / 2
-                                                origin.y: trayItem.height / 2
-                                                xScale: trayItem.jellyX
-                                                yScale: trayItem.jellyY
-                                            }
-
-                                            Image {
-                                                anchors.centerIn: parent
-                                                width: 18; height: 18
-                                                source: modelData.icon
-                                                smooth: true
-                                            }
-                                            GummyMouseArea {
-                                                id: trayMa
-                                                anchors.fill: parent
-                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                                onClicked: (mouse) => {
-                                                    if (mouse.button === Qt.LeftButton) {
-                                                        if (modelData.onlyMenu && modelData.hasMenu)
-                                                            trayMenu.openFor(modelData.menu, trayItem)
-                                                        else
-                                                            modelData.activate()
-                                                    } else if (mouse.button === Qt.MiddleButton) {
-                                                        modelData.secondaryActivate()
-                                                    } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
-                                                        trayMenu.openFor(modelData.menu, trayItem)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
                             }
 
                             // Workspaces: liquid-drop pill jumping between capsules
@@ -445,6 +371,81 @@ Scope {
                                     }
                                 }
                             }
+
+                            // System tray: justo al lado de los workspaces
+                            Rectangle {
+                                id: trayPill
+                                visible: SystemTray.items.values.length > 0
+                                implicitWidth: trayRow.implicitWidth + 16
+                                implicitHeight: 34
+                                radius: 17
+                                color: Theme.bgCard
+                                border.width: 1
+                                border.color: Theme.borderCard
+                                Layout.alignment: Qt.AlignVCenter
+
+                                RowLayout {
+                                    id: trayRow
+                                    anchors.centerIn: parent
+                                    spacing: 6
+
+                                    Repeater {
+                                        model: SystemTray.items
+                                        Rectangle {
+                                            property real jellyX: 1
+                                            property real jellyY: 1
+                                            id: trayItem
+                                            required property SystemTrayItem modelData
+                                            required property int index
+
+                                            // Hide duplicates (same id as an earlier item) and iconless items
+                                            readonly property bool isDuplicate: {
+                                                const items = SystemTray.items.values
+                                                for (let i = 0; i < index; i++) {
+                                                    if (items[i].id === modelData.id) return true
+                                                }
+                                                return false
+                                            }
+
+                                            visible: !isDuplicate && modelData.icon !== ""
+                                            width: 24; height: 24; radius: 12
+                                            color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
+
+                                            transform: Scale {
+                                                origin.x: trayItem.width / 2
+                                                origin.y: trayItem.height / 2
+                                                xScale: trayItem.jellyX
+                                                yScale: trayItem.jellyY
+                                            }
+
+                                            Image {
+                                                anchors.centerIn: parent
+                                                width: 18; height: 18
+                                                source: modelData.icon
+                                                smooth: true
+                                            }
+                                            GummyMouseArea {
+                                                id: trayMa
+                                                anchors.fill: parent
+                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                                onClicked: (mouse) => {
+                                                    if (mouse.button === Qt.LeftButton) {
+                                                        if (modelData.onlyMenu && modelData.hasMenu)
+                                                            trayMenu.openFor(modelData.menu, trayItem)
+                                                        else
+                                                            modelData.activate()
+                                                    } else if (mouse.button === Qt.MiddleButton) {
+                                                        modelData.secondaryActivate()
+                                                    } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
+                                                        trayMenu.openFor(modelData.menu, trayItem)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
                         }
 
                         // ═══ Center zone: date + clock -> calendar ═══
@@ -674,9 +675,11 @@ Scope {
                                     anchors.centerIn: parent
                                     spacing: 8
 
-                                    // Batería (tanque de agua animado)
+                                    // Batería (tanque de agua animado). Sin píldora
+                                    // exterior: solo el tanque, como el resto de iconos.
                                     BatteryCapsule {
                                         visible: System.hasBattery
+                                        framed: false
                                         Layout.alignment: Qt.AlignVCenter
                                     }
 

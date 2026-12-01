@@ -24,9 +24,14 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-clipboard"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: UIState.clipboardOpen
-                ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            anchors.top: true; anchors.left: true
+            margins.top: 60
+            margins.left: panel.windowX + panel.baseW - Math.ceil(panel.baseW * 1.04) - panel.cr
+            implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr * 2
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
             readonly property string query: search.text.trim().toLowerCase()
 
@@ -79,12 +84,6 @@ Scope {
                 UIState.clipboardOpen = false
             }
 
-            MouseArea {
-                anchors.fill: parent
-                onClicked: UIState.clipboardOpen = false
-                z: -1
-            }
-
             DropReveal {
                 target: panel
                 open: UIState.clipboardOpen
@@ -96,14 +95,17 @@ Scope {
 
                 readonly property real cr: 22
                 readonly property real baseW: 420
-                readonly property real fullH: Math.min(400, parent.height - 70)
+                readonly property real fullH: Math.min(400, win.modelData.height - 70)
 
                 property real progress: 0
 
                 // Bajo su icono: el borde derecho del panel queda alineado con
                 // el icono, sin salirse de la pantalla.
-                x: Math.max(12, Math.min(UIState.clipboardIconX + UIState.clipboardIconW
-                                         - 10 - width, parent.width - width - 34))
+                readonly property real windowX: Math.max(12,
+                    Math.min(UIState.clipboardIconX + UIState.clipboardIconW - 10 - baseW,
+                             win.modelData.width - baseW - 34))
+
+                x: parent.width - width - cr
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: Math.max(0, fullH * progress)

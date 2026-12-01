@@ -151,9 +151,15 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-leftsidebar"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             // OnDemand: permite recibir ENTER (Aplicar en la pestaña Wallpaper)
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            anchors.top: true; anchors.left: true
+            margins.top: 60
+            margins.left: 10
+            implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
             Timer { id: closeTimer; interval: 350; onTriggered: { if (!LeftSidebarState.visible) panelWin.visible = false } }
             Connections {
@@ -163,7 +169,6 @@ Scope {
                     else { closeTimer.restart() }
                 }
             }
-            MouseArea { anchors.fill: parent; onClicked: LeftSidebarState.hide(); z: -1 }
 
             Item {
                 id: panel
@@ -175,7 +180,7 @@ Scope {
                     // El análisis de naturalidad añade cards dinámicas; deja
                     // margen extra para que ninguna quede recortada abajo.
                     const extra = activeTab === 3 && Translator.styleSuggestions.length > 0 ? 70 : 0
-                    return Math.min(parent.height - Theme.barH - 20, col.implicitHeight + 36 + extra)
+                    return Math.min(panelWin.modelData.height - Theme.barH - 20, col.implicitHeight + 36 + extra)
                 }
 
                 property real progress: 0
@@ -223,7 +228,7 @@ Scope {
                     function onTabRequested(index) { panel.activeTab = index }
                 }
 
-                x: leftGap
+                x: 0
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: fullH * progress

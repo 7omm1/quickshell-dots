@@ -7,7 +7,7 @@ import QtQuick
 Singleton {
     id: root
 
-    // ═══ Panel visibility (mutual exclusion via closeAll()) ═══
+    // ═══ Visibilidad de paneles (independientes entre sí) ═══
     property bool leftOpen:       false
     property bool rightOpen:      false
     property bool launcherOpen:   false
@@ -18,6 +18,14 @@ Singleton {
     property real clipboardIconY: 0
     property real clipboardIconW: 0
     property real clipboardIconH: 0
+
+    // Verdadero si cualquier panel está abierto. Lo usa el capturador de
+    // clics externos para cerrarlos todos de golpe.
+    readonly property bool anyPanelOpen: leftOpen || rightOpen
+        || launcherOpen || calendarOpen || clipboardOpen
+        || WifiPanelState.open || BluetoothPanelState.open
+        || VolumePanelState.open || BatteryPanelState.open
+        || AlertCenter.open
 
     // ═══ Pantallas reales (sin monitores virtuales HEADLESS) ═══
     // Todos los paneles UI deben usar este listado para que los popups
@@ -67,10 +75,10 @@ Singleton {
     property var notifHistory: []
     property int unreadCount:  0
 
-    // ═══ Panel mutual exclusion ═══
-    // Cierra también los paneles flotantes que viven en sus propios
-    // singletons; si no, el portapapeles (con su backdrop a pantalla
-    // completa) se quedaba por encima y bloqueaba al resto.
+    // ═══ Cierre total ═══
+    // Los paneles son independientes y pueden estar abiertos a la vez; esta
+    // función solo se usa para acciones que requieren despejar la pantalla
+    // (grabar, capturar, cerrar sesión...).
     function closeAll() {
         leftOpen      = false
         rightOpen     = false
@@ -84,35 +92,27 @@ Singleton {
         AlertCenter.hide()
     }
 
+    // ═══ Apertura independiente ═══
+    // Cada panel se abre y cierra por su cuenta: abrir uno no cierra los demás.
     function toggleLeft() {
-        const next = !leftOpen
-        closeAll()
-        leftOpen = next
+        leftOpen = !leftOpen
     }
 
     function toggleRight() {
-        const next = !rightOpen
-        closeAll()
-        rightOpen = next
-        if (next) unreadCount = 0
+        rightOpen = !rightOpen
+        if (rightOpen) unreadCount = 0
     }
 
     function toggleLauncher() {
-        const next = !launcherOpen
-        closeAll()
-        launcherOpen = next
+        launcherOpen = !launcherOpen
     }
 
     function toggleCalendar() {
-        const next = !calendarOpen
-        closeAll()
-        calendarOpen = next
+        calendarOpen = !calendarOpen
     }
 
     function toggleClipboard() {
-        const next = !clipboardOpen
-        closeAll()
-        clipboardOpen = next
+        clipboardOpen = !clipboardOpen
     }
 
     // ═══ Notification history ═══

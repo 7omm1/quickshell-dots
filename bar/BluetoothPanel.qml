@@ -19,8 +19,14 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-bluetooth-panel"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            anchors.top: true; anchors.right: true
+            margins.top: 60
+            margins.right: 10
+            implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
             Timer {
                 interval: 5000
@@ -28,13 +34,6 @@ Scope {
                 repeat: true
                 triggeredOnStart: true
                 onTriggered: System.scanBluetooth()
-            }
-
-            MouseArea {
-                id: backdrop
-                anchors.fill: parent
-                onClicked: BluetoothPanelState.hide()
-                z: -1
             }
 
             DropReveal {
@@ -53,7 +52,7 @@ Scope {
 
                 property real progress: 0
 
-                x: parent.width - width - rightGap
+                x: parent.width - width
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: Math.max(0, fullH * progress)
@@ -61,7 +60,7 @@ Scope {
                 Binding {
                     target: BluetoothPanelState
                     property: "panelX"
-                    value: panel.parent.width - panel.baseW - panel.rightGap
+                    value: modelData.width - panel.baseW - panel.rightGap
                 }
                 Binding {
                     target: BluetoothPanelState

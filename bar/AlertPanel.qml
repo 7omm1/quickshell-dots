@@ -30,15 +30,16 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-alert-panel"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
-
-            // Clic fuera del panel: cerrar
-            MouseArea {
-                anchors.fill: parent
-                onClicked: AlertCenter.hide()
-                z: -1
-            }
+            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            anchors.top: true; anchors.left: true
+            margins.top: 60
+            margins.left: Math.max(0, Math.min(win.modelData.width
+                - (Math.ceil(panel.baseW * 1.04) + panel.cr * 2),
+                panel.centerX - (Math.ceil(panel.baseW * 1.04) + panel.cr * 2) / 2))
+            implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr * 2
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
             DropReveal {
                 target: panel
@@ -54,11 +55,13 @@ Scope {
                 readonly property real baseW: 400
                 readonly property real fullH: contentCol.implicitHeight + 28
                 readonly property real centerX: AlertCenter.capsuleCX > 0
-                    ? AlertCenter.capsuleCX : parent.width / 2
+                    ? AlertCenter.capsuleCX : win.modelData.width / 2
+                readonly property real windowX: Math.max(edgeGap, Math.min(win.modelData.width - width - edgeGap,
+                                                                     centerX - width / 2))
 
                 property real progress: 0
 
-                x: Math.max(edgeGap, Math.min(parent.width - width - edgeGap, centerX - width / 2))
+                x: (parent.width - width) / 2
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: Math.max(0, fullH * progress)

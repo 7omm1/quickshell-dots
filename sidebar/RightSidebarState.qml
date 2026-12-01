@@ -3,12 +3,12 @@ import Quickshell
 import QtQuick
 import "../services"
 
-// Proxy singleton: delega en UIState para la exclusión mutua
+// Proxy singleton: delega en UIState
 Singleton {
     id: s
     readonly property bool visible: UIState.rightOpen
     function toggle() { UIState.toggleRight() }
-    function show()   { UIState.closeAll(); UIState.rightOpen = true }
+    function show()   { UIState.rightOpen = true }
     function hide()   { UIState.rightOpen = false }
 
 }

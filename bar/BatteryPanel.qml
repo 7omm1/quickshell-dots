@@ -17,15 +17,14 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-battery-panel"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
-
-            MouseArea {
-                id: backdrop
-                anchors.fill: parent
-                onClicked: BatteryPanelState.hide()
-                z: -1
-            }
+            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            anchors.top: true; anchors.right: true
+            margins.top: 60
+            margins.right: 10
+            implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
             DropReveal {
                 target: panel
@@ -44,8 +43,7 @@ Scope {
 
                 property real progress: 0
 
-                x: parent.width - width - rightGap
-                // Layer window starts right below the bar, so y=0 sits flush against it
+                x: parent.width - width
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: Math.max(0, fullH * progress)
@@ -54,7 +52,7 @@ Scope {
                 Binding {
                     target: BatteryPanelState
                     property: "panelX"
-                    value: panel.parent.width - panel.baseW - panel.rightGap
+                    value: modelData.width - panel.baseW - panel.rightGap
                 }
                 Binding {
                     target: BatteryPanelState

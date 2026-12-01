@@ -18,19 +18,19 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-launcher"
             WlrLayershell.layer: WlrLayer.Overlay
-            WlrLayershell.keyboardFocus: UIState.launcherOpen ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: { UIState.launcherOpen = false; si.text = "" }
-                z: -1
-            }
+            exclusionMode: ExclusionMode.Ignore
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            anchors.top: true; anchors.left: true
+            margins.top: 60 + Theme.barH + 22
+            margins.left: (modelData.width - mainPanel.width) / 2
+            implicitWidth: mainPanel.width
+            implicitHeight: mainPanel.height
 
             Rectangle {
                 id: mainPanel
-                anchors.horizontalCenter: parent.horizontalCenter
-                y: Theme.barH + 22
+                x: 0
+                y: 0
                 width: 580
                 height: lc.implicitHeight + 28
                 color: Theme.bgShell

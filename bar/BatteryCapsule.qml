@@ -83,7 +83,7 @@ Rectangle {
         // ── Tanque de agua con el porcentaje dentro ───────────────────
         Item {
             id: tank
-            implicitWidth: percentLabel.implicitWidth + (System.batCharging ? 40 : 26)
+            implicitWidth: percentLabel.implicitWidth + (System.batCharging ? 45 : 31)
             implicitHeight: 20
             Layout.alignment: Qt.AlignVCenter
             onWidthChanged: root.reportRect()
@@ -248,8 +248,6 @@ Rectangle {
                 font.family: Theme.font
                 font.pixelSize: 11
                 font.bold: true
-                style: Text.Outline
-                styleColor: Theme.shadow
             }
         }
     }

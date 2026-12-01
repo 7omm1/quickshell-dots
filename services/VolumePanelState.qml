@@ -25,11 +25,7 @@ Singleton {
     property real panelH: 0
 
     function show() {
-        if (!open) {
-            // Exclusión mutua global: también cierra portapapeles y sidebars.
-            UIState.closeAll()
-            open = true
-        }
+        if (!open) open = true
     }
 
     function hide() {

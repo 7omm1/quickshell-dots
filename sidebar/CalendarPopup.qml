@@ -15,12 +15,16 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-calendar"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             // OnDemand so the reminder editor can take keyboard input
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-            anchors.top: true
-            anchors.bottom: true
-            anchors.left: true
-            anchors.right: true
+            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            anchors.top: true; anchors.left: true
+            margins.top: 60
+            margins.left: Math.max(8, (panelWin.modelData.width
+                                       - (Math.ceil(panel.baseW * 1.04) + panel.sideW + panel.cr * 2)) / 2)
+            implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.sideW + panel.cr * 2
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
             Timer {
                 id: closeTimer
@@ -33,12 +37,6 @@ Scope {
                     if (CalendarState.visible) { panelWin.visible = true; closeTimer.stop() }
                     else { closeTimer.restart() }
                 }
-            }
-
-            MouseArea {
-                anchors.fill: parent
-                onClicked: CalendarState.hide()
-                z: -1
             }
 
             DropReveal {
@@ -59,6 +57,8 @@ Scope {
                 property real sideT: 0
 
                 readonly property real calW: baseW * (0.55 + 0.45 * progress)
+
+                readonly property real windowX: Math.max(8, (panelWin.modelData.width - width) / 2)
 
                 width: calW + sideW * Math.min(sideT, progress)
                 height: fullH * progress

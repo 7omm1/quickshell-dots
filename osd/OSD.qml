@@ -13,13 +13,19 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-osd"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+            // Ventana ajustada a la píldora: no captura clics fuera de ella.
+            anchors.bottom: true; anchors.left: true
+            margins.bottom: 60
+            margins.left: (modelData.width - osdPill.width) / 2
+            implicitWidth: osdPill.width
+            implicitHeight: osdPill.height
 
             Rectangle {
-                anchors.horizontalCenter: parent.horizontalCenter
-                anchors.bottom: parent.bottom
-                anchors.bottomMargin: 60
+                id: osdPill
+                x: 0
+                y: 0
                 width: 260
                 height: 54
                 color: Theme.bgShell

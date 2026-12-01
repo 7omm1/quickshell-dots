@@ -21,8 +21,14 @@ Scope {
             color: "transparent"
             WlrLayershell.namespace: "qs-rightsidebar"
             WlrLayershell.layer: WlrLayer.Overlay
+            exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            anchors.top: true; anchors.right: true
+            margins.top: 60
+            margins.right: 10
+            implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
             Timer {
                 id: closeTimer
@@ -42,19 +48,13 @@ Scope {
                 }
             }
 
-            MouseArea {
-                anchors.fill: parent
-                onClicked: RightSidebarState.hide()
-                z: -1
-            }
-
             Item {
                 id: panel
 
                 readonly property real cr: 22
                 readonly property real rightGap: 10
                 readonly property real baseW: 372
-                readonly property real fullH: Math.min(parent.height - Theme.barH - 20, scroll.contentHeight + 4)
+                readonly property real fullH: Math.min(panelWin.modelData.height - Theme.barH - 20, scroll.contentHeight + 4)
 
                 property real progress: 0
 
@@ -86,7 +86,7 @@ Scope {
                     }
                 }
 
-                x: parent.width - width - rightGap
+                x: parent.width - width
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: fullH * progress
