@@ -236,6 +236,9 @@ Scope {
                                             model: Audio.outputs
 
                                             delegate: Rectangle {
+                                                property real jellyX: 1
+                                                property real jellyY: 1
+                                                id: outRow
                                                 required property var modelData
                                                 readonly property bool active: Audio.isDefaultOutput(modelData)
 
@@ -244,6 +247,13 @@ Scope {
                                                 radius: Theme.radiusSm
                                                 color: outRowMa.containsMouse ? Theme.bgCardHover
                                                     : (active ? Theme.bgSurface : "transparent")
+
+                                                transform: Scale {
+                                                    origin.x: outRow.width / 2
+                                                    origin.y: outRow.height / 2
+                                                    xScale: outRow.jellyX
+                                                    yScale: outRow.jellyY
+                                                }
 
                                                 RowLayout {
                                                     anchors.fill: parent
@@ -288,11 +298,10 @@ Scope {
                                                     }
                                                 }
 
-                                                MouseArea {
+                                                GummyMouseArea {
                                                     id: outRowMa
                                                     anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
+                                                    intensity: 0.55
                                                     onClicked: Audio.setDefaultOutput(modelData)
                                                 }
                                             }
@@ -308,12 +317,22 @@ Scope {
                                             model: Audio.profileEntries
 
                                             delegate: Rectangle {
+                                                property real jellyX: 1
+                                                property real jellyY: 1
+                                                id: profRow
                                                 required property var modelData
 
                                                 Layout.fillWidth: true
                                                 implicitHeight: 38
                                                 radius: Theme.radiusSm
                                                 color: profRowMa.containsMouse ? Theme.bgCardHover : "transparent"
+
+                                                transform: Scale {
+                                                    origin.x: profRow.width / 2
+                                                    origin.y: profRow.height / 2
+                                                    xScale: profRow.jellyX
+                                                    yScale: profRow.jellyY
+                                                }
 
                                                 RowLayout {
                                                     anchors.fill: parent
@@ -350,11 +369,10 @@ Scope {
                                                     }
                                                 }
 
-                                                MouseArea {
+                                                GummyMouseArea {
                                                     id: profRowMa
                                                     anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
+                                                    intensity: 0.55
                                                     onClicked: Audio.setCardProfile(modelData)
                                                 }
                                             }
@@ -524,6 +542,9 @@ Scope {
                                             model: Audio.inputs
 
                                             delegate: Rectangle {
+                                                property real jellyX: 1
+                                                property real jellyY: 1
+                                                id: inRow
                                                 required property var modelData
                                                 readonly property bool active: Audio.isDefaultInput(modelData)
 
@@ -532,6 +553,13 @@ Scope {
                                                 radius: Theme.radiusSm
                                                 color: inRowMa.containsMouse ? Theme.bgCardHover
                                                     : (active ? Theme.bgSurface : "transparent")
+
+                                                transform: Scale {
+                                                    origin.x: inRow.width / 2
+                                                    origin.y: inRow.height / 2
+                                                    xScale: inRow.jellyX
+                                                    yScale: inRow.jellyY
+                                                }
 
                                                 RowLayout {
                                                     anchors.fill: parent
@@ -576,11 +604,10 @@ Scope {
                                                     }
                                                 }
 
-                                                MouseArea {
+                                                GummyMouseArea {
                                                     id: inRowMa
                                                     anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
+                                                    intensity: 0.55
                                                     onClicked: Audio.setDefaultInput(modelData)
                                                 }
                                             }

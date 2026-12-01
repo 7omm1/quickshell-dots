@@ -5,6 +5,8 @@ import "../services"
 // Control de volumen de la barra. El clic izquierdo abre/cierra el módulo de
 // audio, el clic central silencia/restaura y la rueda ajusta el volumen.
 Item {
+    property real jellyX: 1
+    property real jellyY: 1
     id: root
 
     property var state: null
@@ -12,6 +14,13 @@ Item {
 
     implicitWidth: content.implicitWidth + (framed ? 20 : 8)
     implicitHeight: framed ? 34 : 24
+
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.jellyX
+        yScale: root.jellyY
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -44,11 +53,9 @@ Item {
         }
     }
 
-    MouseArea {
+    GummyMouseArea {
         id: ma
         anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
         acceptedButtons: Qt.LeftButton | Qt.MiddleButton
         onClicked: (mouse) => {
             if (mouse.button === Qt.MiddleButton) {

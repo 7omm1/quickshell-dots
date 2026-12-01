@@ -5,6 +5,8 @@ import "../services"
 // Fila de ajuste con interruptor. Descripción secundaria siempre en gris
 // pequeño. El borde no cambia de color al pasar el mouse.
 Rectangle {
+    property real jellyX: 1
+    property real jellyY: 1
     id: root
     property string icon: ""
     property string title: ""
@@ -14,6 +16,14 @@ Rectangle {
 
     Layout.fillWidth: true
     implicitHeight: row.implicitHeight + 14
+
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.jellyX
+        yScale: root.jellyY
+    }
+
     radius: Theme.radiusMd
     color: ma.containsMouse ? Theme.bgCardHover : Theme.bgSurface
     border.width: 1
@@ -69,11 +79,10 @@ Rectangle {
         }
     }
 
-    MouseArea {
+    GummyMouseArea {
         id: ma
         anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
+        intensity: 0.7
         onClicked: root.toggled()
     }
 }

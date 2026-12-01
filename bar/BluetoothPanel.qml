@@ -155,11 +155,21 @@ Scope {
 
                             // Interruptor de radio Bluetooth
                             Rectangle {
+                                property real jellyX: 1
+                                property real jellyY: 1
+                                id: btToggle
                                 visible: System.btAvailable
                                 width: 42; height: 22; radius: 11
                                 color: System.btPowered ? Theme.accent : Theme.bgInput
                                 border.color: System.btPowered ? Theme.accent : Theme.borderFocus
                                 border.width: 1
+
+                                transform: Scale {
+                                    origin.x: btToggle.width / 2
+                                    origin.y: btToggle.height / 2
+                                    xScale: btToggle.jellyX
+                                    yScale: btToggle.jellyY
+                                }
 
                                 Rectangle {
                                     width: 16; height: 16; radius: 8
@@ -169,9 +179,9 @@ Scope {
                                     Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                 }
 
-                                MouseArea {
+                                GummyMouseArea {
+                                    id: btToggleMa
                                     anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
                                     onClicked: System.toggleBluetoothPower()
                                 }
                             }
@@ -192,15 +202,26 @@ Scope {
                             }
 
                             Text {
+                                property real jellyX: 1
+                                property real jellyY: 1
+                                id: btScanIcon
                                 visible: System.btAvailable && System.btPowered
                                 text: System.btScanning ? "󰄉" : "󰑐"
                                 color: System.btScanning ? Theme.accent : Theme.fgMute
                                 font.family: Theme.font
                                 font.pixelSize: 14
-                                MouseArea {
+
+                                transform: Scale {
+                                    origin.x: btScanIcon.width / 2
+                                    origin.y: btScanIcon.height / 2
+                                    xScale: btScanIcon.jellyX
+                                    yScale: btScanIcon.jellyY
+                                }
+
+                                GummyMouseArea {
+                                    id: btScanMa
                                     anchors.fill: parent
                                     anchors.margins: -4
-                                    cursorShape: Qt.PointingHandCursor
                                     onClicked: System.startBtDiscovery()
                                 }
                             }
@@ -242,6 +263,9 @@ Scope {
                                     model: System.btDevices
 
                                     delegate: Rectangle {
+                                        property real jellyX: 1
+                                        property real jellyY: 1
+                                        id: btRow
                                         required property var modelData
                                         Layout.fillWidth: true
                                         implicitHeight: 32
@@ -249,6 +273,13 @@ Scope {
                                         color: btMouse.containsMouse
                                             ? Theme.bgCardHover
                                             : (modelData.connected ? Theme.bgSurface : "transparent")
+
+                                        transform: Scale {
+                                            origin.x: btRow.width / 2
+                                            origin.y: btRow.height / 2
+                                            xScale: btRow.jellyX
+                                            yScale: btRow.jellyY
+                                        }
 
                                         RowLayout {
                                             anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
@@ -284,11 +315,10 @@ Scope {
                                             }
                                         }
 
-                                        MouseArea {
+                                        GummyMouseArea {
                                             id: btMouse
                                             anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
+                                            intensity: 0.55
                                             onClicked: System.toggleBtDevice(modelData.mac, modelData.connected)
                                         }
                                     }

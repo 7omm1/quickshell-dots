@@ -298,8 +298,17 @@ Scope {
                                             id: tabItem
                                             required property int index
                                             required property var modelData
+                                            property real jellyX: 1
+                                            property real jellyY: 1
                                             Layout.fillWidth: true
                                             Layout.fillHeight: true
+
+                                            transform: Scale {
+                                                origin.x: tabItem.width / 2
+                                                origin.y: tabItem.height / 2
+                                                xScale: tabItem.jellyX
+                                                yScale: tabItem.jellyY
+                                            }
 
                                             Rectangle {
                                                 anchors.fill: parent
@@ -331,9 +340,9 @@ Scope {
                                                 }
                                             }
 
-                                            MouseArea {
+                                            GummyMouseArea {
                                                 anchors.fill: parent
-                                                cursorShape: Qt.PointingHandCursor
+                                                jellyTarget: tabItem
                                                 onClicked: panel.activeTab = tabItem.index
                                             }
                                         }

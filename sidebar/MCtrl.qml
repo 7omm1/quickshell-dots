@@ -22,6 +22,15 @@ Item {
         width: parent.width - 8
         height: parent.height - 8
         radius: width / 2
+        property real jellyX: 1
+        property real jellyY: 1
+
+        transform: Scale {
+            origin.x: bgRect.width / 2
+            origin.y: bgRect.height / 2
+            xScale: bgRect.jellyX
+            yScale: bgRect.jellyY
+        }
 
         color: root.big ? (ma.containsMouse ? Theme.tintActive : Theme.tintHover)
                         : (ma.containsMouse ? Theme.tintHover : "transparent")
@@ -29,12 +38,6 @@ Item {
         border.color: root.big ? (ma.containsMouse ? Theme.tintStrong : Theme.borderCard) : "transparent"
         border.width: 1
 
-        // Físicas de rebote (scale)
-        scale: ma.pressed ? 0.85 : (ma.containsMouse ? 1.1 : 1.0)
-        
-        Behavior on scale { 
-            NumberAnimation { duration: 250; easing.type: Easing.OutBack } 
-        }
         Behavior on color { 
             ColorAnimation { duration: 150 } 
         }
@@ -48,10 +51,10 @@ Item {
         }
     }
 
-    MouseArea { 
+    GummyMouseArea {
         id: ma
         anchors.fill: parent
-        hoverEnabled: true
-        onClicked: root.p() 
+        jellyTarget: bgRect
+        onClicked: root.p()
     }
 }

@@ -2,6 +2,8 @@ import QtQuick
 import "../services"
 
 Item {
+    property real jellyX: 1
+    property real jellyY: 1
     id: root
     property string icon: ""
     property color  iconColor: Theme.fgDim
@@ -12,6 +14,13 @@ Item {
 
     implicitWidth:  lbl.implicitWidth + leftPadding + rightPadding
     implicitHeight: Theme.barH - 8
+
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.jellyX
+        yScale: root.jellyY
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -33,11 +42,9 @@ Item {
         Behavior on color { ColorAnimation { duration: 150 } }
     }
 
-    MouseArea {
+    GummyMouseArea {
         id: ma
         anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
     }
 }

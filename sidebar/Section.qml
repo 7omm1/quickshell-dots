@@ -25,8 +25,17 @@ Rectangle {
 
     Item {
         id: head
+        property real jellyX: 1
+        property real jellyY: 1
         anchors { top: parent.top; left: parent.left; right: parent.right }
         height: 46
+
+        transform: Scale {
+            origin.x: head.width / 2
+            origin.y: head.height / 2
+            xScale: head.jellyX
+            yScale: head.jellyY
+        }
 
         RowLayout {
             anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
@@ -45,11 +54,10 @@ Rectangle {
             Text { text: root.expanded ? "󰅃" : "󰅀"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 13 }
         }
 
-        MouseArea {
+        GummyMouseArea {
             id: hdMa
             anchors.fill: parent
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
+            jellyTarget: head
             onClicked: UIState.toggleSubpanel(root.key)
         }
     }

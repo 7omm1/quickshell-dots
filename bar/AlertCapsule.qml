@@ -5,6 +5,8 @@ import "../services"
 // Carrusel de alertas de la barra. Muestra la alerta actual y rota entre
 // todas las que haya; al hacer clic abre AlertPanel.
 Item {
+    property real jellyX: 1
+    property real jellyY: 1
     id: root
 
     readonly property var list: AlertCenter.barAlerts
@@ -23,6 +25,13 @@ Item {
     visible: true
     implicitWidth: total > 0 ? 300 : compactWidth
     implicitHeight: 34
+
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.jellyX
+        yScale: root.jellyY
+    }
 
     function colorFor(severity) {
         if (severity === "critical") return Theme.rose
@@ -234,10 +243,9 @@ Item {
         }
     }
 
-    MouseArea {
+    GummyMouseArea {
+        id: alertMa
         anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
         onClicked: {
             // Abre el panel mostrando directamente el detalle de la alerta visible
             if (!AlertCenter.open && root.current)

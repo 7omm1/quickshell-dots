@@ -6,6 +6,8 @@ import "../services"
 // El agua avanza/retrocede de izquierda a derecha y el frente ondula en vertical.
 // Con framed: false se incrusta dentro de otra cápsula (sin color ni borde propio).
 Rectangle {
+    property real jellyX: 1
+    property real jellyY: 1
     id: root
 
     readonly property bool  low:        System.batPercent < 20
@@ -20,6 +22,14 @@ Rectangle {
 
     implicitWidth: content.implicitWidth + (framed ? 18 : 0)
     implicitHeight: 34
+
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.jellyX
+        yScale: root.jellyY
+    }
+
     radius: framed ? 17 : 0
     color: framed ? Theme.bgCard : "transparent"
     border.color: framed
@@ -259,10 +269,10 @@ Rectangle {
     onWidthChanged: reportRect()
     onHeightChanged: reportRect()
 
-    MouseArea {
+    GummyMouseArea {
+        id: batMa
         anchors.fill: parent
         acceptedButtons: Qt.LeftButton
-        cursorShape: Qt.PointingHandCursor
         onClicked: BatteryPanelState.toggle()
     }
 }

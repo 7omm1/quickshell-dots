@@ -176,6 +176,9 @@ Scope {
                                 ]
 
                                 Rectangle {
+                                    id: modeBtn
+                                    property real jellyX: 1
+                                    property real jellyY: 1
                                     required property var modelData
                                     readonly property bool active: System.powerProfile === modelData.key
 
@@ -190,12 +193,17 @@ Scope {
                                     border.width: 1
                                     border.color: Theme.borderCard
                                     opacity: System.powerProfileAvailable ? 1 : 0.55
-                                    scale: (modeMa.containsMouse && System.powerProfileAvailable) ? 1.035 : 1.0
+
+                                    transform: Scale {
+                                        origin.x: modeBtn.width / 2
+                                        origin.y: modeBtn.height / 2
+                                        xScale: modeBtn.jellyX
+                                        yScale: modeBtn.jellyY
+                                    }
 
                                     Behavior on color { ColorAnimation { duration: 160 } }
                                     Behavior on border.color { ColorAnimation { duration: 160 } }
                                     Behavior on opacity { NumberAnimation { duration: 160 } }
-                                    Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
 
                                     ColumnLayout {
                                         anchors.centerIn: parent
@@ -218,10 +226,10 @@ Scope {
                                         }
                                     }
 
-                                    MouseArea {
+                                    GummyMouseArea {
                                         id: modeMa
                                         anchors.fill: parent
-                                        hoverEnabled: true
+                                        intensity: 0.7
                                         enabled: System.powerProfileAvailable
                                         cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                         onClicked: System.setPowerProfile(modelData.key)

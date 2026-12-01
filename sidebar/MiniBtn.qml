@@ -5,6 +5,8 @@ import "../services"
 // Botón compacto para acciones dentro de los paneles. Borde neutro, sin
 // resaltado celeste de hover.
 Rectangle {
+    property real jellyX: 1
+    property real jellyY: 1
     id: root
     property string icon: ""
     property string label: ""
@@ -14,6 +16,14 @@ Rectangle {
 
     implicitHeight: 30
     implicitWidth: row.implicitWidth + 20
+
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.jellyX
+        yScale: root.jellyY
+    }
+
     radius: 15
     color: root.active
         ? Theme.tintActive
@@ -44,11 +54,9 @@ Rectangle {
         }
     }
 
-    MouseArea {
+    GummyMouseArea {
         id: ma
         anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
         onClicked: root.act()
     }
 }

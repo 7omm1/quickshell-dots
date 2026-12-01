@@ -114,10 +114,19 @@ PopupWindow {
                 model: opener.children
 
                 Item {
+                    property real jellyX: 1
+                    property real jellyY: 1
                     id: row
                     required property var modelData
                     width: contentColumn.width
                     height: modelData.isSeparator ? 9 : 30
+
+                    transform: Scale {
+                        origin.x: row.width / 2
+                        origin.y: row.height / 2
+                        xScale: row.jellyX
+                        yScale: row.jellyY
+                    }
 
                     Rectangle {
                         visible: row.modelData.isSeparator
@@ -183,16 +192,18 @@ PopupWindow {
                         }
                     }
 
-                    MouseArea {
+                    GummyMouseArea {
                         id: rowMa
                         anchors.fill: parent
+                        intensity: 0.5
                         hoverEnabled: !row.modelData.isSeparator
                         enabled: !row.modelData.isSeparator && row.modelData.enabled
                         cursorShape: (enabled && row.modelData.hasChildren)
                             ? Qt.PointingHandCursor
                             : Qt.ArrowCursor
 
-                        onEntered: {
+                        onContainsMouseChanged: {
+                            if (!containsMouse) return
                             if (!row.modelData.enabled) return
                             if (row.modelData.hasChildren) root.showSubmenu(row.modelData, row)
                             else root.hideSubmenu()

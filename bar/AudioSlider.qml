@@ -24,9 +24,19 @@ Item {
         spacing: 8
 
         Rectangle {
+            id: muteBtn
+            property real jellyX: 1
+            property real jellyY: 1
             width: 28; height: 28; radius: Theme.radiusSm
             color: muteMa.containsMouse ? Theme.bgCardHover : "transparent"
             Behavior on color { ColorAnimation { duration: Theme.animFast } }
+
+            transform: Scale {
+                origin.x: muteBtn.width / 2
+                origin.y: muteBtn.height / 2
+                xScale: muteBtn.jellyX
+                yScale: muteBtn.jellyY
+            }
 
             Text {
                 anchors.centerIn: parent
@@ -37,11 +47,9 @@ Item {
                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
             }
 
-            MouseArea {
+            GummyMouseArea {
                 id: muteMa
                 anchors.fill: parent
-                hoverEnabled: true
-                cursorShape: Qt.PointingHandCursor
                 onClicked: root.mutePressed()
             }
         }

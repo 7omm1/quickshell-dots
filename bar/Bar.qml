@@ -108,17 +108,9 @@ Scope {
 
                             BarBtn {
                                 icon: "󱄅"
-                                iconColor: (launchMa.containsMouse || LeftSidebarState.visible) ? Theme.accent : Theme.fg
-                                Item {
-                                    anchors.fill: parent
-                                    MouseArea {
-                                        id: launchMa
-                                        anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
-                                        onClicked: LeftSidebarState.toggle()
-                                    }
-                                }
+                                iconColor: LeftSidebarState.visible ? Theme.accent : Theme.fg
+                                active: LeftSidebarState.visible
+                                onClicked: LeftSidebarState.toggle()
                             }
 
                             // System tray: a la izquierda de los workspaces
@@ -141,6 +133,8 @@ Scope {
                                     Repeater {
                                         model: SystemTray.items
                                         Rectangle {
+                                            property real jellyX: 1
+                                            property real jellyY: 1
                                             id: trayItem
                                             required property SystemTrayItem modelData
                                             required property int index
@@ -158,18 +152,23 @@ Scope {
                                             width: 24; height: 24; radius: 12
                                             color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
 
+                                            transform: Scale {
+                                                origin.x: trayItem.width / 2
+                                                origin.y: trayItem.height / 2
+                                                xScale: trayItem.jellyX
+                                                yScale: trayItem.jellyY
+                                            }
+
                                             Image {
                                                 anchors.centerIn: parent
                                                 width: 18; height: 18
                                                 source: modelData.icon
                                                 smooth: true
                                             }
-                                            MouseArea {
+                                            GummyMouseArea {
                                                 id: trayMa
                                                 anchors.fill: parent
-                                                hoverEnabled: true
                                                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: (mouse) => {
                                                     if (mouse.button === Qt.LeftButton) {
                                                         if (modelData.onlyMenu && modelData.hasMenu)
@@ -254,6 +253,8 @@ Scope {
                                         id: wsRep
                                         model: [1, 2, 3, 4, 5]
                                         Item {
+                                            property real jellyX: 1
+                                            property real jellyY: 1
                                             id: wsSlot
                                             required property int index
                                             required property int modelData
@@ -264,6 +265,13 @@ Scope {
                                             implicitWidth: focused ? wsPill.wsWf : wsPill.wsW
                                             implicitHeight: 24
                                             Layout.alignment: Qt.AlignVCenter
+
+                                            transform: Scale {
+                                                origin.x: wsSlot.width / 2
+                                                origin.y: wsSlot.height / 2
+                                                xScale: wsSlot.jellyX
+                                                yScale: wsSlot.jellyY
+                                            }
 
                                             Behavior on implicitWidth {
                                                 NumberAnimation { duration: 260; easing.type: Easing.OutBack; easing.overshoot: 1.35 }
@@ -294,16 +302,13 @@ Scope {
                                                 height: 27
                                                 full: wsSlot.occupied
                                                 opacity: wsMa.containsMouse ? 1 : 0.75
-                                                scale: wsMa.containsMouse ? 1.12 : 1.0
                                                 Behavior on opacity { NumberAnimation { duration: 150 } }
-                                                Behavior on scale { NumberAnimation { duration: 160; easing.type: Easing.OutBack } }
                                             }
 
-                                            MouseArea {
+                                            GummyMouseArea {
                                                 id: wsMa
                                                 anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
+                                                intensity: 0.85
                                                 onClicked: Hyprland.dispatch('hl.dsp.focus({ workspace = ' + wsSlot.wsId + ' })')
                                                 onWheel: (wheel) => {
                                                     if (wheel.angleDelta.y > 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e-1" })')
@@ -446,6 +451,8 @@ Scope {
                         // Pill centrada en el centro EXACTO de la barra (independiente
                         // del ancho de las zonas izquierda y derecha)
                         Rectangle {
+                            property real jellyX: 1
+                            property real jellyY: 1
                             id: clockPill
                             implicitWidth: clockContent.implicitWidth + 28
                             implicitHeight: 34
@@ -454,6 +461,13 @@ Scope {
                             border.width: 1
                             border.color: Theme.borderCard
                             anchors.centerIn: parent
+
+                            transform: Scale {
+                                origin.x: clockPill.width / 2
+                                origin.y: clockPill.height / 2
+                                xScale: clockPill.jellyX
+                                yScale: clockPill.jellyY
+                            }
 
                             RowLayout {
                                 id: clockContent
@@ -488,11 +502,9 @@ Scope {
                                 }
                             }
 
-                            MouseArea {
+                            GummyMouseArea {
                                 id: clockMa
                                 anchors.fill: parent
-                                hoverEnabled: true
-                                cursorShape: Qt.PointingHandCursor
                                 onClicked: CalendarState.toggle()
                             }
                         }
@@ -537,6 +549,8 @@ Scope {
                                     Repeater {
                                         model: win.groupedWindows
                                         Rectangle {
+                                            property real jellyX: 1
+                                            property real jellyY: 1
                                             id: taskItem
                                             required property var modelData
                                             property var group: modelData
@@ -561,6 +575,13 @@ Scope {
                                             color: (taskMa.containsMouse || groupActive)
                                                 ? Theme.bgCardHover
                                                 : "transparent"
+
+                                            transform: Scale {
+                                                origin.x: taskItem.width / 2
+                                                origin.y: taskItem.height / 2
+                                                xScale: taskItem.jellyX
+                                                yScale: taskItem.jellyY
+                                            }
 
                                             Behavior on color { ColorAnimation { duration: 150 } }
 
@@ -619,11 +640,9 @@ Scope {
                                                 }
                                             }
 
-                                            MouseArea {
+                                            GummyMouseArea {
                                                 id: taskMa
                                                 anchors.fill: parent
-                                                hoverEnabled: true
-                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
                                                     const wins = group.windows
                                                     if (wins.length === 0) return
@@ -718,10 +737,19 @@ Scope {
                                             // Portapapeles dentro de la misma píldora.
                                             // Publica su rectángulo para que el panel caiga debajo.
                                             Item {
+                                                property real jellyX: 1
+                                                property real jellyY: 1
                                                 id: clipIcon
                                                 implicitWidth: 26
                                                 implicitHeight: 26
                                                 Layout.alignment: Qt.AlignVCenter
+
+                                                transform: Scale {
+                                                    origin.x: clipIcon.width / 2
+                                                    origin.y: clipIcon.height / 2
+                                                    xScale: clipIcon.jellyX
+                                                    yScale: clipIcon.jellyY
+                                                }
 
                                                 function reportRect() {
                                                     const p = clipIcon.mapToGlobal(Qt.point(0, 0))
@@ -754,11 +782,9 @@ Scope {
                                                     Behavior on color { ColorAnimation { duration: 150 } }
                                                 }
 
-                                                MouseArea {
+                                                GummyMouseArea {
                                                     id: clipMa
                                                     anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
                                                     onClicked: UIState.toggleClipboard()
                                                 }
                                             }
@@ -767,12 +793,22 @@ Scope {
 
                                     // Engranaje: entrada a RightSidebar con clic
                                     Rectangle {
+                                        id: settingsBtn
+                                        property real jellyX: 1
+                                        property real jellyY: 1
                                         width: 34; height: 34; radius: 17
                                         color: (rightMa.containsMouse || RightSidebarState.visible)
                                             ? Theme.bgCardHover : Theme.bgCard
                                         border.width: 1
                                         border.color: RightSidebarState.visible ? Theme.borderFocus : Theme.borderCard
                                         Behavior on color { ColorAnimation { duration: 150 } }
+
+                                        transform: Scale {
+                                            origin.x: settingsBtn.width / 2
+                                            origin.y: settingsBtn.height / 2
+                                            xScale: settingsBtn.jellyX
+                                            yScale: settingsBtn.jellyY
+                                        }
 
                                         Text {
                                             anchors.centerIn: parent
@@ -784,11 +820,9 @@ Scope {
                                             Behavior on color { ColorAnimation { duration: 150 } }
                                         }
 
-                                        MouseArea {
+                                        GummyMouseArea {
                                             id: rightMa
                                             anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
                                             onClicked: RightSidebarState.toggle()
                                         }
                                     }

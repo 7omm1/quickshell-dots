@@ -121,6 +121,9 @@ Scope {
                                 ]
 
                                 delegate: Rectangle {
+                                    property real jellyX: 1
+                                    property real jellyY: 1
+                                    id: chip
                                     required property var modelData
                                     readonly property bool active: AlertCenter.filter === modelData.key
 
@@ -134,6 +137,13 @@ Scope {
                                     border.color: Theme.borderCard
                                     Behavior on color { ColorAnimation { duration: 140 } }
                                     Behavior on border.color { ColorAnimation { duration: 140 } }
+
+                                    transform: Scale {
+                                        origin.x: chip.width / 2
+                                        origin.y: chip.height / 2
+                                        xScale: chip.jellyX
+                                        yScale: chip.jellyY
+                                    }
 
                                     RowLayout {
                                         id: chipRow
@@ -156,11 +166,9 @@ Scope {
                                         }
                                     }
 
-                                    MouseArea {
+                                    GummyMouseArea {
                                         id: chipMa
                                         anchors.fill: parent
-                                        hoverEnabled: true
-                                        cursorShape: Qt.PointingHandCursor
                                         onClicked: AlertCenter.filter = modelData.key
                                     }
                                 }
@@ -170,12 +178,22 @@ Scope {
 
                             // Limpiar todas
                             Rectangle {
+                                property real jellyX: 1
+                                property real jellyY: 1
+                                id: clearBtn
                                 width: 30; height: 30; radius: 10
                                 opacity: AlertCenter.count > 0 ? 1 : 0.35
                                 color: clearMa.containsMouse && AlertCenter.count > 0
                                     ? Qt.rgba(Theme.rose.r, Theme.rose.g, Theme.rose.b, 0.18)
                                     : "transparent"
                                 Behavior on color { ColorAnimation { duration: 140 } }
+
+                                transform: Scale {
+                                    origin.x: clearBtn.width / 2
+                                    origin.y: clearBtn.height / 2
+                                    xScale: clearBtn.jellyX
+                                    yScale: clearBtn.jellyY
+                                }
 
                                 Text {
                                     anchors.centerIn: parent
@@ -185,10 +203,9 @@ Scope {
                                     font.family: Theme.font
                                     font.pixelSize: 14
                                 }
-                                MouseArea {
+                                GummyMouseArea {
                                     id: clearMa
                                     anchors.fill: parent
-                                    hoverEnabled: true
                                     enabled: AlertCenter.count > 0
                                     cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                     onClicked: AlertCenter.clearAll()
@@ -197,10 +214,20 @@ Scope {
 
                             // Cerrar
                             Rectangle {
+                                property real jellyX: 1
+                                property real jellyY: 1
+                                id: closeBtn
                                 width: 30; height: 30; radius: 10
                                 color: closeMa.containsMouse
                                     ? Theme.tintHover : "transparent"
                                 Behavior on color { ColorAnimation { duration: 140 } }
+
+                                transform: Scale {
+                                    origin.x: closeBtn.width / 2
+                                    origin.y: closeBtn.height / 2
+                                    xScale: closeBtn.jellyX
+                                    yScale: closeBtn.jellyY
+                                }
 
                                 Text {
                                     anchors.centerIn: parent
@@ -209,11 +236,9 @@ Scope {
                                     font.family: Theme.font
                                     font.pixelSize: 13
                                 }
-                                MouseArea {
+                                GummyMouseArea {
                                     id: closeMa
                                     anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
                                     onClicked: AlertCenter.hide()
                                 }
                             }
@@ -239,6 +264,8 @@ Scope {
                                     model: sc.filteredAlerts
 
                                     delegate: Rectangle {
+                                        property real jellyX: 1
+                                        property real jellyY: 1
                                         id: card
                                         required property var modelData
                                         readonly property bool expanded: AlertCenter.expandedId === modelData.id
@@ -262,11 +289,17 @@ Scope {
                                         Behavior on color { ColorAnimation { duration: 140 } }
                                         Behavior on border.color { ColorAnimation { duration: 160 } }
 
-                                        MouseArea {
+                                        transform: Scale {
+                                            origin.x: card.width / 2
+                                            origin.y: card.height / 2
+                                            xScale: card.jellyX
+                                            yScale: card.jellyY
+                                        }
+
+                                        GummyMouseArea {
                                             id: cardMa
                                             anchors.fill: parent
-                                            hoverEnabled: true
-                                            cursorShape: Qt.PointingHandCursor
+                                            intensity: 0.4
                                             onClicked: AlertCenter.toggleExpanded(modelData.id)
                                         }
 
@@ -365,6 +398,9 @@ Scope {
                                                     }
 
                                                     Rectangle {
+                                                        property real jellyX: 1
+                                                        property real jellyY: 1
+                                                        id: discardBtn
                                                         implicitWidth: discardLabel.implicitWidth + 18
                                                         implicitHeight: 26
                                                         radius: 13
@@ -376,6 +412,13 @@ Scope {
                                                             ? Qt.rgba(Theme.rose.r, Theme.rose.g, Theme.rose.b, 0.5)
                                                             : Theme.borderCard
 
+                                                        transform: Scale {
+                                                            origin.x: discardBtn.width / 2
+                                                            origin.y: discardBtn.height / 2
+                                                            xScale: discardBtn.jellyX
+                                                            yScale: discardBtn.jellyY
+                                                        }
+
                                                         Text {
                                                             id: discardLabel
                                                             anchors.centerIn: parent
@@ -386,11 +429,9 @@ Scope {
                                                             font.bold: true
                                                         }
 
-                                                        MouseArea {
+                                                        GummyMouseArea {
                                                             id: discardMa
                                                             anchors.fill: parent
-                                                            hoverEnabled: true
-                                                            cursorShape: Qt.PointingHandCursor
                                                             onClicked: AlertCenter.dismiss(modelData.id)
                                                         }
                                                     }

@@ -170,10 +170,20 @@ Scope {
 
                             // Interruptor de radio Wi-Fi
                             Rectangle {
+                                property real jellyX: 1
+                                property real jellyY: 1
+                                id: wifiToggle
                                 width: 42; height: 22; radius: 11
                                 color: System.wifiEnabled ? Theme.foam : Theme.bgInput
                                 border.color: System.wifiEnabled ? Theme.foam : Theme.borderFocus
                                 border.width: 1
+
+                                transform: Scale {
+                                    origin.x: wifiToggle.width / 2
+                                    origin.y: wifiToggle.height / 2
+                                    xScale: wifiToggle.jellyX
+                                    yScale: wifiToggle.jellyY
+                                }
 
                                 Rectangle {
                                     width: 16; height: 16; radius: 8
@@ -183,9 +193,9 @@ Scope {
                                     Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutBack } }
                                 }
 
-                                MouseArea {
+                                GummyMouseArea {
+                                    id: wifiToggleMa
                                     anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
                                     onClicked: System.toggleWifiPower()
                                 }
                             }
@@ -208,14 +218,25 @@ Scope {
                             }
 
                             Text {
+                                property real jellyX: 1
+                                property real jellyY: 1
+                                id: wifiScanIcon
                                 text: "󰑐"
                                 color: Theme.fgMute
                                 font.family: Theme.font
                                 font.pixelSize: 14
-                                MouseArea {
+
+                                transform: Scale {
+                                    origin.x: wifiScanIcon.width / 2
+                                    origin.y: wifiScanIcon.height / 2
+                                    xScale: wifiScanIcon.jellyX
+                                    yScale: wifiScanIcon.jellyY
+                                }
+
+                                GummyMouseArea {
+                                    id: wifiScanMa
                                     anchors.fill: parent
                                     anchors.margins: -4
-                                    cursorShape: Qt.PointingHandCursor
                                     onClicked: System.scanWifi()
                                 }
                             }
@@ -295,11 +316,10 @@ Scope {
                                             }
 
                                             Rectangle {
+                                                property real jellyX: 1
+                                                property real jellyY: 1
                                                 id: wifiBtn
                                                 width: 26; height: 26; radius: 13
-                                                property real hoverScale: 1
-                                                property real jelly: 1
-                                                scale: hoverScale
                                                 color: modelData.active
                                                     ? Qt.rgba(Theme.foam.r, Theme.foam.g, Theme.foam.b, 0.20)
                                                     : (wifiBtnMouse.containsMouse ? Theme.bgSurface : "transparent")
@@ -310,13 +330,12 @@ Scope {
 
                                                 Behavior on color { ColorAnimation { duration: 160 } }
                                                 Behavior on border.color { ColorAnimation { duration: 160 } }
-                                                Behavior on scale { NumberAnimation { duration: 280; easing.type: Easing.OutBack; easing.overshoot: 1.7 } }
 
                                                 transform: Scale {
                                                     origin.x: wifiBtn.width / 2
                                                     origin.y: wifiBtn.height / 2
-                                                    xScale: wifiBtn.jelly
-                                                    yScale: wifiBtn.jelly
+                                                    xScale: wifiBtn.jellyX
+                                                    yScale: wifiBtn.jellyY
                                                 }
 
                                                 Text {
@@ -327,26 +346,10 @@ Scope {
                                                     Behavior on color { ColorAnimation { duration: 160 } }
                                                 }
 
-                                                property bool isActive: modelData.active
-                                                onIsActiveChanged: wifiJelly.restart()
-
-                                                SequentialAnimation {
-                                                    id: wifiJelly
-                                                    NumberAnimation { target: wifiBtn; property: "jelly"; to: 1.35; duration: 110; easing.type: Easing.OutQuad }
-                                                    NumberAnimation { target: wifiBtn; property: "jelly"; to: 1.0; duration: 380; easing.type: Easing.OutElastic }
-                                                }
-
-                                                MouseArea {
+                                                GummyMouseArea {
                                                     id: wifiBtnMouse
                                                     anchors.fill: parent
-                                                    hoverEnabled: true
-                                                    cursorShape: Qt.PointingHandCursor
-                                                    onEntered: wifiBtn.hoverScale = 1.12
-                                                    onExited: wifiBtn.hoverScale = 1.0
-                                                    onPressed: wifiBtn.hoverScale = 0.82
-                                                    onReleased: wifiBtn.hoverScale = wifiBtnMouse.containsMouse ? 1.12 : 1.0
                                                     onClicked: {
-                                                        wifiJelly.restart()
                                                         if (modelData.active) {
                                                             System.disconnectWifi(modelData.ssid)
                                                         } else if (!modelData.secure) {
@@ -551,15 +554,25 @@ Scope {
                                         }
 
                                         Text {
+                                            property real jellyX: 1
+                                            property real jellyY: 1
+                                            id: pwdEye
                                             text: pwdModal.showPass ? "󰈈" : "󰈉"
                                             font.family: Theme.font
                                             font.pixelSize: 15
                                             color: pwdModal.showPass ? Theme.accent : Theme.fgMute
 
-                                            MouseArea {
+                                            transform: Scale {
+                                                origin.x: pwdEye.width / 2
+                                                origin.y: pwdEye.height / 2
+                                                xScale: pwdEye.jellyX
+                                                yScale: pwdEye.jellyY
+                                            }
+
+                                            GummyMouseArea {
+                                                id: pwdEyeMa
                                                 anchors.fill: parent
                                                 anchors.margins: -4
-                                                cursorShape: Qt.PointingHandCursor
                                                 onClicked: {
                                                     pwdModal.showPass = !pwdModal.showPass
                                                     pwdInput.forceActiveFocus()
@@ -574,11 +587,22 @@ Scope {
                                     spacing: 7
 
                                     Rectangle {
+                                        property real jellyX: 1
+                                        property real jellyY: 1
+                                        id: rememberBox
                                         width: 15; height: 15; radius: 4
                                         color: pwdModal.remember ? Theme.accent : "transparent"
                                         border.width: 1.5
                                         border.color: Theme.borderFocus
                                         Behavior on color { ColorAnimation { duration: 150 } }
+
+                                        transform: Scale {
+                                            origin.x: rememberBox.width / 2
+                                            origin.y: rememberBox.height / 2
+                                            xScale: rememberBox.jellyX
+                                            yScale: rememberBox.jellyY
+                                        }
+
                                         Text {
                                             anchors.centerIn: parent
                                             visible: pwdModal.remember
@@ -586,20 +610,32 @@ Scope {
                                             color: Theme.onAccent
                                             font.family: Theme.font; font.pixelSize: 9
                                         }
-                                        MouseArea {
+                                        GummyMouseArea {
+                                            id: rememberMa
                                             anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
                                             onClicked: pwdModal.remember = !pwdModal.remember
                                         }
                                     }
                                     Text {
+                                        property real jellyX: 1
+                                        property real jellyY: 1
+                                        id: rememberLabel
                                         text: "Recordar contraseña"
                                         color: Theme.fgDim
                                         font.family: Theme.font; font.pixelSize: 10
                                         Layout.fillWidth: true
-                                        MouseArea {
+
+                                        transform: Scale {
+                                            origin.x: rememberLabel.width / 2
+                                            origin.y: rememberLabel.height / 2
+                                            xScale: rememberLabel.jellyX
+                                            yScale: rememberLabel.jellyY
+                                        }
+
+                                        GummyMouseArea {
+                                            id: rememberLabelMa
                                             anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
+                                            intensity: 0.6
                                             onClicked: pwdModal.remember = !pwdModal.remember
                                         }
                                     }
@@ -610,19 +646,30 @@ Scope {
                                     spacing: 8
 
                                     Rectangle {
+                                        property real jellyX: 1
+                                        property real jellyY: 1
+                                        id: pwdCancel
                                         Layout.fillWidth: true
                                         implicitHeight: 30
                                         radius: 15
                                         color: Theme.bgSurface
+
+                                        transform: Scale {
+                                            origin.x: pwdCancel.width / 2
+                                            origin.y: pwdCancel.height / 2
+                                            xScale: pwdCancel.jellyX
+                                            yScale: pwdCancel.jellyY
+                                        }
+
                                         Text {
                                             anchors.centerIn: parent
                                             text: "Cancelar"
                                             color: Theme.fgDim
                                             font.family: Theme.font; font.pixelSize: 11
                                         }
-                                        MouseArea {
+                                        GummyMouseArea {
+                                            id: pwdCancelMa
                                             anchors.fill: parent
-                                            cursorShape: Qt.PointingHandCursor
                                             onClicked: {
                                                 pwdModal.busy = false
                                                 pwdModal.hasError = false
@@ -632,22 +679,34 @@ Scope {
                                     }
 
                                     Rectangle {
+                                        property real jellyX: 1
+                                        property real jellyY: 1
+                                        id: pwdConnect
                                         Layout.fillWidth: true
                                         implicitHeight: 30
                                         radius: 15
                                         color: pwdModal.hasError ? Theme.rose : Theme.accent
                                         opacity: pwdModal.busy ? 0.6 : 1.0
                                         Behavior on color { ColorAnimation { duration: 150 } }
+
+                                        transform: Scale {
+                                            origin.x: pwdConnect.width / 2
+                                            origin.y: pwdConnect.height / 2
+                                            xScale: pwdConnect.jellyX
+                                            yScale: pwdConnect.jellyY
+                                        }
+
                                         Text {
                                             anchors.centerIn: parent
                                             text: pwdModal.busy ? "..." : "Conectar"
                                             color: Theme.onAccent
                                             font.family: Theme.font; font.pixelSize: 11; font.bold: true
                                         }
-                                        MouseArea {
+                                        GummyMouseArea {
+                                            id: pwdConnectMa
                                             anchors.fill: parent
                                             enabled: !pwdModal.busy
-                                            cursorShape: Qt.PointingHandCursor
+                                            cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                                             onClicked: pwdModal.submitPassword()
                                         }
                                     }

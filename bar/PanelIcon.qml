@@ -4,6 +4,8 @@ import "../services"
 // Icono clicable de la barra. Publica su rectángulo global al singleton de
 // estado indicado y emite `clicked` cuando se pulsa con el botón izquierdo.
 Item {
+    property real jellyX: 1
+    property real jellyY: 1
     id: root
 
     property string icon: ""
@@ -18,6 +20,13 @@ Item {
     // En modo framed es una píldora de 34 px; si no, se ajusta al glifo.
     implicitWidth: framed ? label.implicitWidth + 24 : label.implicitWidth + 4
     implicitHeight: framed ? 34 : label.implicitHeight + 4
+
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.jellyX
+        yScale: root.jellyY
+    }
 
     Rectangle {
         anchors.fill: parent
@@ -43,12 +52,10 @@ Item {
         Behavior on color { ColorAnimation { duration: 150 } }
     }
 
-    MouseArea {
+    GummyMouseArea {
         id: ma
         anchors.fill: parent
-        hoverEnabled: true
         acceptedButtons: Qt.LeftButton
-        cursorShape: Qt.PointingHandCursor
         onClicked: root.clicked()
     }
 

@@ -7,6 +7,8 @@ import "../services"
 // al soltar. Sin rellenos de colores llamativos: el tono solo aparece en
 // el icono.
 Item {
+    property real jellyX: 1
+    property real jellyY: 1
     id: root
     property string icon: ""
     property string lbl:  ""
@@ -21,6 +23,13 @@ Item {
     implicitWidth: 76
     implicitHeight: 66
     transformOrigin: Item.Bottom
+
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: root.jellyX
+        yScale: root.jellyY
+    }
 
     // ── Sombra dura desplazada abajo-izquierda (cuerpo del botón) ──
     Rectangle {
@@ -73,19 +82,9 @@ Item {
         }
     }
 
-    // Rebote "gomita" sutil al soltar
-    SequentialAnimation {
-        id: jelly
-        NumberAnimation { target: root; property: "scale"; to: 1.04; duration: 110; easing.type: Easing.OutQuad }
-        NumberAnimation { target: root; property: "scale"; to: 0.98; duration: 100; easing.type: Easing.InOutQuad }
-        NumberAnimation { target: root; property: "scale"; to: 1.0;  duration: 130; easing.type: Easing.OutBack }
-    }
-
-    MouseArea {
+    GummyMouseArea {
         id: faceMa
         anchors.fill: parent
-        hoverEnabled: true
-        cursorShape: Qt.PointingHandCursor
-        onClicked: { jelly.restart(); root.t() }
+        onClicked: root.t()
     }
 }
