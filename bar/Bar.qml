@@ -7,6 +7,7 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 import "../sidebar"
+import "../launcher"
 
 Scope {
     Variants {
@@ -82,6 +83,25 @@ Scope {
 
             WlrLayershell.namespace: "qs-bar"
             WlrLayershell.layer: WlrLayer.Overlay
+            // Mientras el buscador está abierto la barra retiene el teclado;
+            // cerrado vuelve a OnDemand para no robar foco a las apps.
+            WlrLayershell.keyboardFocus: UIState.launcherOpen
+                ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+
+            // Abrir el buscador (clic, atajo o IPC) enfoca la caja de la barra.
+            Connections {
+                target: UIState
+                function onLauncherOpenChanged() {
+                    if (UIState.launcherOpen) {
+                        Qt.callLater(function() {
+                            launchInput.forceActiveFocus()
+                            launchInput.cursorPosition = launchInput.text.length
+                        })
+                    } else {
+                        launchInput.focus = false
+                    }
+                }
+            }
 
             Item {
                 anchors.fill: parent
@@ -368,6 +388,119 @@ Scope {
                                         rippleScale.yScale = 0.45
                                         ripple.opacity = 0.6
                                         splashAnim.restart()
+                                    }
+                                }
+                            }
+
+                            // Buscador de la barra: lupa + campo de texto. Al
+                            // enfocar o escribir despliega el panel de resultados
+                            // justo debajo, alineado con esta caja.
+                            Rectangle {
+                                id: searchPill
+                                implicitWidth: 230
+                                implicitHeight: 34
+                                radius: 17
+                                color: Theme.bgCard
+                                border.width: 1
+                                border.color: (UIState.launcherOpen || launchInput.activeFocus)
+                                    ? Theme.borderFocus : Theme.borderCard
+                                Layout.alignment: Qt.AlignVCenter
+
+                                property real jellyX: 1
+                                property real jellyY: 1
+
+                                transform: Scale {
+                                    origin.x: searchPill.width / 2
+                                    origin.y: searchPill.height / 2
+                                    xScale: searchPill.jellyX
+                                    yScale: searchPill.jellyY
+                                }
+
+                                function reportRect() {
+                                    const p = searchPill.mapToGlobal(Qt.point(0, 0))
+                                    // mapToGlobal es relativo a la ventana de la barra:
+                                    // se suma su margen izquierdo (10) como en PanelIcon.
+                                    UIState.launcherAnchorX = p.x + 10 + searchPill.width / 2
+                                }
+
+                                Component.onCompleted: Qt.callLater(reportRect)
+                                onXChanged: reportRect()
+                                onWidthChanged: reportRect()
+
+                                Timer {
+                                    interval: 250
+                                    running: true
+                                    repeat: true
+                                    triggeredOnStart: true
+                                    onTriggered: searchPill.reportRect()
+                                }
+
+                                RowLayout {
+                                    anchors { fill: parent; leftMargin: 12; rightMargin: 10 }
+                                    spacing: 8
+
+                                    Text {
+                                        text: "󰍉"
+                                        color: (UIState.launcherOpen || launchInput.activeFocus)
+                                            ? Theme.accent : Theme.fgDim
+                                        font.family: Theme.font
+                                        font.pixelSize: 16
+                                    }
+
+                                    Item {
+                                        Layout.fillWidth: true
+                                        Layout.fillHeight: true
+
+                                        TextInput {
+                                            id: launchInput
+                                            anchors.fill: parent
+                                            color: Theme.fg
+                                            font.family: Theme.font
+                                            font.pixelSize: 12
+                                            verticalAlignment: Text.AlignVCenter
+                                            selectByMouse: true
+                                            clip: true
+                                            text: LauncherState.query
+
+                                            onTextEdited: LauncherState.query = text
+
+                                            // La edición rompe el binding de `text`;
+                                            // este enlace mantiene la caja sincronizada
+                                            // cuando el estado limpia o cambia la consulta.
+                                            Connections {
+                                                target: LauncherState
+                                                function onQueryChanged() {
+                                                    if (launchInput.text !== LauncherState.query) {
+                                                        launchInput.text = LauncherState.query
+                                                        launchInput.cursorPosition = launchInput.text.length
+                                                    }
+                                                }
+                                            }
+
+                                            onActiveFocusChanged: {
+                                                if (activeFocus) LauncherState.show()
+                                            }
+
+                                            Keys.onEscapePressed: {
+                                                LauncherState.hide()
+                                                focus = false
+                                            }
+                                            Keys.onDownPressed: LauncherState.move(1)
+                                            Keys.onUpPressed: LauncherState.move(-1)
+                                            Keys.onTabPressed: LauncherState.move(1)
+                                            Keys.onReturnPressed: LauncherState.activate()
+                                        }
+                                    }
+                                }
+
+                                // Mismo efecto gomita que el resto de controles de la barra.
+                                GummyMouseArea {
+                                    anchors.fill: parent
+                                    intensity: 0.45
+                                    cursorShape: Qt.IBeamCursor
+                                    onClicked: {
+                                        UIState.launcherOpen = true
+                                        launchInput.forceActiveFocus()
                                     }
                                 }
                             }

@@ -3,10 +3,140 @@ import Quickshell
 import QtQuick
 import "../services"
 
-// Proxy singleton — delegates to UIState
+// Estado compartido del buscador: la barra escribe aquí y el panel de
+// resultados consume el mismo modelo. Así hay una sola consulta y una sola
+// selección, sin duplicar lógica entre la barra y el panel.
 Singleton {
+    id: root
+
     readonly property bool visible: UIState.launcherOpen
-    function toggle() { UIState.toggleLauncher() }
-    function show()   { UIState.launcherOpen = true }
-    function hide()   { UIState.launcherOpen = false }
+    property string query: ""
+    property int selectedIndex: 0
+    property var results: []
+
+    function toggle() {
+        if (visible) hide()
+        else show()
+    }
+
+    function show() {
+        UIState.launcherOpen = true
+        refresh()
+    }
+
+    function hide() {
+        UIState.launcherOpen = false
+        query = ""
+        selectedIndex = 0
+    }
+
+    function move(delta) {
+        if (results.length === 0) return
+        selectedIndex = (selectedIndex + delta + results.length) % results.length
+    }
+
+    function activateIndex(index) {
+        if (index < 0 || index >= results.length) return
+        const item = results[index]
+        hide()
+        if (item && item.launch) item.launch()
+    }
+
+    function activate() {
+        activateIndex(selectedIndex)
+    }
+
+    function refresh() {
+        const raw = (query || "").trim()
+
+        // 1. Modo Calculadora (= expresión)
+        if (raw.startsWith("=")) {
+            const expr = raw.substring(1).trim()
+            let val = "..."
+            try {
+                if (/^[0-9+\-*/().\s%]+$/.test(expr) && expr.length > 0) {
+                    val = String(Function('"use strict"; return (' + expr + ')')())
+                }
+            } catch (e) { val = "Expresión inválida" }
+            results = [{
+                name: "= " + val,
+                desc: "Presiona Enter para copiar al portapapeles (wl-copy)",
+                icon: "",
+                glyph: "󰪚",
+                launch: () => UIState.runCmd("wl-copy '" + val + "'")
+            }]
+            return
+        }
+
+        // 2. Modo Comando directo (> comando)
+        if (raw.startsWith(">")) {
+            const cmd = raw.substring(1).trim()
+            results = [{
+                name: "Ejecutar: " + (cmd || "..."),
+                desc: "Ejecutar comando directamente en segundo plano",
+                icon: "",
+                glyph: "󰆍",
+                launch: () => { if (cmd) UIState.runCmd(cmd) }
+            }]
+            return
+        }
+
+        // 3. Modo Búsqueda Web (? consulta)
+        if (raw.startsWith("?")) {
+            const search = raw.substring(1).trim()
+            results = [{
+                name: "Buscar en la Web: " + (search || "..."),
+                desc: "Abrir en el navegador por defecto con DuckDuckGo",
+                icon: "",
+                glyph: "󰖟",
+                launch: () => { if (search) UIState.runCmd("xdg-open 'https://duckduckgo.com/?q=" + encodeURIComponent(search) + "'") }
+            }]
+            return
+        }
+
+        // 4. Modo Aplicaciones (muestra apps sugeridas incluso cuando está vacío)
+        const ql = raw.toLowerCase()
+        const es = DesktopEntries.applications.values || DesktopEntries.applications
+        let out = []
+        for (let i = 0; i < es.length; i++) {
+            const e = es[i]
+            if (e.noDisplay) continue
+            const match = ql === "" ||
+                          e.name.toLowerCase().includes(ql) ||
+                          (e.genericName || "").toLowerCase().includes(ql) ||
+                          (e.comment || "").toLowerCase().includes(ql)
+            if (match) {
+                out.push({
+                    name: e.name,
+                    icon: Quickshell.iconPath(e.icon, ""),
+                    glyph: "󰣆",
+                    desc: e.genericName || e.comment || "",
+                    launch: () => e.launch()
+                })
+            }
+        }
+        if (ql !== "") {
+            out.sort((a, b) => a.name.toLowerCase().indexOf(ql) - b.name.toLowerCase().indexOf(ql))
+        }
+        results = out.slice(0, 50)
+    }
+
+    onQueryChanged: {
+        selectedIndex = 0
+        refresh()
+    }
+
+    Connections {
+        target: UIState
+        function onLauncherOpenChanged() {
+            if (UIState.launcherOpen) {
+                root.refresh()
+            } else {
+                root.query = ""
+                root.selectedIndex = 0
+            }
+        }
+    }
+
+    Component.onCompleted: refresh()
 }

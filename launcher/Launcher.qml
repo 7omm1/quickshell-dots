@@ -1,148 +1,164 @@
 import Quickshell
 import Quickshell.Wayland
-import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import "../services"
+import "../sidebar"
 
+// Panel de resultados del buscador. Se despliega desde la barra, justo
+// debajo de la caja de búsqueda, con la misma forma que el resto de paneles
+// (esquinas cóncavas, DropReveal y blur del compositor).
 Scope {
     id: root
-    property int selectedIndex: 0
 
     Variants {
         model: UIState.realScreens
         PanelWindow {
+            id: win
             required property var modelData
             screen: modelData
-            visible: UIState.launcherOpen
+            visible: UIState.launcherOpen || panel.progress > 0.001
             color: "transparent"
             WlrLayershell.namespace: "qs-launcher"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
-            // Ventana ajustada al panel para no bloquear barra ni otros paneles.
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+            readonly property real panelTotalW: Math.ceil(panel.baseW * 1.04) + panel.cr * 2
+            readonly property real anchorX: UIState.launcherAnchorX > 0
+                ? UIState.launcherAnchorX : modelData.width / 2
+
+            // Ventana ajustada al panel para no bloquear la barra ni el
+            // capturador de clics externos.
             anchors.top: true; anchors.left: true
-            margins.top: 60 + Theme.barH + 22
-            margins.left: (modelData.width - mainPanel.width) / 2
-            implicitWidth: mainPanel.width
-            implicitHeight: mainPanel.height
+            margins.top: 60
+            margins.left: Math.max(10, Math.min(modelData.width - panelTotalW - 10,
+                                                anchorX - panelTotalW / 2))
+            implicitWidth: panelTotalW
+            implicitHeight: Math.ceil(panel.fullH * 1.07)
 
-            Rectangle {
-                id: mainPanel
-                x: 0
+            DropReveal {
+                target: panel
+                open: UIState.launcherOpen
+                closeMs: 90
+            }
+
+            Item {
+                id: panel
+
+                readonly property real cr: 22
+                readonly property real baseW: 520
+                readonly property real fullH: contentCol.implicitHeight + 28
+
+                property real progress: 0
+
+                x: (parent.width - width) / 2
                 y: 0
-                width: 580
-                height: lc.implicitHeight + 28
-                color: Theme.bgShell
-                radius: Theme.panelR
-                border.color: Theme.borderFocus
-                border.width: 1
+                width: baseW * (0.55 + 0.45 * progress)
+                height: Math.max(0, fullH * progress)
 
-                ColumnLayout {
-                    id: lc
-                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14 }
-                    spacing: 12
+                // Aletas exteriores: el panel se une a la barra por ambos lados.
+                ConcaveCorner {
+                    x: -r + 0.6
+                    y: 0
+                    r: Math.min(panel.cr * panel.progress, panel.height)
+                    color: Theme.bgShell
+                }
+                ConcaveCorner {
+                    x: panel.width - 0.6
+                    y: 0
+                    mirror: true
+                    r: Math.min(panel.cr * panel.progress, panel.height)
+                    color: Theme.bgShell
+                }
 
-                    // ── Barra de Búsqueda con Soporte de Teclado ──
+                Item {
+                    id: body
+                    anchors.fill: parent
+                    clip: true
+
                     Rectangle {
-                        Layout.fillWidth: true
-                        implicitHeight: 52
-                        color: Theme.bgInput
-                        radius: Theme.radiusMd
-                        border.color: Theme.accent
-                        border.width: 1
-
-                        RowLayout {
-                            anchors { fill: parent; margins: 14 }
-                            spacing: 12
-
-                            Text {
-                                text: si.text.startsWith("=") ? "󰪚" : (si.text.startsWith(">") ? "󰆍" : (si.text.startsWith("?") ? "󰖟" : "󰍉"))
-                                color: Theme.accent
-                                font.family: Theme.font
-                                font.pixelSize: 18
-                            }
-
-                            Item {
-                                Layout.fillWidth: true
-                                Layout.fillHeight: true
-                                Text {
-                                    anchors.fill: parent
-                                    text: "Buscar apps, '= 2+2' calcular, '> cmd' ejecutar, '? web'..."
-                                    color: Theme.fgSubtle
-                                    font.family: Theme.font
-                                    font.pixelSize: 13
-                                    visible: si.text.length === 0
-                                    verticalAlignment: Text.AlignVCenter
-                                }
-                                TextInput {
-                                    id: si
-                                    anchors.fill: parent
-                                    color: Theme.fg
-                                    font.family: Theme.font
-                                    font.pixelSize: 15
-                                    verticalAlignment: Text.AlignVCenter
-                                    Keys.onEscapePressed: { UIState.launcherOpen = false; text = "" }
-                                    Keys.onDownPressed: {
-                                        if (lm.results.length > 0) root.selectedIndex = (root.selectedIndex + 1) % lm.results.length
-                                    }
-                                    Keys.onUpPressed: {
-                                        if (lm.results.length > 0) root.selectedIndex = (root.selectedIndex - 1 + lm.results.length) % lm.results.length
-                                    }
-                                    Keys.onTabPressed: {
-                                        if (lm.results.length > 0) root.selectedIndex = (root.selectedIndex + 1) % lm.results.length
-                                    }
-                                    Keys.onReturnPressed: {
-                                        if (lm.results.length > 0 && root.selectedIndex < lm.results.length) {
-                                            lm.results[root.selectedIndex].launch()
-                                            UIState.launcherOpen = false
-                                            text = ""
-                                        }
-                                    }
-                                    onTextChanged: {
-                                        root.selectedIndex = 0
-                                        lm.refresh(text)
-                                    }
-                                }
-                            }
-
-                            Rectangle {
-                                width: escLbl.implicitWidth + 14; height: 24; radius: 6; color: Theme.bgSurface
-                                Text { id: escLbl; anchors.centerIn: parent; text: "ESC"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 10; font.bold: true }
-                            }
-                        }
+                        anchors.fill: parent
+                        color: Theme.bgShell
+                        topLeftRadius: 0
+                        topRightRadius: 0
+                        bottomLeftRadius: panel.cr * panel.progress
+                        bottomRightRadius: panel.cr * panel.progress
                     }
 
-                    // ── Lista de Resultados (Con selección por flechas ↑/↓ y ratón) ──
                     ColumnLayout {
-                        Layout.fillWidth: true
-                        spacing: 6
+                        id: contentCol
+                        anchors.top: parent.top
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.topMargin: 14
+                        width: panel.baseW - 28
+                        spacing: 8
+                        opacity: Math.max(0, Math.min(1, (panel.progress - 0.3) / 0.7))
 
-                        Repeater {
-                            model: lm.results
-                            Rectangle {
+                        // ── Resultados: lista fija, compacta y con scroll ──
+                        ListView {
+                            id: resultsList
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: Math.min(contentHeight, 336)
+                            clip: true
+                            spacing: 4
+                            boundsBehavior: Flickable.StopAtBounds
+                            flickableDirection: Flickable.VerticalFlick
+                            model: LauncherState.results
+
+                            Connections {
+                                target: LauncherState
+                                function onSelectedIndexChanged() {
+                                    if (LauncherState.selectedIndex >= 0 && LauncherState.selectedIndex < resultsList.count)
+                                        resultsList.positionViewAtIndex(LauncherState.selectedIndex, ListView.Contain)
+                                }
+                                function onQueryChanged() {
+                                    if (resultsList.count > 0)
+                                        resultsList.positionViewAtIndex(0, ListView.Beginning)
+                                }
+                            }
+
+                            delegate: Rectangle {
+                                id: row
                                 required property var modelData
                                 required property int index
-                                readonly property bool isSel: index === root.selectedIndex
+                                readonly property bool isSel: index === LauncherState.selectedIndex
 
-                                Layout.fillWidth: true
-                                implicitHeight: 50
+                                property real jellyX: 1
+                                property real jellyY: 1
+
+                                width: resultsList.width
+                                height: 46
                                 radius: Theme.radiusMd
-                                color: isSel ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
-                                             : (rma.containsMouse ? Theme.tint : Theme.tintSoft)
+                                color: isSel
+                                    ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
+                                    : (rowMa.containsMouse ? Theme.bgCardHover : Theme.tintSoft)
                                 border.color: isSel ? Theme.borderFocus : "transparent"
                                 border.width: 1
 
+                                transform: Scale {
+                                    origin.x: row.width / 2
+                                    origin.y: row.height / 2
+                                    xScale: row.jellyX
+                                    yScale: row.jellyY
+                                }
+
                                 RowLayout {
-                                    anchors { fill: parent; leftMargin: 14; rightMargin: 14 }
-                                    spacing: 12
+                                    anchors {
+                                        fill: parent
+                                        leftMargin: 12
+                                        rightMargin: 12
+                                    }
+                                    spacing: 10
 
                                     Image {
                                         visible: (modelData.icon || "") !== ""
                                         source: modelData.icon || ""
-                                        width: 28; height: 28
+                                        Layout.preferredWidth: 22
+                                        Layout.preferredHeight: 22
                                         fillMode: Image.PreserveAspectFit
                                         smooth: true
+                                        Layout.alignment: Qt.AlignVCenter
                                     }
 
                                     Text {
@@ -150,19 +166,23 @@ Scope {
                                         text: modelData.glyph || "󰣆"
                                         color: Theme.accent
                                         font.family: Theme.font
-                                        font.pixelSize: 22
+                                        font.pixelSize: 18
+                                        Layout.alignment: Qt.AlignVCenter
                                     }
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
-                                        spacing: 2
+                                        spacing: 0
+                                        Layout.alignment: Qt.AlignVCenter
+
                                         Text {
-                                            text: modelData.name
+                                            text: modelData.name || ""
                                             color: Theme.fg
                                             font.family: Theme.font
-                                            font.pixelSize: 13
+                                            font.pixelSize: 12
                                             font.bold: true
                                             elide: Text.ElideRight
+                                            maximumLineCount: 1
                                             Layout.fillWidth: true
                                         }
                                         Text {
@@ -170,143 +190,37 @@ Scope {
                                             text: modelData.desc || ""
                                             color: Theme.fgDim
                                             font.family: Theme.font
-                                            font.pixelSize: 10
+                                            font.pixelSize: 9
                                             elide: Text.ElideRight
+                                            maximumLineCount: 1
                                             Layout.fillWidth: true
                                         }
                                     }
-
-                                    Rectangle {
-                                        width: 28; height: 22; radius: 6
-                                        color: isSel ? Theme.accent : Theme.bgSurface
-                                        Text {
-                                            anchors.centerIn: parent
-                                            text: isSel ? "↵" : (index + 1) + ""
-                                            color: isSel ? Theme.onAccent : Theme.fgMute
-                                            font.family: Theme.font
-                                            font.pixelSize: 11
-                                            font.bold: true
-                                        }
-                                    }
                                 }
 
-                                MouseArea {
-                                    id: rma
+                                GummyMouseArea {
+                                    id: rowMa
                                     anchors.fill: parent
-                                    hoverEnabled: true
-                                    cursorShape: Qt.PointingHandCursor
-                                    onEntered: root.selectedIndex = index
-                                    onClicked: {
-                                        modelData.launch()
-                                        UIState.launcherOpen = false
-                                        si.text = ""
-                                    }
+                                    intensity: 0.6
+                                    onEntered: LauncherState.selectedIndex = index
+                                    onClicked: LauncherState.activateIndex(index)
                                 }
                             }
                         }
-                    }
 
-                    // ── Pie de atajos ──
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 16
-                        Text { text: "↑↓ Navegar"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 10 }
-                        Text { text: "↵ Ejecutar"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 10 }
-                        Item { Layout.fillWidth: true }
-                        Text { text: "Modos:  = Calc   > Bash   ? Web"; color: Theme.iris; font.family: Theme.font; font.pixelSize: 10 }
+                        // ── Pie de atajos ──
+                        RowLayout {
+                            Layout.fillWidth: true
+                            Layout.topMargin: 2
+                            spacing: 14
+                            Text { text: "↑↓ Navegar"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 9 }
+                            Text { text: "↵ Ejecutar"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 9 }
+                            Item { Layout.fillWidth: true }
+                            Text { text: "= Calc   > Bash   ? Web"; color: Theme.iris; font.family: Theme.font; font.pixelSize: 9 }
+                        }
                     }
                 }
             }
-
-            onVisibleChanged: {
-                if (visible) {
-                    si.text = ""
-                    root.selectedIndex = 0
-                    lm.refresh("")
-                    si.forceActiveFocus()
-                }
-            }
-        }
-    }
-
-    QtObject {
-        id: lm
-        property var results: []
-
-        function refresh(q) {
-            const raw = (q || "").trim()
-
-            // 1. Modo Calculadora (= expresión)
-            if (raw.startsWith("=")) {
-                const expr = raw.substring(1).trim()
-                let val = "..."
-                try {
-                    if (/^[0-9+\-*/().\s%]+$/.test(expr) && expr.length > 0) {
-                        val = String(Function('"use strict"; return (' + expr + ')')())
-                    }
-                } catch (e) { val = "Expresión inválida" }
-                results = [{
-                    name: "= " + val,
-                    desc: "Presiona Enter para copiar al portapapeles (wl-copy)",
-                    icon: "",
-                    glyph: "󰪚",
-                    launch: () => UIState.runCmd("wl-copy '" + val + "'")
-                }]
-                return
-            }
-
-            // 2. Modo Comando directo (> comando)
-            if (raw.startsWith(">")) {
-                const cmd = raw.substring(1).trim()
-                results = [{
-                    name: "Ejecutar: " + (cmd || "..."),
-                    desc: "Ejecutar comando directamente en segundo plano",
-                    icon: "",
-                    glyph: "󰆍",
-                    launch: () => { if (cmd) UIState.runCmd(cmd) }
-                }]
-                return
-            }
-
-            // 3. Modo Búsqueda Web (? consulta)
-            if (raw.startsWith("?")) {
-                const query = raw.substring(1).trim()
-                results = [{
-                    name: "Buscar en la Web: " + (query || "..."),
-                    desc: "Abrir en el navegador por defecto con DuckDuckGo",
-                    icon: "",
-                    glyph: "󰖟",
-                    launch: () => { if (query) UIState.runCmd("xdg-open 'https://duckduckgo.com/?q=" + encodeURIComponent(query) + "'") }
-                }]
-                return
-            }
-
-            // 4. Modo Aplicaciones (muestra apps sugeridas incluso cuando está vacío)
-            const ql = raw.toLowerCase()
-            const es = DesktopEntries.applications.values || DesktopEntries.applications
-            let out = []
-            for (let i = 0; i < es.length; i++) {
-                const e = es[i]
-                if (e.noDisplay) continue
-                const match = ql === "" ||
-                              e.name.toLowerCase().includes(ql) ||
-                              (e.genericName || "").toLowerCase().includes(ql) ||
-                              (e.comment || "").toLowerCase().includes(ql)
-                if (match) {
-                    out.push({
-                        name: e.name,
-                        icon: Quickshell.iconPath(e.icon, ""),
-                        glyph: "󰣆",
-                        desc: e.genericName || e.comment || "",
-                        launch: () => e.launch()
-                    })
-                }
-            }
-            if (ql !== "") {
-                out.sort((a, b) => a.name.toLowerCase().indexOf(ql) - b.name.toLowerCase().indexOf(ql))
-            }
-            results = out.slice(0, 7)
         }
     }
 }
-

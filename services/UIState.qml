@@ -18,6 +18,8 @@ Singleton {
     property real clipboardIconY: 0
     property real clipboardIconW: 0
     property real clipboardIconH: 0
+    // Centro global de la caja de búsqueda; el panel de resultados cae debajo.
+    property real launcherAnchorX: 0
 
     // Verdadero si cualquier panel está abierto. Lo usa el capturador de
     // clics externos para cerrarlos todos de golpe.
