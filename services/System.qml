@@ -31,6 +31,8 @@ Singleton {
     property int    batPercent: 100
     property bool   batCharging: false
     property bool   batLowNotified: false
+    property bool   _batChargingSeen: false
+    property bool   _batChargingKnown: false
     property int    batMinutes: -1
     property real   batPower: 0
 
@@ -91,6 +93,7 @@ Singleton {
     }
 
     function notifyLowBattery(percent) {
+        root.playLowBatterySound()
         Quickshell.execDetached([
             "notify-send",
             "-u", "critical",
@@ -98,6 +101,38 @@ Singleton {
             "-i", "battery-caution",
             "Batería baja",
             "Queda " + percent + "% de batería. Conecta el cargador."
+        ])
+    }
+
+    // Reproduce el primer archivo que exista del tema freedesktop, con
+    // `paplay` y respaldo a `pw-play`; no hace nada si no hay ninguno.
+    function playSoundFiles(files) {
+        const list = files.map(f => '"' + f + '"').join(" ")
+        Quickshell.execDetached(["bash", "-c",
+            'for f in ' + list + '; do ' +
+            '  if [ -f "$f" ]; then ' +
+            '    paplay "$f" 2>/dev/null || pw-play "$f" 2>/dev/null; ' +
+            '    exit 0; ' +
+            '  fi; ' +
+            'done'])
+    }
+
+    // Sonido de aviso al llegar al 20 %.
+    function playLowBatterySound() {
+        root.playSoundFiles([
+            "/run/current-system/sw/share/sounds/freedesktop/stereo/dialog-warning.oga",
+            "/usr/share/sounds/freedesktop/stereo/dialog-warning.oga",
+            "/usr/share/sounds/freedesktop/stereo/bell.oga"
+        ])
+    }
+
+    // Sonido al enchufar (power-plug) o desenchufar (power-unplug).
+    function playPowerSound(charging) {
+        const name = charging ? "power-plug.oga" : "power-unplug.oga"
+        root.playSoundFiles([
+            "/run/current-system/sw/share/sounds/freedesktop/stereo/" + name,
+            "/usr/share/sounds/freedesktop/stereo/" + name,
+            "/usr/share/sounds/freedesktop/stereo/bell.oga"
         ])
     }
 
@@ -405,16 +440,23 @@ Singleton {
                     root.batPercent  = bCap
                     root.batCharging = charging
 
-                    // Aviso único al bajar del 20%; se rearma al cargar o superar el 25%.
+                    // Sonido al enchufar/desenchufar el cargador. Se ignora la
+                    // primera lectura para no sonar al iniciar la sesión.
+                    if (root._batChargingKnown && charging !== root._batChargingSeen)
+                        root.playPowerSound(charging)
+                    root._batChargingSeen = charging
+                    root._batChargingKnown = true
+
+                    // Aviso único al llegar al 20%; se rearma al cargar o superar el 25%.
                     if (charging || bCap >= 25) root.batLowNotified = false
-                    if (bCap < 20 && !charging && !root.batLowNotified) {
+                    if (bCap <= 20 && !charging && !root.batLowNotified) {
                         root.batLowNotified = true
                         root.notifyLowBattery(bCap)
                     }
 
                     // La alerta de batería baja desaparece sola en cuanto la
                     // batería vuelve al 20 % o se conecta el cargador.
-                    if (charging || bCap >= 20)
+                    if (charging || bCap > 20)
                         AlertCenter.resolveSource("battery")
 
                     // Autonomía estimada: energy_now / potencia (µWh / µW).
