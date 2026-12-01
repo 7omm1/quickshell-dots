@@ -254,22 +254,27 @@ hl.window_rule({
 -- Deben coincidir con WlrLayershell.namespace en el QML.
 -- xray: el blur toma solo el wallpaper, evitando bandas entre
 -- barra y desplegables.
+-- ignore_alpha = 0.8: los fondos de Quickshell usan alpha 0.86.
+-- Con un umbral bajo, los píxeles antialiasados de las esquinas
+-- redondeadas (alpha parcial) dejaban ver el blur como un halo
+-- claro. Al subir el umbral, solo se difumina el interior opaco
+-- y el borde queda limpio sin perder el efecto cristal.
 -- ==========================================================
-hl.layer_rule({ match = { namespace = "qs-bar" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-leftsidebar" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-rightsidebar" }, blur = true, ignore_alpha = 0.1, xray = true })
+hl.layer_rule({ match = { namespace = "qs-bar" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-leftsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-rightsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-lock" }, blur = true, ignore_alpha = 0.1 })
-hl.layer_rule({ match = { namespace = "qs-calendar" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-battery-panel" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-alert-panel" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-wifi-panel" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-bluetooth-panel" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-volume-panel" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-clipboard" }, blur = true, ignore_alpha = 0.1, xray = true })
-hl.layer_rule({ match = { namespace = "qs-wallpapers" }, blur = true, ignore_alpha = 0.1 })
-hl.layer_rule({ match = { namespace = "qs-osd" }, blur = true, ignore_alpha = 0.1 })
-hl.layer_rule({ match = { namespace = "qs-launcher" }, blur = true, ignore_alpha = 0.1 })
-hl.layer_rule({ match = { namespace = "qs-notifications" }, blur = true, ignore_alpha = 0.1 })
+hl.layer_rule({ match = { namespace = "qs-calendar" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-battery-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-alert-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-wifi-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-bluetooth-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-volume-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-clipboard" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-wallpapers" }, blur = true, ignore_alpha = 0.8 })
+hl.layer_rule({ match = { namespace = "qs-osd" }, blur = true, ignore_alpha = 0.8 })
+hl.layer_rule({ match = { namespace = "qs-launcher" }, blur = true, ignore_alpha = 0.8 })
+hl.layer_rule({ match = { namespace = "qs-notifications" }, blur = true, ignore_alpha = 0.8 })
 
 -- ==========================================================
 -- Overrides por equipo (se cargan al final para que puedan
