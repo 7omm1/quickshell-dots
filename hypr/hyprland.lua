@@ -177,7 +177,7 @@ hl.bind("SUPER + A", hl.dsp.exec_cmd("qs ipc call shell toggleLeft"))
 hl.bind("SUPER + D", hl.dsp.exec_cmd("qs ipc call shell toggleRight"))
 hl.bind("SUPER + W", hl.dsp.exec_cmd("qs ipc call shell openWallpapers"))
 hl.bind("SUPER + X", hl.dsp.exec_cmd("qs ipc call shell toggleCalendar"))
-hl.bind("SUPER + V", hl.dsp.exec_cmd("qs ipc call shell toggleClipboard"))
+hl.bind("SUPER + V", hl.dsp.window.float({ action = "toggle" }))
 
 -- Capturas
 hl.bind("SUPER + S", hl.dsp.exec_cmd([[sh -c 'grim -g "$(slurp)" - | swappy -f -']]))

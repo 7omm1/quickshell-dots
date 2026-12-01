@@ -26,10 +26,8 @@ Singleton {
 
     function show() {
         if (!open) {
-            // Solo un panel flotante a la vez.
-            BatteryPanelState.hide()
-            BluetoothPanelState.hide()
-            VolumePanelState.hide()
+            // Exclusión mutua global: también cierra portapapeles y sidebars.
+            UIState.closeAll()
             open = true
         }
     }

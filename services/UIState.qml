@@ -68,12 +68,20 @@ Singleton {
     property int unreadCount:  0
 
     // ═══ Panel mutual exclusion ═══
+    // Cierra también los paneles flotantes que viven en sus propios
+    // singletons; si no, el portapapeles (con su backdrop a pantalla
+    // completa) se quedaba por encima y bloqueaba al resto.
     function closeAll() {
         leftOpen      = false
         rightOpen     = false
         launcherOpen  = false
         calendarOpen  = false
         clipboardOpen = false
+        BatteryPanelState.hide()
+        WifiPanelState.hide()
+        BluetoothPanelState.hide()
+        VolumePanelState.hide()
+        AlertCenter.hide()
     }
 
     function toggleLeft() {

@@ -26,9 +26,8 @@ Singleton {
 
     function show() {
         if (!open) {
-            VolumePanelState.hide()
-            WifiPanelState.hide()
-            BluetoothPanelState.hide()
+            // Exclusión mutua global: también cierra portapapeles y sidebars.
+            UIState.closeAll()
             open = true
         }
     }
