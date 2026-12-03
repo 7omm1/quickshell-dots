@@ -65,13 +65,13 @@ Scope {
 
                 // Aletas exteriores: el panel se une a la barra por ambos lados.
                 ConcaveCorner {
-                    x: -r + 0.6
+                    x: -r
                     y: 0
                     r: Math.min(panel.cr * panel.progress, panel.height)
                     color: Theme.bgShell
                 }
                 ConcaveCorner {
-                    x: panel.width - 0.6
+                    x: panel.width
                     y: 0
                     mirror: true
                     r: Math.min(panel.cr * panel.progress, panel.height)

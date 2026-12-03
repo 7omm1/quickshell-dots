@@ -75,13 +75,13 @@ Scope {
                 // Aletas cóncavas a ambos lados: el panel cae centrado bajo el
                 // carrusel, así que necesita las dos esquinas exteriores.
                 ConcaveCorner {
-                    x: -r + 0.6
+                    x: -r
                     y: 0
                     r: Math.min(panel.cr * panel.progress, panel.height)
                     color: Theme.bgShell
                 }
                 ConcaveCorner {
-                    x: panel.width - 0.6
+                    x: panel.width
                     y: 0
                     mirror: true
                     r: Math.min(panel.cr * panel.progress, panel.height)

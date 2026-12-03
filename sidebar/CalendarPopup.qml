@@ -95,12 +95,12 @@ Scope {
                 // Concave shoulders merging the panel with the bar
                 // (0.6px overlap over the body hides the AA seam)
                 ConcaveCorner {
-                    x: -r + 0.6; y: 0
+                    x: -r; y: 0
                     r: Math.min(panel.cr * panel.progress, panel.height)
                     color: Theme.bgShell
                 }
                 ConcaveCorner {
-                    x: panel.width - 0.6; y: 0
+                    x: panel.width; y: 0
                     mirror: true
                     r: Math.min(panel.cr * panel.progress, panel.height)
                     color: Theme.bgShell
