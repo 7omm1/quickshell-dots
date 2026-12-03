@@ -24,6 +24,16 @@ Scope {
             // que el resto de indicadores del shell.
             readonly property color workspaceGold: Theme.accent
 
+            // La barra vive en la capa Overlay, por encima de las ventanas.
+            // Si en este monitor hay una ventana en pantalla completa se
+            // oculta para no tapar el vídeo; al salir vuelve sola. Se deja
+            // visible si hay un panel abierto para no perder su anclaje.
+            readonly property bool monitorFullscreen: {
+                const mon = Hyprland.monitorFor(modelData)
+                return !!(mon && mon.activeWorkspace && mon.activeWorkspace.hasFullscreen)
+            }
+            visible: !monitorFullscreen || UIState.anyPanelOpen
+
             Connections {
                 target: Hyprland
                 function onActiveToplevelChanged() {
