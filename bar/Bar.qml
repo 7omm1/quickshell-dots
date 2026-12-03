@@ -83,10 +83,16 @@ Scope {
 
             WlrLayershell.namespace: "qs-bar"
             WlrLayershell.layer: WlrLayer.Overlay
-            // Mientras el buscador está abierto la barra retiene el teclado;
-            // cerrado vuelve a OnDemand para no robar foco a las apps.
-            WlrLayershell.keyboardFocus: UIState.launcherOpen
-                ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.OnDemand
+            // OnDemand siempre: el foco exclusivo de layer-shell bloqueaba los
+            // clics que caían fuera de la barra (incluido el capturador). El
+            // foco mientras el buscador está abierto lo gestiona
+            // HyprlandFocusGrab en shell.qml.
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+
+            // La ventana forma parte del grupo que conserva el foco con el
+            // buscador abierto.
+            Component.onCompleted: UIState.addLauncherFocusWindow(win)
+            Component.onDestruction: UIState.removeLauncherFocusWindow(win)
 
             // Abrir el buscador (clic, atajo o IPC) enfoca la caja de la barra.
             Connections {
@@ -435,6 +441,21 @@ Scope {
                                     onTriggered: searchPill.reportRect()
                                 }
 
+                                // El efecto gomita va DEBAJO del campo de texto:
+                                // si lo tapara, el TextInput nunca recibiría el
+                                // clic y no se podría colocar el cursor ni
+                                // seleccionar texto.
+                                GummyMouseArea {
+                                    anchors.fill: parent
+                                    intensity: 0.45
+                                    cursorShape: Qt.IBeamCursor
+                                    onClicked: {
+                                        LauncherState.show()
+                                        launchInput.forceActiveFocus()
+                                        launchInput.cursorPosition = launchInput.text.length
+                                    }
+                                }
+
                                 RowLayout {
                                     anchors { fill: parent; leftMargin: 12; rightMargin: 10 }
                                     spacing: 8
@@ -490,17 +511,6 @@ Scope {
                                             Keys.onTabPressed: LauncherState.move(1)
                                             Keys.onReturnPressed: LauncherState.activate()
                                         }
-                                    }
-                                }
-
-                                // Mismo efecto gomita que el resto de controles de la barra.
-                                GummyMouseArea {
-                                    anchors.fill: parent
-                                    intensity: 0.45
-                                    cursorShape: Qt.IBeamCursor
-                                    onClicked: {
-                                        UIState.launcherOpen = true
-                                        launchInput.forceActiveFocus()
                                     }
                                 }
                             }

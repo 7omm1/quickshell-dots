@@ -1,5 +1,6 @@
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 import "services"
 import "bar"
@@ -28,6 +29,18 @@ ShellRoot {
     NotificationPopups {}
     Launcher {}
     ClipboardPanel {}
+
+    // Mientras el buscador está abierto conserva el foco en la barra y en el
+    // panel de resultados (para poder escribir y pulsar resultados) y detecta
+    // los clics fuera para cerrarlo sin secuestrar el puntero.
+    HyprlandFocusGrab {
+        id: launcherGrab
+        active: UIState.launcherOpen
+        windows: UIState.launcherFocusWindows
+        onCleared: {
+            if (UIState.launcherOpen) UIState.closeAll()
+        }
+    }
 
     // Manejador IPC global: permite controlar Quickshell desde Hyprland (qs ipc call shell <fn>)
     IpcHandler {

@@ -21,6 +21,26 @@ Singleton {
     // Centro global de la caja de búsqueda; el panel de resultados cae debajo.
     property real launcherAnchorX: 0
 
+    // Ventanas que deben conservar el foco (barra + panel de resultados)
+    // mientras el buscador está abierto. HyprlandFocusGrab las usa para que
+    // el teclado siga llegando a la caja y para detectar clics fuera.
+    property var launcherFocusWindows: []
+
+    function addLauncherFocusWindow(w) {
+        if (!w || launcherFocusWindows.indexOf(w) !== -1) return
+        const copy = launcherFocusWindows.slice()
+        copy.push(w)
+        launcherFocusWindows = copy
+    }
+
+    function removeLauncherFocusWindow(w) {
+        const i = launcherFocusWindows.indexOf(w)
+        if (i === -1) return
+        const copy = launcherFocusWindows.slice()
+        copy.splice(i, 1)
+        launcherFocusWindows = copy
+    }
+
     // Verdadero si cualquier panel está abierto. Lo usa el capturador de
     // clics externos para cerrarlos todos de golpe.
     readonly property bool anyPanelOpen: leftOpen || rightOpen

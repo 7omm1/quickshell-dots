@@ -24,6 +24,12 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
 
+            // El panel también forma parte del grupo que conserva el foco:
+            // así los clics en los resultados no se interpretan como un clic
+            // fuera del buscador.
+            Component.onCompleted: UIState.addLauncherFocusWindow(win)
+            Component.onDestruction: UIState.removeLauncherFocusWindow(win)
+
             readonly property real panelTotalW: Math.ceil(panel.baseW * 1.04) + panel.cr * 2
             readonly property real anchorX: UIState.launcherAnchorX > 0
                 ? UIState.launcherAnchorX : modelData.width / 2
@@ -40,7 +46,7 @@ Scope {
             DropReveal {
                 target: panel
                 open: UIState.launcherOpen
-                closeMs: 90
+                closeMs: 200
             }
 
             Item {
@@ -128,7 +134,7 @@ Scope {
                                 property real jellyY: 1
 
                                 width: resultsList.width
-                                height: 46
+                                height: 40
                                 radius: Theme.radiusMd
                                 color: isSel
                                     ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
@@ -151,25 +157,6 @@ Scope {
                                     }
                                     spacing: 10
 
-                                    Image {
-                                        visible: (modelData.icon || "") !== ""
-                                        source: modelData.icon || ""
-                                        Layout.preferredWidth: 22
-                                        Layout.preferredHeight: 22
-                                        fillMode: Image.PreserveAspectFit
-                                        smooth: true
-                                        Layout.alignment: Qt.AlignVCenter
-                                    }
-
-                                    Text {
-                                        visible: (modelData.icon || "") === ""
-                                        text: modelData.glyph || "󰣆"
-                                        color: Theme.accent
-                                        font.family: Theme.font
-                                        font.pixelSize: 18
-                                        Layout.alignment: Qt.AlignVCenter
-                                    }
-
                                     ColumnLayout {
                                         Layout.fillWidth: true
                                         spacing: 0
@@ -181,16 +168,6 @@ Scope {
                                             font.family: Theme.font
                                             font.pixelSize: 12
                                             font.bold: true
-                                            elide: Text.ElideRight
-                                            maximumLineCount: 1
-                                            Layout.fillWidth: true
-                                        }
-                                        Text {
-                                            visible: (modelData.desc || "") !== ""
-                                            text: modelData.desc || ""
-                                            color: Theme.fgDim
-                                            font.family: Theme.font
-                                            font.pixelSize: 9
                                             elide: Text.ElideRight
                                             maximumLineCount: 1
                                             Layout.fillWidth: true
@@ -213,8 +190,6 @@ Scope {
                             Layout.fillWidth: true
                             Layout.topMargin: 2
                             spacing: 14
-                            Text { text: "↑↓ Navegar"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 9 }
-                            Text { text: "↵ Ejecutar"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: 9 }
                             Item { Layout.fillWidth: true }
                             Text { text: "= Calc   > Bash   ? Web"; color: Theme.iris; font.family: Theme.font; font.pixelSize: 9 }
                         }
