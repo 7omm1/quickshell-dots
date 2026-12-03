@@ -111,7 +111,7 @@ Singleton {
                     icon: Quickshell.iconPath(e.icon, ""),
                     glyph: "󰣆",
                     desc: e.genericName || e.comment || "",
-                    launch: () => e.launch()
+                    launch: () => e.execute()
                 })
             }
         }
