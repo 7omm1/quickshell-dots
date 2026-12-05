@@ -9,6 +9,20 @@ Item {
 
     property var stream: null
 
+    readonly property var node: root.stream ? root.stream.node : null
+    readonly property var player: root.stream ? root.stream.player : null
+    readonly property bool usesPlayer: player !== null && player.volumeSupported
+
+    // Si hay reproductor MPRIS (Firefox, VLC, etc.) se muestra su volumen, que
+    // es el mismo que el control interno de la app (YouTube, Spotify...). Si
+    // no, se usa el volumen del stream de PipeWire.
+    readonly property real streamVolume: usesPlayer
+        ? Math.max(0, Math.min(1, player.volume))
+        : (node && node.audio ? node.audio.volume : 0)
+    readonly property bool streamMuted: usesPlayer
+        ? player.volume <= 0.001
+        : (node && node.audio ? node.audio.muted : false)
+
     implicitHeight: col.implicitHeight
 
     ColumnLayout {
@@ -22,7 +36,7 @@ Item {
 
             Text {
                 text: root.stream ? root.stream.icon : "󰝚"
-                color: root.stream && root.stream.muted ? Theme.rose : Theme.accent
+                color: root.streamMuted ? Theme.rose : Theme.accent
                 font.family: Theme.font
                 font.pixelSize: 13
                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
@@ -31,7 +45,7 @@ Item {
             Text {
                 Layout.fillWidth: true
                 text: root.stream ? root.stream.name : ""
-                color: root.stream && root.stream.muted ? Theme.fgMute : Theme.fgDim
+                color: root.streamMuted ? Theme.fgMute : Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: 11
                 elide: Text.ElideRight
@@ -50,12 +64,12 @@ Item {
 
         AudioSlider {
             Layout.fillWidth: true
-            value: root.stream ? root.stream.volume : 0
-            muted: root.stream ? root.stream.muted : false
+            value: root.streamVolume
+            muted: root.streamMuted
             accent: Theme.foam
             icon: "󰕾"
-            onMoved: (v) => { if (root.stream) Audio.setStreamVolume(root.stream.index, v) }
-            onMutePressed: { if (root.stream) Audio.toggleStreamMute(root.stream.index) }
+            onMoved: (v) => Audio.setStreamVolume(root.stream, v)
+            onMutePressed: Audio.toggleStreamMute(root.stream)
         }
     }
 }

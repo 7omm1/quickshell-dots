@@ -259,6 +259,11 @@ Scope {
                                                 readonly property bool active: Audio.isDefaultOutput(modelData)
 
                                                 Layout.fillWidth: true
+                                                // Margen para que el pequeño rebote
+                                                // del hover no recorte los bordes
+                                                // contra el Flickable.
+                                                Layout.leftMargin: 4
+                                                Layout.rightMargin: 4
                                                 implicitHeight: 38
                                                 radius: Theme.radiusSm
                                                 color: outRowMa.containsMouse ? Theme.bgCardHover
@@ -283,27 +288,14 @@ Scope {
                                                         font.family: Theme.font
                                                         font.pixelSize: 13
                                                     }
-                                                    ColumnLayout {
+                                                    Text {
                                                         Layout.fillWidth: true
-                                                        spacing: 0
-
-                                                        Text {
-                                                            Layout.fillWidth: true
-                                                            text: Audio.displayName(modelData)
-                                                            color: active ? Theme.fg : Theme.fgDim
-                                                            font.family: Theme.font
-                                                            font.pixelSize: 11
-                                                            font.bold: active
-                                                            elide: Text.ElideRight
-                                                        }
-                                                        Text {
-                                                            Layout.fillWidth: true
-                                                            text: modelData.name || ""
-                                                            color: Theme.fgMute
-                                                            font.family: Theme.font
-                                                            font.pixelSize: 9
-                                                            elide: Text.ElideRight
-                                                        }
+                                                        text: Audio.displayName(modelData)
+                                                        color: active ? Theme.fg : Theme.fgDim
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 11
+                                                        font.bold: active
+                                                        elide: Text.ElideRight
                                                     }
                                                     Text {
                                                         visible: active
@@ -339,6 +331,8 @@ Scope {
                                                 required property var modelData
 
                                                 Layout.fillWidth: true
+                                                Layout.leftMargin: 4
+                                                Layout.rightMargin: 4
                                                 implicitHeight: 38
                                                 radius: Theme.radiusSm
                                                 color: profRowMa.containsMouse ? Theme.bgCardHover : "transparent"
@@ -362,26 +356,13 @@ Scope {
                                                         font.family: Theme.font
                                                         font.pixelSize: 13
                                                     }
-                                                    ColumnLayout {
+                                                    Text {
                                                         Layout.fillWidth: true
-                                                        spacing: 0
-
-                                                        Text {
-                                                            Layout.fillWidth: true
-                                                            text: modelData.label
-                                                            color: Theme.fgDim
-                                                            font.family: Theme.font
-                                                            font.pixelSize: 11
-                                                            elide: Text.ElideRight
-                                                        }
-                                                        Text {
-                                                            Layout.fillWidth: true
-                                                            text: modelData.profile
-                                                            color: Theme.fgMute
-                                                            font.family: Theme.font
-                                                            font.pixelSize: 9
-                                                            elide: Text.ElideRight
-                                                        }
+                                                        text: modelData.label
+                                                        color: Theme.fgDim
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 11
+                                                        elide: Text.ElideRight
                                                     }
                                                 }
 
@@ -565,6 +546,8 @@ Scope {
                                                 readonly property bool active: Audio.isDefaultInput(modelData)
 
                                                 Layout.fillWidth: true
+                                                Layout.leftMargin: 4
+                                                Layout.rightMargin: 4
                                                 implicitHeight: 38
                                                 radius: Theme.radiusSm
                                                 color: inRowMa.containsMouse ? Theme.bgCardHover
@@ -589,27 +572,14 @@ Scope {
                                                         font.family: Theme.font
                                                         font.pixelSize: 13
                                                     }
-                                                    ColumnLayout {
+                                                    Text {
                                                         Layout.fillWidth: true
-                                                        spacing: 0
-
-                                                        Text {
-                                                            Layout.fillWidth: true
-                                                            text: Audio.displayName(modelData)
-                                                            color: active ? Theme.fg : Theme.fgDim
-                                                            font.family: Theme.font
-                                                            font.pixelSize: 11
-                                                            font.bold: active
-                                                            elide: Text.ElideRight
-                                                        }
-                                                        Text {
-                                                            Layout.fillWidth: true
-                                                            text: modelData.name || ""
-                                                            color: Theme.fgMute
-                                                            font.family: Theme.font
-                                                            font.pixelSize: 9
-                                                            elide: Text.ElideRight
-                                                        }
+                                                        text: Audio.displayName(modelData)
+                                                        color: active ? Theme.fg : Theme.fgDim
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 11
+                                                        font.bold: active
+                                                        elide: Text.ElideRight
                                                     }
                                                     Text {
                                                         visible: active

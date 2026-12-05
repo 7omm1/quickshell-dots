@@ -85,6 +85,10 @@ Item {
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
+                // Evita que el Flickable del panel robe el gesto al arrastrar
+                // el slider (el de las apps vive dentro de una lista con scroll).
+                preventStealing: true
+                onPressed: (m) => root.moved(m.x / width)
                 onPositionChanged: (m) => { if (pressed) root.moved(m.x / width) }
                 onClicked: (m) => root.moved(m.x / width)
             }

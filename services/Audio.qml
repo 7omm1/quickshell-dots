@@ -1,6 +1,7 @@
 pragma Singleton
 import Quickshell
 import Quickshell.Io
+import Quickshell.Services.Mpris
 import Quickshell.Services.Pipewire
 import QtQuick
 
@@ -13,10 +14,13 @@ import QtQuick
 Singleton {
     id: root
 
-    // Mantiene vivos los objetos de los nodos por defecto para que sus
-    // propiedades (volumen/mute) lleguen de forma reactiva.
+    // Mantiene enlazados todos los nodos: sin esto PipeWire puede entregar
+    // objetos con `properties` vacías y los filtros por `media.class` se
+    // evalúan antes de tiempo (desaparecerían salidas como los parlantes).
+    readonly property var trackedNodes: Pipewire.nodes.values
+
     PwObjectTracker {
-        objects: [Pipewire.defaultAudioSink, Pipewire.defaultAudioSource]
+        objects: root.trackedNodes
     }
 
     readonly property var output: Pipewire.defaultAudioSink
@@ -33,17 +37,59 @@ Singleton {
     readonly property string outputName: root.output ? root.displayName(root.output) : "Sin salida"
     readonly property string inputName: root.input ? root.displayName(root.input) : "Sin entrada"
 
+    // ── Disponibilidad real de los dispositivos ─────────────────────
+    // PipeWire crea igualmente los sinks de salidas que existen a nivel de
+    // hardware pero no están conectadas (por ejemplo los tres HDMI de una
+    // laptop sin monitor enchufado). El nodo no basta para saber si el puerto
+    // está disponible; `pactl` sí lo indica en `ports[].availability`, así que
+    // se usa para ocultar esas salidas fantasma del panel.
+    property var deviceAvailability: ({})
+
+    function parseDeviceAvailability(text) {
+        let arr = []
+        try { arr = JSON.parse(String(text || "[]")) } catch (e) { arr = [] }
+        if (!Array.isArray(arr)) arr = []
+
+        const map = Object.assign({}, root.deviceAvailability)
+        for (let i = 0; i < arr.length; i++) {
+            const d = arr[i]
+            if (!d || !d.name) continue
+            const ports = d.ports || {}
+            const portNames = Object.keys(ports)
+            const active = String(d.active_port || "")
+            let available = true
+
+            if (active !== "" && ports[active])
+                available = String(ports[active].availability || "") !== "not available"
+            else if (portNames.length > 0)
+                available = portNames.some(function (p) {
+                    return String((ports[p] || {}).availability || "") !== "not available"
+                })
+
+            map[String(d.name)] = available
+        }
+        root.deviceAvailability = map
+    }
+
+    function isDeviceAvailable(node) {
+        if (!node) return false
+        const name = String(node.name || "")
+        const map = root.deviceAvailability
+        if (name === "" || !map.hasOwnProperty(name)) return true
+        return map[name] === true
+    }
+
     // ── Listas de dispositivos ──────────────────────────────────────
-    // Se filtran los monitores y los streams de aplicaciones: solo
-    // interesan los dispositivos físicos/lógicos de audio.
+    // Se filtran los monitores, los streams de aplicaciones y las salidas
+    // cuyo puerto físico no está conectado en este equipo.
     readonly property var outputs: {
         const nodes = Pipewire.nodes.values
         const list = []
         for (let i = 0; i < nodes.length; i++) {
             const n = nodes[i]
-            if (!n || n.isStream) continue
+            if (!n || !n.ready || n.isStream) continue
             const cls = String((n.properties || {})["media.class"] || "")
-            if (cls === "Audio/Sink") list.push(n)
+            if (cls === "Audio/Sink" && root.isDeviceAvailable(n)) list.push(n)
         }
         return list
     }
@@ -53,10 +99,11 @@ Singleton {
         const list = []
         for (let i = 0; i < nodes.length; i++) {
             const n = nodes[i]
-            if (!n || n.isStream) continue
+            if (!n || !n.ready || n.isStream) continue
             const cls = String((n.properties || {})["media.class"] || "")
             const name = String(n.name || "")
-            if (cls === "Audio/Source" && !name.endsWith(".monitor")) list.push(n)
+            if (cls === "Audio/Source" && !name.endsWith(".monitor")
+                    && root.isDeviceAvailable(n)) list.push(n)
         }
         return list
     }
@@ -65,8 +112,8 @@ Singleton {
     // En varias laptops (Intel SOF/SoundWire) los parlantes y los audífonos
     // viven en perfiles excluyentes de la tarjeta: al enchufar audífonos el
     // nodo de Speaker desaparece de PipeWire y no queda forma de volver a los
-    // parlantes sin cambiar el perfil. Se escanea `pactl list cards` para
-    // exponer esas salidas como pseudo-dispositivos en el panel.
+    // parlantes sin cambiar el perfil. Se escanea `pactl -f json list cards`
+    // para exponer esas salidas como pseudo-dispositivos en el panel.
     property var cardData: []
 
     // Tras cambiar de perfil, el nuevo sink puede tardar en aparecer; si el
@@ -74,50 +121,81 @@ Singleton {
     property string pendingDefaultToken: ""
 
     // Snapshot reactivo de los nodos: cada cambio (enchufar/desenchufar) re
-    // lanza el escaneo de tarjetas, con un pequeño debounce.
+    // lanza el escaneo de tarjetas, sinks y sources, con un pequeño debounce.
     readonly property var _nodeValues: Pipewire.nodes.values
 
     Timer {
         id: rescanDebounce
         interval: 300
-        onTriggered: cardScan.running = true
+        onTriggered: root.rescanDevices()
     }
 
     on_NodeValuesChanged: rescanDebounce.restart()
 
+    function rescanDevices() {
+        cardScan.running = true
+        sinkScan.running = true
+        sourceScan.running = true
+    }
+
     Process {
         id: cardScan
-        command: ["sh", "-c", "LC_ALL=C pactl list cards"]
+        command: ["sh", "-c", "LC_ALL=C pactl -f json list cards"]
         // OJO: streamFinished() no pasa argumentos; el texto se lee con .text
         stdout: StdioCollector {
             onStreamFinished: root.parseCards(text)
         }
     }
 
+    // Disponibilidad de los puertos de cada sink/source. Se consulta aparte
+    // de PipeWire porque los nodos no exponen el estado del jack/HDMI.
+    Process {
+        id: sinkScan
+        command: ["sh", "-c", "LC_ALL=C pactl -f json list sinks"]
+        stdout: StdioCollector {
+            onStreamFinished: root.parseDeviceAvailability(text)
+        }
+    }
+
+    Process {
+        id: sourceScan
+        command: ["sh", "-c", "LC_ALL=C pactl -f json list sources"]
+        stdout: StdioCollector {
+            onStreamFinished: root.parseDeviceAvailability(text)
+        }
+    }
+
     Component.onCompleted: {
-        cardScan.running = true
+        rescanDevices()
         disableAutoMute()
     }
 
     function parseCards(text) {
+        let arr = []
+        try { arr = JSON.parse(String(text || "[]")) } catch (e) { arr = [] }
+        if (!Array.isArray(arr)) arr = []
+
         const cards = []
-        let cur = null
-        const lines = String(text).split("\n")
-        for (let i = 0; i < lines.length; i++) {
-            const line = lines[i]
-            const nm = line.match(/^\tName: (\S+)/)
-            if (nm) {
-                cur = { name: nm[1], active: "", profiles: [] }
-                cards.push(cur)
-                continue
+        for (let i = 0; i < arr.length; i++) {
+            const c = arr[i]
+            if (!c) continue
+            const profiles = {}
+            const raw = c.profiles || {}
+            for (const name in raw) {
+                const p = raw[name] || {}
+                const sinks = parseInt(p.sinks || 0)
+                if (sinks <= 0) continue
+                profiles[name] = {
+                    name: name,
+                    sinks: sinks,
+                    available: p.available === true
+                }
             }
-            if (!cur) continue
-            const act = line.match(/^\tActive Profile: (.+)$/)
-            if (act) { cur.active = act[1]; continue }
-            // Línea de perfil: "\t\t<nombre>: <desc> (destinos: N, ...)". Se
-            // ignoran los puertos ("[Out] ...") y perfiles sin salidas.
-            const prof = line.match(/^\t\t([^\t\[:]+): .*\((?:destinos|sinks): (\d+)/)
-            if (prof && parseInt(prof[2]) > 0) cur.profiles.push(prof[1])
+            cards.push({
+                name: String(c.name || ""),
+                active: String(c.active_profile || ""),
+                profiles: profiles
+            })
         }
         root.cardData = cards
     }
@@ -133,10 +211,16 @@ Singleton {
         }
         for (let c = 0; c < cardData.length; c++) {
             const card = cardData[c]
-            for (let p = 0; p < card.profiles.length; p++) {
-                const prof = card.profiles[p]
-                if (prof === card.active) continue
-                const m = prof.match(/\(([^)]*)\)/)
+            // card.profiles es un objeto { nombre: { name, sinks, available } }
+            for (const profName in card.profiles) {
+                const prof = card.profiles[profName]
+                if (!prof || profName === card.active) continue
+                // Un perfil no disponible significa que su conector no está
+                // conectado (jack vacío, HDMI sin monitor, etc.): no debe
+                // aparecer como si fuera un dispositivo presente.
+                if (!prof.available) continue
+                if (profName.toLowerCase().indexOf("pro-audio") !== -1) continue
+                const m = profName.match(/\(([^)]*)\)/)
                 if (!m) continue
                 // Solo dispositivos de salida reales (no HDMI, que siempre
                 // existe como sink cuando está disponible, ni micrófonos).
@@ -147,7 +231,7 @@ Singleton {
                     const tok = tokens[t].toLowerCase()
                     const exists = sinkNames.some(n => n.indexOf(tok) !== -1)
                     if (!exists) {
-                        list.push({ card: card.name, profile: prof,
+                        list.push({ card: card.name, profile: profName,
                                     label: root.friendlyName(tokens[t]),
                                     token: tokens[t] })
                         break // una sola entrada por perfil
@@ -300,80 +384,74 @@ Singleton {
         Pipewire.preferredDefaultAudioSource = node
     }
 
-    // ═══ Mezclador por aplicación (sink-inputs de PulseAudio) ════════
-    // Cada app que reproduce audio tiene un sink-input independiente.
-    // Se consulta `pactl` mientras el panel está abierto (PipeWire no
-    // expone el nombre de la app de forma uniforme en sus nodos).
-    property var appStreams: []
-
-    function refreshStreams() {
-        if (!streamProc.running) streamProc.running = true
-    }
-
-    Process {
-        id: streamProc
-        command: ["pactl", "-f", "json", "list", "sink-inputs"]
-        stdout: StdioCollector {
-            onStreamFinished: root.parseStreams(text)
+    // ═══ Mezclador por aplicación (streams de PipeWire) ══════════════
+    // Cada app que reproduce audio tiene un nodo Stream/Output/Audio propio.
+    // Se usan directamente esos nodos en lugar de consultar `pactl` cada
+    // segundo: el volumen se lee y escribe de forma reactiva en PipeWire, así
+    // que el slider cambia al instante y no se pisa con refrescos periódicos.
+    readonly property var appStreamNodes: {
+        const nodes = Pipewire.nodes.values
+        const list = []
+        for (let i = 0; i < nodes.length; i++) {
+            const n = nodes[i]
+            if (!n || !n.ready || !n.isStream) continue
+            const cls = String((n.properties || {})["media.class"] || "")
+            if (cls === "Stream/Output/Audio") list.push(n)
         }
+        return list
     }
 
-    Connections {
-        target: VolumePanelState
-        function onOpenChanged() {
-            if (VolumePanelState.open) root.refreshStreams()
+    // Volumen previo de cada reproductor MPRIS para poder restaurarlo tras
+    // silenciar desde el panel.
+    property var lastPlayerVolumes: ({})
+
+    // Busca el reproductor MPRIS de la app dueña del stream. Así el slider del
+    // panel y el control propio de la app (p. ej. el de YouTube en Firefox)
+    // comparten el mismo valor: mover cualquiera actualiza al otro.
+    function playerForStream(name, binary) {
+        const players = Mpris.players.values
+        if (!players || players.length === 0) return null
+        const hay = (String(binary || "") + " " + String(name || "")).toLowerCase()
+        let fallback = null
+        for (let i = 0; i < players.length; i++) {
+            const p = players[i]
+            if (!p || !p.volumeSupported) continue
+            const id = String(p.desktopEntry || p.identity || "").toLowerCase()
+            if (id === "") continue
+            const matches = (binary !== "" && id.indexOf(String(binary).toLowerCase()) !== -1)
+                || (name !== "" && id.indexOf(String(name).toLowerCase()) !== -1)
+                || (hay !== "" && hay.indexOf(id) !== -1)
+            if (!matches) continue
+            if (p.isPlaying) return p
+            if (!fallback) fallback = p
         }
+        return fallback
     }
 
-    // Refresco periódico mientras el panel está desplegado.
-    Timer {
-        interval: 1400
-        repeat: true
-        running: VolumePanelState.open
-        onTriggered: root.refreshStreams()
-    }
-
-    function parseStreams(text) {
-        let arr = []
-        try { arr = JSON.parse(String(text || "[]")) } catch (e) { arr = [] }
-        if (!Array.isArray(arr)) arr = []
-
+    // Esta lista no depende del volumen (solo de identidad y nombres), para
+    // que mover el slider no reconstruya los delegates del Repeater.
+    readonly property var appStreams: {
         const out = []
-        for (let i = 0; i < arr.length; i++) {
-            const s = arr[i]
-            if (!s) continue
-            const props = s.properties || {}
-
-            // Volumen medio de todos los canales (0..65536 en pactl).
-            let total = 0
-            let count = 0
-            const vols = s.volume || {}
-            for (const k in vols) {
-                const ch = vols[k]
-                if (ch && typeof ch.value === "number") {
-                    total += ch.value
-                    count++
-                }
-            }
-            const avg = count > 0 ? total / count : 0
-
+        for (let i = 0; i < root.appStreamNodes.length; i++) {
+            const n = root.appStreamNodes[i]
+            if (!n) continue
+            const props = n.properties || {}
             const name = String(props["application.name"]
                 || props["application.process.binary"]
                 || props["media.name"] || "Aplicación")
             const binary = String(props["application.process.binary"]
                 || props["application.name"] || "")
-
+            const player = root.playerForStream(name, binary)
             out.push({
-                index: s.index,
+                node: n,
+                player: player,
                 name: name,
                 binary: binary,
                 media: String(props["media.name"] || ""),
-                icon: root.streamIcon(binary || name),
-                volume: Math.max(0, Math.min(1, avg / 65536)),
-                muted: s.mute === true
+                icon: root.streamIcon(binary || name)
             })
         }
-        root.appStreams = out
+        return out
     }
 
     function streamIcon(name) {
@@ -387,32 +465,49 @@ Singleton {
         return "󰝚"
     }
 
-    function setStreamVolume(index, value) {
-        const pct = Math.round(Math.max(0, Math.min(1, value)) * 100)
-        Quickshell.execDetached(["pactl", "set-sink-input-volume", String(index), pct + "%"])
-        // Refleja el cambio al instante y confirma con el siguiente refresco.
-        for (let i = 0; i < root.appStreams.length; i++) {
-            const s = root.appStreams[i]
-            if (s.index === index) {
-                const next = root.appStreams.slice()
-                next[i] = Object.assign({}, s, { volume: pct / 100 })
-                root.appStreams = next
-                break
-            }
-        }
+    function streamKey(stream) {
+        if (!stream) return ""
+        if (stream.node) return "node:" + stream.node.id
+        return "name:" + stream.name
     }
 
-    function toggleStreamMute(index) {
-        for (let i = 0; i < root.appStreams.length; i++) {
-            const s = root.appStreams[i]
-            if (s.index === index) {
-                Quickshell.execDetached(["pactl", "set-sink-input-mute", String(index),
-                    s.muted ? "0" : "1"])
-                const next = root.appStreams.slice()
-                next[i] = Object.assign({}, s, { muted: !s.muted })
-                root.appStreams = next
-                return
-            }
+    // Si la app tiene volumen propio vía MPRIS, se deja el stream de PipeWire
+    // al 100% para que el valor que manda sea el del reproductor (el mismo que
+    // muestra YouTube) y ambos sliders concuerden.
+    function normalizeNodeForPlayer(stream) {
+        const audio = stream && stream.node ? stream.node.audio : null
+        if (!audio) return
+        if (audio.muted) audio.muted = false
+        if (audio.volume < 0.999) audio.volume = 1
+    }
+
+    function setStreamVolume(stream, value) {
+        if (!stream) return
+        const v = Math.max(0, Math.min(1, value))
+        const player = stream.player
+        if (player && player.volumeSupported) {
+            normalizeNodeForPlayer(stream)
+            player.volume = v
+            return
         }
+        if (stream.node && stream.node.audio) stream.node.audio.volume = v
+    }
+
+    function toggleStreamMute(stream) {
+        if (!stream) return
+        const player = stream.player
+        if (player && player.volumeSupported) {
+            normalizeNodeForPlayer(stream)
+            const key = root.streamKey(stream)
+            if (player.volume > 0.001) {
+                root.lastPlayerVolumes[key] = player.volume
+                player.volume = 0
+            } else {
+                player.volume = root.lastPlayerVolumes[key] || 1
+            }
+            return
+        }
+        if (!stream.node || !stream.node.audio) return
+        stream.node.audio.muted = !stream.node.audio.muted
     }
 }
