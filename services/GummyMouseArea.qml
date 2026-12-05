@@ -1,8 +1,8 @@
 import QtQuick
 
-// MouseArea con respuesta "gomita". Mientras el cursor está encima el
-// elemento se mantiene estirado (hover persistente); al pulsar se aplasta y
-// al salir vuelve a su tamaño con un elástico suave.
+// MouseArea con respuesta "gomita". Al entrar hace un pequeño rebote y vuelve
+// a su tamaño normal (no se queda estirado mientras el cursor está encima);
+// al pulsar se aplasta y al soltar/salir vuelve con un elástico suave.
 //
 // El elemento que lo contiene (o `jellyTarget`) debe declarar las propiedades
 // `jellyX` y `jellyY` y aplicarlas con un transform Scale:
@@ -25,10 +25,10 @@ MouseArea {
     // Permite suavizar el efecto en elementos muy pequeños o muy grandes.
     property real intensity: 1
 
-    // Deformación que se mantiene mientras el cursor está encima. El eje Y no
-    // se encoge: así el puntero nunca queda fuera del área que lo activó.
-    readonly property real hoverX: 1 + 0.055 * intensity
-    readonly property real hoverY: 1.0
+    // Pico del rebote al entrar. Después vuelve a 1, así el botón no se queda
+    // ensanchado ni recorta sus bordes laterales contra el contenedor.
+    readonly property real hoverX: 1 + 0.04 * intensity
+    readonly property real hoverY: 1 + 0.015 * intensity
 
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
@@ -58,9 +58,7 @@ MouseArea {
 
     function stopJelly() {
         hoverIn.stop()
-        hoverOut.stop()
         pressAnim.stop()
-        releaseAnim.stop()
         restAnim.stop()
     }
 
@@ -76,7 +74,7 @@ MouseArea {
     onExited: {
         stopJelly()
         if (jellyTarget) jellyTarget.z = _savedZ
-        hoverOut.restart()
+        restAnim.restart()
     }
 
     onPressed: {
@@ -86,52 +84,36 @@ MouseArea {
 
     onReleased: {
         stopJelly()
-        if (containsMouse) releaseAnim.restart()
-        else restAnim.restart()
+        restAnim.restart()
     }
 
-    // Hover: estirón con rebote y se queda así mientras no salga el cursor.
-    ParallelAnimation {
-        id: hoverIn
-        NumberAnimation {
-            target: root.jellyTarget; property: "jellyX"
-            to: root.hoverX
-            duration: 420; easing.type: Easing.OutElastic
-            easing.amplitude: 1.0; easing.period: 0.34
-        }
-        NumberAnimation {
-            target: root.jellyTarget; property: "jellyY"
-            to: root.hoverY
-            duration: 420; easing.type: Easing.OutElastic
-            easing.amplitude: 1.0; easing.period: 0.34
-        }
-    }
-
-    // Al salir: se recoge un instante y vuelve a la normalidad.
+    // Hover: pequeño rebote al entrar y vuelta inmediata al tamaño normal.
     SequentialAnimation {
-        id: hoverOut
+        id: hoverIn
         ParallelAnimation {
             NumberAnimation {
                 target: root.jellyTarget; property: "jellyX"
-                to: 1 - 0.025 * root.intensity
-                duration: 70; easing.type: Easing.OutQuad
+                to: root.hoverX
+                duration: 140; easing.type: Easing.OutQuad
             }
             NumberAnimation {
                 target: root.jellyTarget; property: "jellyY"
-                to: 1 + 0.02 * root.intensity
-                duration: 70; easing.type: Easing.OutQuad
+                to: root.hoverY
+                duration: 140; easing.type: Easing.OutQuad
             }
         }
         ParallelAnimation {
             NumberAnimation {
                 target: root.jellyTarget; property: "jellyX"
                 to: 1
-                duration: 260; easing.type: Easing.OutElastic
+                duration: 340; easing.type: Easing.OutElastic
+                easing.amplitude: 0.7; easing.period: 0.42
             }
             NumberAnimation {
                 target: root.jellyTarget; property: "jellyY"
                 to: 1
-                duration: 260; easing.type: Easing.OutElastic
+                duration: 340; easing.type: Easing.OutElastic
+                easing.amplitude: 0.7; easing.period: 0.42
             }
         }
     }
@@ -151,38 +133,7 @@ MouseArea {
         }
     }
 
-    // ...y al soltar (al abrir el panel) rebota apenas y vuelve al hover si el
-    // cursor sigue encima, o a su tamaño normal si ya salió.
-    SequentialAnimation {
-        id: releaseAnim
-        ParallelAnimation {
-            NumberAnimation {
-                target: root.jellyTarget; property: "jellyX"
-                to: 1 + 0.035 * root.intensity
-                duration: 90; easing.type: Easing.OutQuad
-            }
-            NumberAnimation {
-                target: root.jellyTarget; property: "jellyY"
-                to: 1 + 0.025 * root.intensity
-                duration: 90; easing.type: Easing.OutQuad
-            }
-        }
-        ParallelAnimation {
-            NumberAnimation {
-                target: root.jellyTarget; property: "jellyX"
-                to: root.hoverX
-                duration: 300; easing.type: Easing.OutElastic
-                easing.amplitude: 1.0; easing.period: 0.38
-            }
-            NumberAnimation {
-                target: root.jellyTarget; property: "jellyY"
-                to: root.hoverY
-                duration: 300; easing.type: Easing.OutElastic
-                easing.amplitude: 1.0; easing.period: 0.38
-            }
-        }
-    }
-
+    // Al soltar vuelve a su tamaño normal con un rebote suave.
     ParallelAnimation {
         id: restAnim
         NumberAnimation {
