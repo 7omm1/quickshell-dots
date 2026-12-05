@@ -159,7 +159,11 @@ Scope {
             margins.top: 60
             margins.left: 10
             implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
-            implicitHeight: Math.ceil(panel.fullH * 1.07)
+            // Altura fija (todo el alto disponible). Si la ventana creciera
+            // con el contenido, el compositor redimensionaría la superficie en
+            // cada frame de las animaciones de clima/paletas y se producirían
+            // tirones. La ventana solo se ajusta al ancho del panel.
+            implicitHeight: panelWin.modelData.height - Theme.barH - 20
 
             Timer { id: closeTimer; interval: 350; onTriggered: { if (!LeftSidebarState.visible) panelWin.visible = false } }
             Connections {
@@ -168,6 +172,23 @@ Scope {
                     if (LeftSidebarState.visible) { panelWin.visible = true; closeTimer.stop() }
                     else { closeTimer.restart() }
                 }
+            }
+
+            // Cerrar con ESC (la ventana recibe foco al interactuar con ella).
+            Shortcut {
+                sequence: "Escape"
+                onActivated: LeftSidebarState.hide()
+            }
+
+            // Zona transparente bajo el panel (la ventana ahora ocupa todo el
+            // alto): un clic ahí cierra los paneles, como antes hacía el
+            // capturador a pantalla completa.
+            MouseArea {
+                x: 0
+                y: panel.height
+                width: parent.width
+                height: Math.max(0, parent.height - panel.height)
+                onClicked: UIState.closeAll()
             }
 
             Item {
@@ -219,8 +240,8 @@ Scope {
                     function onVisibleChanged() {
                         if (LeftSidebarState.visible) {
                             closeAnim.stop(); openAnim.restart()
-                            if (panel.activeTab === 2) panel.forceActiveFocus()
-                            else if (panel.activeTab === 3) translatorTab.forceInput()
+                            panel.forceActiveFocus()
+                            if (panel.activeTab === 3) translatorTab.forceInput()
                         } else {
                             openAnim.stop(); closeAnim.restart()
                         }
@@ -284,7 +305,7 @@ Scope {
                                 // Pequeño delay: evita que el cursor que cruza cambie de pestaña
                                 Timer {
                                     id: tabHoverTimer
-                                    interval: 220
+                                    interval: 120
                                     onTriggered: if (tabBar.hoveredTab >= 0) panel.activeTab = tabBar.hoveredTab
                                 }
 

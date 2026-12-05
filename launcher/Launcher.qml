@@ -41,12 +41,23 @@ Scope {
             margins.left: Math.max(10, Math.min(modelData.width - panelTotalW - 10,
                                                 anchorX - panelTotalW / 2))
             implicitWidth: panelTotalW
-            implicitHeight: Math.ceil(panel.fullH * 1.07)
+            // Altura fija: el panel anima dentro de la superficie sin forzar
+            // un redimensionado Wayland en cada frame.
+            implicitHeight: win.modelData.height - Theme.barH - 20
 
             DropReveal {
                 target: panel
                 open: UIState.launcherOpen
                 closeMs: 200
+            }
+
+            // Clic en la zona transparente bajo el panel = cerrar el buscador.
+            MouseArea {
+                x: 0
+                y: panel.height
+                width: parent.width
+                height: Math.max(0, parent.height - panel.height)
+                onClicked: LauncherState.hide()
             }
 
             Item {
@@ -106,6 +117,12 @@ Scope {
                             id: resultsList
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.min(contentHeight, 336)
+                            // Margen para que el rebote de la fila no se recorte
+                            // contra el clip de la lista.
+                            Layout.leftMargin: 10
+                            Layout.rightMargin: 10
+                            topMargin: 4
+                            bottomMargin: 4
                             clip: true
                             spacing: 4
                             boundsBehavior: Flickable.StopAtBounds
@@ -138,8 +155,14 @@ Scope {
                                 radius: Theme.radiusMd
                                 color: isSel
                                     ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
-                                    : (rowMa.containsMouse ? Theme.bgCardHover : Theme.tintSoft)
-                                border.color: isSel ? Theme.borderFocus : "transparent"
+                                    : (rowMa.containsMouse
+                                        ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10)
+                                        : Theme.tintSoft)
+                                border.color: isSel
+                                    ? Theme.borderFocus
+                                    : (rowMa.containsMouse
+                                        ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.30)
+                                        : "transparent")
                                 border.width: 1
 
                                 transform: Scale {
@@ -156,6 +179,39 @@ Scope {
                                         rightMargin: 12
                                     }
                                     spacing: 10
+
+                                    // Icono de la aplicación (o glifo para los
+                                    // modos calculadora/comando/búsqueda web).
+                                    Rectangle {
+                                        id: iconBox
+                                        Layout.alignment: Qt.AlignVCenter
+                                        width: 28
+                                        height: 28
+                                        radius: Theme.radiusSm
+                                        color: Theme.bgSurface
+
+                                        readonly property string iconSrc: modelData.icon || ""
+
+                                        Image {
+                                            id: appIcon
+                                            anchors.centerIn: parent
+                                            width: 19
+                                            height: 19
+                                            source: iconBox.iconSrc
+                                            visible: iconBox.iconSrc !== "" && status !== Image.Error
+                                            smooth: true
+                                            fillMode: Image.PreserveAspectFit
+                                        }
+
+                                        Text {
+                                            anchors.centerIn: parent
+                                            visible: !appIcon.visible
+                                            text: modelData.glyph || "󰣆"
+                                            color: Theme.accent
+                                            font.family: Theme.font
+                                            font.pixelSize: 15
+                                        }
+                                    }
 
                                     ColumnLayout {
                                         Layout.fillWidth: true
@@ -178,7 +234,7 @@ Scope {
                                 GummyMouseArea {
                                     id: rowMa
                                     anchors.fill: parent
-                                    intensity: 0.6
+                                    intensity: 0.5
                                     onEntered: LauncherState.selectedIndex = index
                                     onClicked: LauncherState.activateIndex(index)
                                 }

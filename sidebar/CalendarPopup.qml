@@ -24,7 +24,11 @@ Scope {
             margins.left: Math.max(8, (panelWin.modelData.width
                                        - (Math.ceil(panel.baseW * 1.04) + panel.sideW + panel.cr * 2)) / 2)
             implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.sideW + panel.cr * 2
-            implicitHeight: Math.ceil(panel.fullH * 1.07)
+            // Altura fija para no redimensionar la superficie al animar.
+            implicitHeight: panelWin.modelData.height - Theme.barH - 20
+
+            // Al abrirse toma el foco para que ESC funcione de inmediato.
+            onVisibleChanged: if (visible) Qt.callLater(function() { panel.forceActiveFocus() })
 
             Timer {
                 id: closeTimer
@@ -44,13 +48,27 @@ Scope {
                 open: CalendarState.visible
             }
 
+            Shortcut {
+                sequence: "Escape"
+                onActivated: CalendarState.hide()
+            }
+
+            MouseArea {
+                x: 0
+                y: panel.height
+                width: parent.width
+                height: Math.max(0, parent.height - panel.height)
+                onClicked: UIState.closeAll()
+            }
+
             Item {
                 id: panel
 
                 readonly property real cr: 22
                 readonly property real baseW: 300
                 readonly property real sideW: 290
-                readonly property real fullH: calLayout.implicitHeight + 36
+                readonly property real fullH: Math.min(panelWin.modelData.height - Theme.barH - 20,
+                                                         calLayout.implicitHeight + 36)
 
                 // progress: run by DropReveal; sideT: growth of the side tab
                 property real progress: 0

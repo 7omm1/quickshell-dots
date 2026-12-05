@@ -20,13 +20,16 @@ Scope {
             WlrLayershell.namespace: "qs-bluetooth-panel"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             // Ventana ajustada al panel para no bloquear barra ni otros paneles.
             anchors.top: true; anchors.right: true
             margins.top: 60
             margins.right: 10
             implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
-            implicitHeight: Math.ceil(panel.fullH * 1.07)
+            implicitHeight: win.modelData.height - Theme.barH - 20
+
+            // Al abrirse toma el foco para que ESC funcione de inmediato.
+            onVisibleChanged: if (visible) Qt.callLater(function() { panel.forceActiveFocus() })
 
             Timer {
                 interval: 5000
@@ -42,13 +45,27 @@ Scope {
                 closeMs: 90
             }
 
+            Shortcut {
+                sequence: "Escape"
+                onActivated: BluetoothPanelState.hide()
+            }
+
+            MouseArea {
+                x: 0
+                y: panel.height
+                width: parent.width
+                height: Math.max(0, parent.height - panel.height)
+                onClicked: UIState.closeAll()
+            }
+
             Item {
                 id: panel
 
                 readonly property real cr: 22
                 readonly property real rightGap: 10
                 readonly property real baseW: 340
-                readonly property real fullH: contentCol.implicitHeight + 28
+                readonly property real fullH: Math.min(win.modelData.height - Theme.barH - 20,
+                                                         contentCol.implicitHeight + 28)
 
                 property real progress: 0
 

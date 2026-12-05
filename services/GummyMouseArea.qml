@@ -25,12 +25,36 @@ MouseArea {
     // Permite suavizar el efecto en elementos muy pequeños o muy grandes.
     property real intensity: 1
 
-    // Deformación que se mantiene mientras el cursor está encima.
-    readonly property real hoverX: 1 + 0.07 * intensity
-    readonly property real hoverY: 1 - 0.05 * intensity
+    // Deformación que se mantiene mientras el cursor está encima. El eje Y no
+    // se encoge: así el puntero nunca queda fuera del área que lo activó.
+    readonly property real hoverX: 1 + 0.055 * intensity
+    readonly property real hoverY: 1.0
 
     hoverEnabled: true
     cursorShape: Qt.PointingHandCursor
+
+    // El elemento visible se deforma, pero el área sensible NO debe seguirlo:
+    // si se escalara con él, al pulsar (o cerca de un borde) el cursor podría
+    // quedar fuera y el hover se perdería. Este Scale inverso mantiene el
+    // rectángulo de hit-testing en su tamaño original.
+    transform: Scale {
+        origin.x: root.width / 2
+        origin.y: root.height / 2
+        xScale: {
+            const s = root.jellyTarget && root.jellyTarget.jellyX !== undefined
+                ? root.jellyTarget.jellyX : 1
+            return s > 0.001 ? 1 / s : 1
+        }
+        yScale: {
+            const s = root.jellyTarget && root.jellyTarget.jellyY !== undefined
+                ? root.jellyTarget.jellyY : 1
+            return s > 0.001 ? 1 / s : 1
+        }
+    }
+
+    // Al pasar por encima, el control se dibuja sobre sus vecinos para que el
+    // rebote no quede recortado/escondido detrás de ellos.
+    property real _savedZ: 0
 
     function stopJelly() {
         hoverIn.stop()
@@ -42,11 +66,16 @@ MouseArea {
 
     onEntered: {
         stopJelly()
+        if (jellyTarget) {
+            _savedZ = jellyTarget.z
+            jellyTarget.z = 10
+        }
         hoverIn.restart()
     }
 
     onExited: {
         stopJelly()
+        if (jellyTarget) jellyTarget.z = _savedZ
         hoverOut.restart()
     }
 

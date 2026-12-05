@@ -22,13 +22,15 @@ Scope {
             WlrLayershell.namespace: "qs-rightsidebar"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             // Ventana ajustada al panel para no bloquear barra ni otros paneles.
             anchors.top: true; anchors.right: true
             margins.top: 60
             margins.right: 10
             implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
-            implicitHeight: Math.ceil(panel.fullH * 1.07)
+            // Altura fija: evita redimensionar la superficie en cada frame de
+            // las animaciones y al abrir/cerrar los desplegables internos.
+            implicitHeight: panelWin.modelData.height - Theme.barH - 20
 
             Timer {
                 id: closeTimer
@@ -46,6 +48,21 @@ Scope {
                         closeTimer.restart()
                     }
                 }
+            }
+
+            // Cerrar con ESC.
+            Shortcut {
+                sequence: "Escape"
+                onActivated: RightSidebarState.hide()
+            }
+
+            // Clic en la zona transparente bajo el panel = cerrar módulos.
+            MouseArea {
+                x: 0
+                y: panel.height
+                width: parent.width
+                height: Math.max(0, parent.height - panel.height)
+                onClicked: UIState.closeAll()
             }
 
             Item {
@@ -75,6 +92,7 @@ Scope {
                     function onIsOpenChanged() {
                         if (root.isOpen) {
                             closeAnim.stop(); openAnim.restart()
+                            Qt.callLater(function() { panel.forceActiveFocus() })
                         } else {
                             openAnim.stop(); closeAnim.restart()
                             // Los desplegables viven dentro del panel: al ocultarse se cierran

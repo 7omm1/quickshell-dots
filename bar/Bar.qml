@@ -80,6 +80,13 @@ Scope {
 
             color: "transparent"
 
+            // ESC cierra el buscador aunque el foco esté en otro resultado.
+            Shortcut {
+                sequence: "Escape"
+                enabled: UIState.launcherOpen
+                onActivated: LauncherState.hide()
+            }
+
             anchors.top: true
             anchors.left: true
             anchors.right: true
@@ -93,11 +100,15 @@ Scope {
 
             WlrLayershell.namespace: "qs-bar"
             WlrLayershell.layer: WlrLayer.Overlay
-            // OnDemand siempre: el foco exclusivo de layer-shell bloqueaba los
-            // clics que caían fuera de la barra (incluido el capturador). El
-            // foco mientras el buscador está abierto lo gestiona
-            // HyprlandFocusGrab en shell.qml.
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            // Solo pedimos foco de teclado mientras el buscador está abierto.
+            // Con OnDemand permanente, al reaparecer la barra tras salir de
+            // pantalla completa Hyprland le daba el foco y las teclas dejaban
+            // de llegar a la ventana (se recuperaba cambiando de workspace).
+            // Con None el compositor nunca enfoca la barra; el foco del
+            // buscador lo gestiona HyprlandFocusGrab en shell.qml.
+            WlrLayershell.keyboardFocus: UIState.launcherOpen
+                ? WlrKeyboardFocus.OnDemand
+                : WlrKeyboardFocus.None
 
             // La ventana forma parte del grupo que conserva el foco con el
             // buscador abierto.
