@@ -64,7 +64,7 @@ Scope {
                 id: panel
 
                 readonly property real cr: 22
-                readonly property real baseW: 420
+                readonly property real baseW: 380
                 readonly property real fullH: contentCol.implicitHeight + 28
 
                 property real progress: 0
