@@ -64,7 +64,7 @@ Scope {
                 id: panel
 
                 readonly property real cr: 22
-                readonly property real baseW: 520
+                readonly property real baseW: 420
                 readonly property real fullH: contentCol.implicitHeight + 28
 
                 property real progress: 0
@@ -139,105 +139,113 @@ Scope {
                                 }
                             }
 
-                            delegate: Rectangle {
-                                id: row
+                            delegate: Item {
+                                id: rowWrap
                                 required property var modelData
                                 required property int index
-                                readonly property bool isSel: index === LauncherState.selectedIndex
-
-                                property real jellyX: 1
-                                property real jellyY: 1
-
-                                // Margen interior real: el rebote escala la fila
-                                // y el clip de la lista no debe recortarla.
-                                x: 10
-                                width: resultsList.width - 20
+                                width: resultsList.width
                                 height: 40
-                                radius: Theme.radiusMd
-                                color: isSel
-                                    ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
-                                    : (rowMa.containsMouse
-                                        ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10)
-                                        : Theme.tintSoft)
-                                border.color: isSel
-                                    ? Theme.borderFocus
-                                    : (rowMa.containsMouse
-                                        ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.30)
-                                        : "transparent")
-                                border.width: 1
 
-                                transform: Scale {
-                                    origin.x: row.width / 2
-                                    origin.y: row.height / 2
-                                    xScale: row.jellyX
-                                    yScale: row.jellyY
-                                }
+                                Rectangle {
+                                    id: row
+                                    readonly property bool isSel: rowWrap.index === LauncherState.selectedIndex
 
-                                RowLayout {
-                                    anchors {
-                                        fill: parent
-                                        leftMargin: 12
-                                        rightMargin: 12
-                                    }
-                                    spacing: 10
+                                    property real jellyX: 1
+                                    property real jellyY: 1
 
-                                    // Icono de la aplicación (o glifo para los
-                                    // modos calculadora/comando/búsqueda web).
-                                    Rectangle {
-                                        id: iconBox
-                                        Layout.alignment: Qt.AlignVCenter
-                                        width: 28
-                                        height: 28
-                                        radius: Theme.radiusSm
-                                        color: Theme.bgSurface
+                                    // Margen simétrico real dentro del delegate para
+                                    // que el rebote no se recorte por ningún lado.
+                                    x: 10
+                                    width: parent.width - 20
+                                    height: parent.height
+                                    radius: Theme.radiusMd
+                                    color: isSel
+                                        ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
+                                        : (rowMa.containsMouse
+                                            ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.10)
+                                            : Theme.tintSoft)
+                                    border.color: isSel
+                                        ? Theme.borderFocus
+                                        : (rowMa.containsMouse
+                                            ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.30)
+                                            : "transparent")
+                                    border.width: 1
 
-                                        readonly property string iconSrc: modelData.icon || ""
-
-                                        Image {
-                                            id: appIcon
-                                            anchors.centerIn: parent
-                                            width: 19
-                                            height: 19
-                                            source: iconBox.iconSrc
-                                            visible: iconBox.iconSrc !== "" && status !== Image.Error
-                                            smooth: true
-                                            fillMode: Image.PreserveAspectFit
-                                        }
-
-                                        Text {
-                                            anchors.centerIn: parent
-                                            visible: !appIcon.visible
-                                            text: modelData.glyph || "󰣆"
-                                            color: Theme.accent
-                                            font.family: Theme.font
-                                            font.pixelSize: 15
-                                        }
+                                    transform: Scale {
+                                        origin.x: row.width / 2
+                                        origin.y: row.height / 2
+                                        xScale: row.jellyX
+                                        yScale: row.jellyY
                                     }
 
-                                    ColumnLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 0
-                                        Layout.alignment: Qt.AlignVCenter
+                                    RowLayout {
+                                        anchors {
+                                            fill: parent
+                                            leftMargin: 12
+                                            rightMargin: 12
+                                        }
+                                        spacing: 10
 
-                                        Text {
-                                            text: modelData.name || ""
-                                            color: Theme.fg
-                                            font.family: Theme.font
-                                            font.pixelSize: 12
-                                            font.bold: true
-                                            elide: Text.ElideRight
-                                            maximumLineCount: 1
+                                        // Icono de la aplicación (o glifo para los
+                                        // modos calculadora/comando/búsqueda web).
+                                        Rectangle {
+                                            id: iconBox
+                                            Layout.alignment: Qt.AlignVCenter
+                                            width: 28
+                                            height: 28
+                                            radius: Theme.radiusSm
+                                            color: Theme.bgSurface
+
+                                            readonly property string iconSrc: modelData.icon || ""
+
+                                            Image {
+                                                id: appIcon
+                                                anchors.centerIn: parent
+                                                width: 19
+                                                height: 19
+                                                source: iconBox.iconSrc
+                                                visible: iconBox.iconSrc !== "" && status !== Image.Error
+                                                smooth: true
+                                                fillMode: Image.PreserveAspectFit
+                                            }
+
+                                            Text {
+                                                anchors.centerIn: parent
+                                                visible: !appIcon.visible
+                                                text: modelData.glyph || "󰣆"
+                                                color: Theme.accent
+                                                font.family: Theme.font
+                                                font.pixelSize: 15
+                                            }
+                                        }
+
+                                        ColumnLayout {
                                             Layout.fillWidth: true
+                                            spacing: 0
+                                            Layout.alignment: Qt.AlignVCenter
+
+                                            Text {
+                                                text: modelData.name || ""
+                                                color: Theme.fg
+                                                font.family: Theme.font
+                                                font.pixelSize: 12
+                                                font.bold: true
+                                                elide: Text.ElideRight
+                                                maximumLineCount: 1
+                                                Layout.fillWidth: true
+                                            }
                                         }
                                     }
+
                                 }
 
                                 GummyMouseArea {
                                     id: rowMa
-                                    anchors.fill: parent
+                                    anchors.fill: row
+                                    jellyTarget: row
                                     intensity: 0.5
-                                    onEntered: LauncherState.selectedIndex = index
-                                    onClicked: LauncherState.activateIndex(index)
+                                    onEntered: LauncherState.selectedIndex = rowWrap.index
+                                    onClicked: LauncherState.activateIndex(rowWrap.index)
                                 }
                             }
                         }
