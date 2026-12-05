@@ -117,10 +117,8 @@ Scope {
                             id: resultsList
                             Layout.fillWidth: true
                             Layout.preferredHeight: Math.min(contentHeight, 336)
-                            // Margen para que el rebote de la fila no se recorte
+                            // Margen vertical para que el rebote no se recorte
                             // contra el clip de la lista.
-                            Layout.leftMargin: 10
-                            Layout.rightMargin: 10
                             topMargin: 4
                             bottomMargin: 4
                             clip: true
@@ -150,7 +148,10 @@ Scope {
                                 property real jellyX: 1
                                 property real jellyY: 1
 
-                                width: resultsList.width
+                                // Margen interior real: el rebote escala la fila
+                                // y el clip de la lista no debe recortarla.
+                                x: 10
+                                width: resultsList.width - 20
                                 height: 40
                                 radius: Theme.radiusMd
                                 color: isSel
