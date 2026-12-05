@@ -14,10 +14,10 @@ Singleton {
     property bool usePywal: false
 
     readonly property var themeList: [
-        { id: "forest-vermilion",   name: "Forest × Cream × Vermilion",   icon: "🌲" },
-        { id: "aubergine-amber",    name: "Aubergine × Bone × Amber",     icon: "🍆" },
-        { id: "midnight-lime",      name: "Midnight × Periwinkle × Lime", icon: "🌌" },
-        { id: "pywal",              name: "Pywal Wallpaper",              icon: "🎨" }
+        { id: "forest-vermilion",   name: "Forest × Cream × Vermilion" },
+        { id: "aubergine-amber",    name: "Aubergine × Bone × Amber" },
+        { id: "midnight-lime",      name: "Midnight × Periwinkle × Lime" },
+        { id: "pywal",              name: "Pywal Wallpaper" }
     ]
 
     // Cada paleta son EXACTAMENTE tres colores: fondo, texto y acento.
@@ -25,7 +25,7 @@ Singleton {
     readonly property var palettes: ({
         "forest-vermilion": { bg: "#1B4532", fg: "#EEE2CB", accent: "#EE4129" },
         "aubergine-amber":  { bg: "#2B1C33", fg: "#D9D3CC", accent: "#FF8C12" },
-        "midnight-lime":    { bg: "#1E1830", fg: "#8E7FE3", accent: "#C6FF24" }
+        "midnight-lime":    { bg: "#8E7FE3", fg: "#1E1830", accent: "#C6FF24" }
     })
 
     // Construye la paleta a partir de los tres colores, sin inventar tonos:

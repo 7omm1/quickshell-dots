@@ -620,7 +620,9 @@ Scope {
                                 property bool expanded: themeHover.hovered || LeftSidebarState.paletteOpen
                                 property real progress: 0
                                 Layout.fillWidth: true
-                                implicitHeight: 56 + (paletteCol.implicitHeight - 56) * progress
+                                // + 24 = márgenes superior e inferior del ColumnLayout,
+                                // de lo contrario la última fila de cards queda cortada.
+                                implicitHeight: 56 + (paletteCol.implicitHeight + 24 - 56) * progress
                                 color: themeHover.hovered ? Theme.bgCardHover : Theme.bgCard
                                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
                                 radius: Theme.radiusLg
@@ -660,33 +662,13 @@ Scope {
                                         spacing: 10
 
                                         Text {
-                                            text: "󰏘"
-                                            color: Theme.accent
-                                            font.family: Theme.font
-                                            font.pixelSize: 17
-                                        }
-
-                                        ColumnLayout {
                                             Layout.fillWidth: true
-                                            spacing: 1
-
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: Theme.currentThemeEntry.name
-                                                color: Theme.fg
-                                                font.family: Theme.font
-                                                font.pixelSize: Theme.fontSm
-                                                font.bold: true
-                                                elide: Text.ElideRight
-                                            }
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: "Cambiar paleta de colores"
-                                                color: Theme.fgMute
-                                                font.family: Theme.font
-                                                font.pixelSize: Theme.fontXs
-                                                elide: Text.ElideRight
-                                            }
+                                            text: Theme.currentThemeEntry.name
+                                            color: Theme.fg
+                                            font.family: Theme.font
+                                            font.pixelSize: Theme.fontSm
+                                            font.bold: true
+                                            elide: Text.ElideRight
                                         }
 
                                         // Mini muestras de la paleta activa
@@ -784,7 +766,7 @@ Scope {
 
                                                         Text {
                                                             Layout.fillWidth: true
-                                                            text: paletteCard.modelData.icon + " " + paletteCard.modelData.name
+                                                            text: paletteCard.modelData.name
                                                             color: paletteCard.active ? Theme.accent : Theme.fg
                                                             font.family: Theme.font
                                                             font.pixelSize: Theme.fontXs
