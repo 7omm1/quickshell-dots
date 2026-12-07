@@ -308,6 +308,7 @@ The installer copies `sddm-theme-quickshell/` to
 ```
 .
 ├── install.sh / update.sh / uninstall.sh
+├── assets/                          # demo.gif, demo.mp4 and README screenshots
 ├── shell.qml, bar/, sidebar/, services/, ...   # the Quickshell shell
 ├── hypr/
 │   ├── hyprland.lua                 # generic Hyprland config
