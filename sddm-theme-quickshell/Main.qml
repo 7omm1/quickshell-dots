@@ -10,15 +10,15 @@ Rectangle {
     height: Screen.height
     color: root.bgBase
 
-    // ── Paleta (60 % primario · 30 % secundario · 10 % acento) ───────
-    readonly property color bgBase:  "#1B4532"
-    readonly property color bgCard:  "#25553F"
-    readonly property color bgInput: "#1E4A35"
-    readonly property color fg:      "#EEE2CB"
-    readonly property color fgDim:   Qt.rgba(fg.r, fg.g, fg.b, 0.72)
-    readonly property color fgMute:  Qt.rgba(fg.r, fg.g, fg.b, 0.52)
-    readonly property color accent:  "#EE4129"
-    readonly property color onAccent:"#EEE2CB"
+    // ── Paleta (se lee de theme.conf; fallback Aubergine/Amber) ──────
+    readonly property color bgBase:  config.bg       ? config.bg       : "#2B1C33"
+    readonly property color bgCard:  Qt.lighter(root.bgBase, 1.25)
+    readonly property color bgInput: Qt.lighter(root.bgBase, 1.12)
+    readonly property color fg:      config.fg       ? config.fg       : "#D9D3CC"
+    readonly property color fgDim:   config.fgDim    ? config.fgDim    : Qt.rgba(fg.r, fg.g, fg.b, 0.72)
+    readonly property color fgMute:  config.fgMute   ? config.fgMute   : Qt.rgba(fg.r, fg.g, fg.b, 0.52)
+    readonly property color accent:  config.accent   ? config.accent   : "#FF8C12"
+    readonly property color accentFg: config.accentFg ? config.accentFg : root.bgBase
     readonly property color foam:    root.accent
     readonly property color iris:    root.accent
     readonly property color gold:    root.accent
@@ -115,18 +115,20 @@ Rectangle {
         cache: true
     }
 
+    // Tinte suave del color base: unifica sin “pintar” la foto.
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.36)
+        color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.18)
     }
 
+    // Viñeta oscura neutra para dar contraste al reloj y a la tarjeta.
     Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0;  color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.85) }
-            GradientStop { position: 0.42; color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.20) }
-            GradientStop { position: 1.0;  color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.70) }
+            GradientStop { position: 0.0;  color: Qt.rgba(0, 0, 0, 0.55) }
+            GradientStop { position: 0.42; color: Qt.rgba(0, 0, 0, 0.12) }
+            GradientStop { position: 1.0;  color: Qt.rgba(0, 0, 0, 0.50) }
         }
     }
 
@@ -300,7 +302,7 @@ Rectangle {
                             text: userModel.lastUser ? userModel.lastUser : ""
                             color: root.fg
                             selectionColor: root.accent
-                            selectedTextColor: root.onAccent
+                            selectedTextColor: root.accentFg
                             font.family: root.fontFamily
                             font.pixelSize: 13
                             clip: true
@@ -361,7 +363,7 @@ Rectangle {
                             passwordCharacter: "●"
                             color: root.fg
                             selectionColor: root.accent
-                            selectedTextColor: root.onAccent
+                            selectedTextColor: root.accentFg
                             font.family: root.fontFamily
                             font.pixelSize: 13
                             clip: true
@@ -444,7 +446,7 @@ Rectangle {
                 Text {
                     anchors.centerIn: parent
                     text: root.busy ? "Iniciando..." : "Iniciar sesión"
-                    color: root.onAccent
+                    color: root.accentFg
                     font.family: root.fontFamily
                     font.pixelSize: 13
                     font.bold: true
