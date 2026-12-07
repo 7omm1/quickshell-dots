@@ -165,7 +165,11 @@ end)
 hl.bind("SUPER + RETURN", hl.dsp.exec_cmd(terminal))
 hl.bind("SUPER + C", hl.dsp.window.close())
 hl.bind("SUPER + E", hl.dsp.exec_cmd(fileManager))
+-- Bloqueo de sesión. SUPER + M es el atajo principal; SUPER + ALT + L queda
+-- como alternativa (SUPER + L y SUPER + SHIFT + L ya se usan para foco y
+-- redimensionar). También se puede invocar con `qs ipc call shell lock`.
 hl.bind("SUPER + M", hl.dsp.exec_cmd("qs ipc call shell lock"))
+hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd("qs ipc call shell lock"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd(terminal .. " -e nvim"))
 hl.bind("SUPER + SHIFT + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd(menu))
