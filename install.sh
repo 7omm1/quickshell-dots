@@ -213,8 +213,18 @@ declare -A MSG=(
     [es_sddm_copy_confirm]="¿Copiar el módulo a /etc/nixos/quickshell-sddm.nix? [y/N]"
     [en_sddm_module_copied]="Module copied; add the import and run nixos-rebuild switch"
     [es_sddm_module_copied]="Módulo copiado; añade el import y ejecuta nixos-rebuild switch"
-    [en_sddm_not_detected]="SDDM not detected; the theme will be installed anyway"
-    [es_sddm_not_detected]="SDDM no detectado; el tema se instala igualmente"
+    [en_sddm_not_detected]="SDDM is not installed; the theme was copied but NOT activated"
+    [es_sddm_not_detected]="SDDM no está instalado; el tema se copió pero NO se activó"
+    [en_sddm_pkg_confirm]="SDDM is not installed. Install it now? [Y/n]"
+    [es_sddm_pkg_confirm]="SDDM no está instalado. ¿Instalarlo ahora? [S/n]"
+    [en_sddm_pkg_installed]="SDDM installed"
+    [es_sddm_pkg_installed]="SDDM instalado"
+    [en_sddm_pkg_failed]="Could not install SDDM; install it and rerun ./install.sh --sddm"
+    [es_sddm_pkg_failed]="No se pudo instalar SDDM; instálalo y vuelve a ejecutar ./install.sh --sddm"
+    [en_sddm_enable_hint]="Enable it as the login manager: sudo systemctl enable sddm"
+    [es_sddm_enable_hint]="Actívalo como gestor de login: sudo systemctl enable sddm"
+    [en_sddm_test_hint]="Preview the theme: QT_QPA_PLATFORM=xcb sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/quickshell"
+    [es_sddm_test_hint]="Previsualiza el tema: QT_QPA_PLATFORM=xcb sddm-greeter-qt6 --test-mode --theme /usr/share/sddm/themes/quickshell"
     [en_sddm_installed]="SDDM theme installed at %s"
     [es_sddm_installed]="Tema SDDM instalado en %s"
     [en_sddm_activated]="Theme enabled in /etc/sddm.conf.d/quickshell.conf"
@@ -304,7 +314,8 @@ Opciones:
       --no-deps      No tocar paquetes.
       --hypr         Instalar/actualizar la config de Hyprland (con copia).
       --no-hypr      No tocar ~/.config/hypr.
-      --sddm         Instalar/actualizar el tema de login SDDM.
+      --sddm         Instalar/actualizar el tema de login SDDM (instala
+                     el paquete sddm si falta).
       --no-sddm      Omitir el tema SDDM.
       --dotfiles     Instalar/actualizar las configs de apps (wofi, kitty, nvim, zsh...).
       --no-dotfiles  No tocar las carpetas de ~/.config.
@@ -335,7 +346,8 @@ Options:
       --no-deps      Do not touch packages.
       --hypr         Install/update the Hyprland config (with backup).
       --no-hypr      Do not touch ~/.config/hypr.
-      --sddm         Install/update the SDDM login theme.
+      --sddm         Install/update the SDDM login theme (installs the
+                     sddm package if it is missing).
       --no-sddm      Skip the SDDM theme.
       --dotfiles     Install/update the app configs (wofi, kitty, nvim, zsh...).
       --no-dotfiles  Leave ~/.config app folders untouched.
@@ -1098,12 +1110,34 @@ install_sddm() {
         return 0
     fi
 
-    command -v sddm &>/dev/null || warn sddm_not_detected
+    if ! command -v sddm &>/dev/null; then
+        if [ "$DISTRO" != "unknown" ] && [ "$DISTRO" != "nixos" ] \
+           && confirm sddm_pkg_confirm Y; then
+            apt_update_once
+            if install_pkgs sddm; then
+                success sddm_pkg_installed
+            else
+                warn sddm_pkg_failed
+            fi
+        fi
+    fi
 
     local dest="/usr/share/sddm/themes/quickshell"
     run_root mkdir -p "$dest"
     run_root cp -r "$src"/. "$dest"/
+
+    # Follow the shell's active theme (see scripts/sync-sddm-theme.sh).
+    # Falls back to the palette already present in the repo's theme.conf.
+    if [ -x "$SCRIPT_DIR/scripts/sync-sddm-theme.sh" ]; then
+        "$SCRIPT_DIR/scripts/sync-sddm-theme.sh" --print \
+            | run_root tee "$dest/theme.conf" >/dev/null
+    fi
     success sddm_installed "$dest"
+
+    if ! command -v sddm &>/dev/null; then
+        warn sddm_not_detected
+        return 0
+    fi
 
     if [ -f /etc/sddm.conf.d/quickshell.conf ]; then
         run_root cp /etc/sddm.conf.d/quickshell.conf "/etc/sddm.conf.d/quickshell.conf.bak.$STAMP" || true
@@ -1111,6 +1145,11 @@ install_sddm() {
     run_root mkdir -p /etc/sddm.conf.d
     printf '[Theme]\nCurrent=quickshell\n' | run_root tee /etc/sddm.conf.d/quickshell.conf >/dev/null
     success sddm_activated
+
+    if command -v systemctl &>/dev/null && ! systemctl is-enabled sddm &>/dev/null; then
+        info sddm_enable_hint
+    fi
+    info sddm_test_hint
 }
 
 # ---------------------------------------------------------------------------

@@ -127,7 +127,7 @@ The installer speaks **English and Spanish**. It picks the language from
       --no-deps    do not touch packages
       --hypr       install/update the Hyprland config (with backup)
       --no-hypr    leave ~/.config/hypr untouched
-      --sddm       install/update the SDDM theme
+      --sddm       install/update the SDDM theme (installs sddm if missing)
       --no-sddm    skip SDDM
       --dotfiles   install/update the app configs (wofi, kitty, nvim, zsh...)
       --no-dotfiles leave ~/.config app folders untouched
@@ -302,8 +302,39 @@ off-palette colors.
 
 The installer copies `sddm-theme-quickshell/` to
 `/usr/share/sddm/themes/quickshell` and enables it through
-`/etc/sddm.conf.d/quickshell.conf`. On NixOS, import
-`sddm-theme-quickshell/nixos.nix` instead (see above).
+`/etc/sddm.conf.d/quickshell.conf`. If `sddm` is missing, `./install.sh --sddm`
+offers to install it first. On NixOS, import `sddm-theme-quickshell/nixos.nix`
+instead (see above).
+
+The greeter takes its colours from `theme.conf`, not from hardcoded QML, so it
+can follow whichever shell theme is active. After changing the theme, resync it:
+
+```bash
+./scripts/sync-sddm-theme.sh
+```
+
+That reads `~/.cache/quickshell_theme`, maps the theme to its background, text
+and accent colours, and updates the installed `theme.conf` (using `sudo` or
+`pkexec` when needed). Useful flags: `--conf-only` (skip copying the QML),
+`--print` (show the generated config), `--dest DIR` (write elsewhere) and
+`--theme ID` (override the cached theme). `pywal` falls back to
+`forest-vermilion` because the greeter cannot sample the wallpaper.
+
+Preview the theme without logging out:
+
+```bash
+QT_QPA_PLATFORM=xcb sddm-greeter-qt6 --test-mode \
+  --theme /usr/share/sddm/themes/quickshell
+```
+
+Use `sddm-greeter-qt6` (the theme metadata declares `QtVersion=6`). The plain
+`sddm-greeter` binary is the Qt5 build and will fail on a Qt6-only system.
+To make SDDM your login manager:
+
+```bash
+sudo systemctl disable greetd   # only if you are replacing greetd
+sudo systemctl enable sddm
+```
 
 ## Repo layout
 
