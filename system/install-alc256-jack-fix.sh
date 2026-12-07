@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Instala el servicio NixOS que re-sondea el códec ALC256 al arrancar.
-# Uso:  sudo bash /home/tom/.config/quickshell/system/install-alc256-jack-fix.sh
+# Uso:  sudo bash ~/.config/quickshell/system/install-alc256-jack-fix.sh
+#       (o la ruta donde hayas clonado el repo)
 set -euo pipefail
 
 if [ "$(id -u)" -ne 0 ]; then
@@ -8,7 +9,8 @@ if [ "$(id -u)" -ne 0 ]; then
     exit 1
 fi
 
-SRC="/home/tom/.config/quickshell/system/alc256-jack-fix.nix"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SRC="$SCRIPT_DIR/alc256-jack-fix.nix"
 DST="/etc/nixos/alc256-jack-fix.nix"
 FLAKE="/etc/nixos/flake.nix"
 

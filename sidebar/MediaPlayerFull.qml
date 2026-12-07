@@ -237,8 +237,9 @@ Item {
             alignMsgTimer.restart()
             return
         }
-        const py = "/home/tom/.local/share/quickshell-lyrics/profile/bin/python"
-        const script = "/home/tom/.config/quickshell/scripts/align_lyrics.py"
+        const home = Quickshell.env("HOME") || ""
+        const py = home + "/.local/share/quickshell-lyrics/profile/bin/python"
+        const script = home + "/.config/quickshell/scripts/align_lyrics.py"
         root.alignRunning = true
         root.alignError = ""
         root.alignStatus = "Preparando alineación…"
