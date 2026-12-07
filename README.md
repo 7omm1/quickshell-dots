@@ -10,8 +10,18 @@ matching SDDM login theme — all in one animated shell. The repo also ships the
 Hyprland configuration (keybinds, layer rules, animations) so a fresh machine
 gets the whole setup in one command.
 
-> Most of this reads better in motion than in a feature list. A short demo
-> video or a couple of screenshots belong right here.
+![Demo](assets/demo.gif)
+
+*Bar, left sidebar, right sidebar and launcher. Prefer the full-quality clip?
+See [assets/demo.mp4](assets/demo.mp4).*
+
+## Screenshots
+
+| Desktop | Launcher |
+|:---:|:---:|
+| ![Desktop](assets/screenshots/desktop.png) | ![Launcher](assets/screenshots/launcher.png) |
+| **Left sidebar** | **Right sidebar** |
+| ![Left sidebar](assets/screenshots/left-sidebar.png) | ![Right sidebar](assets/screenshots/right-sidebar.png) |
 
 ## Features
 
