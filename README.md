@@ -12,8 +12,8 @@ gets the whole setup in one command.
 
 ![Demo](assets/demo.gif)
 
-*Bar, left sidebar, right sidebar and launcher. Prefer the full-quality clip?
-See [assets/demo.mp4](assets/demo.mp4).*
+*Bar, left sidebar, right sidebar and launcher. Recorded at 165 fps with NVENC;
+the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](assets/demo.mp4).*
 
 ## Screenshots
 
@@ -34,6 +34,8 @@ See [assets/demo.mp4](assets/demo.mp4).*
   controls, screen recorder, capture tools, printers, accessibility,
   projection modes, Wi-Fi casting and a session menu
 - Built-in lock screen with PAM authentication (no hyprlock/swaylock needed)
+- Screen recorder at the monitor's native refresh rate (165 fps on a 165 Hz
+  panel) with NVENC hardware encoding; falls back to 60 fps/x264
 - Full-screen launcher, notification history with severity colors, OSD
 - Clipboard history (`cliphist` + `wl-clipboard`): search, image previews and
   persistent pinned entries (`SUPER + V`)
@@ -57,7 +59,7 @@ See [assets/demo.mp4](assets/demo.mp4).*
 | brightnessctl | Brightness |
 | NetworkManager (`nmcli`) | Wi-Fi |
 | bluez (`bluetoothctl`) | Bluetooth |
-| wf-recorder, slurp | Screen recording (required for the recorder) |
+| wf-recorder, slurp | Screen recording (native refresh; NVENC when available) |
 | gpu-screen-recorder | Browser-tab recording via portal (optional) |
 | grim + swappy | Screenshots (optional) |
 | hyprsunset | Night light (optional) |

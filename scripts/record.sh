@@ -66,6 +66,40 @@ audio_args() {
 }
 AUDIO_ARGS="$(audio_args)"
 
+# ── Frecuencia de captura y codificador ───────────────────────────
+# Por defecto se graba a la frecuencia real del monitor (p. ej. 165 Hz) y se
+# usa NVENC si hay una GPU NVIDIA, para que el encoder no pierda frames. Con
+# una GPU sin NVENC se mantiene 60 fps y x264, que es lo que puede sostener la
+# CPU. Se puede forzar con QS_RECORD_FPS=<n>.
+monitor_refresh() {  # $1 = monitor (opcional)
+    local json hz
+    if [ -n "${1:-}" ]; then
+        json="$(monitor_json "$1")"
+    else
+        json="$(hyprctl -j monitors 2>/dev/null)"
+    fi
+    hz=$(printf '%s' "$json" | grep -m1 -oP '"refreshRate": *\K[0-9.]+')
+    printf '%s' "${hz%%.*}"
+}
+
+setup_record_format() {  # $1 = monitor (opcional), $2 = fps forzados (opcional)
+    local hz="${QS_RECORD_FPS:-${2:-$(monitor_refresh "${1:-}")}}"
+    hz="${hz%%.*}"
+    case "$hz" in ''|*[!0-9]*) hz=60 ;; esac
+    [ "$hz" -ge 30 ] || hz=60
+    [ "$hz" -le 240 ] || hz=165
+
+    REC_VENC_ARGS=()
+    if [ -e /dev/nvidia0 ] && command -v ffmpeg >/dev/null 2>&1 \
+       && ffmpeg -hide_banner -encoders 2>/dev/null | grep -q 'h264_nvenc'; then
+        REC_VENC_ARGS=(-c h264_nvenc -p preset=p1 -p tune=ull -p b:v=40M)
+    elif [ "$hz" -gt 60 ]; then
+        # Sin encoder hardware, 165 fps en x264 acabaría perdiendo frames.
+        hz=60
+    fi
+    REC_FPS="$hz"
+}
+
 # ── utilidades Hyprland (0.56+: dispatch/keyword migraron a Lua) ──
 hl_dispatch() { hyprctl eval "hl.dispatch($1)" >/dev/null 2>&1; }
 
@@ -432,7 +466,9 @@ stop() {
 
 # Grabación de una región/ventana VISIBLE: geometría directa del monitor real
 record_geom() {  # $1 = "x,y WxH"
-    "$WFR" -g "$1" $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
+    setup_record_format "$(active_monitor)"
+    "$WFR" -g "$1" -r "$REC_FPS" "${REC_VENC_ARGS[@]}" \
+        $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
     wait "$!" 2>/dev/null
 }
 
@@ -535,7 +571,11 @@ EOF
     fi
     [ -f "$STATE" ] || return 0
 
-    "$WFR" -o "$hn" $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
+    # El monitor virtual HEADLESS se crea a 60 Hz: grabarlo a más fps solo
+    # duplicaría frames, así que este modo se queda en 60.
+    setup_record_format "" 60
+    "$WFR" -o "$hn" -r "$REC_FPS" "${REC_VENC_ARGS[@]}" \
+        $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
     local pid=$!
 
     # Si el usuario se cambia de workspace durante la grabación, la ventana
@@ -586,7 +626,9 @@ case "$MODE" in
             notify-send "Grabar" "gpu-screen-recorder no está instalado"
             exit 0
         fi
-        "$GSR" -w portal -a default_output -o "$FILE" -restore-portal-session no &
+        setup_record_format "$(active_monitor)"
+        "$GSR" -w portal -f "$REC_FPS" -k h264 -q very_high \
+            -a default_output -o "$FILE" -restore-portal-session no &
         PID=$!
         wait "$PID"
         if [ -f "$FILE" ]; then
@@ -600,10 +642,13 @@ case "$MODE" in
     screen)
         sleep 0.3
         OUT="$(active_monitor)"
+        setup_record_format "$OUT"
         if [ -n "$OUT" ]; then
-            "$WFR" -o "$OUT" $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
+            "$WFR" -o "$OUT" -r "$REC_FPS" "${REC_VENC_ARGS[@]}" \
+                $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
         else
-            "$WFR" $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
+            "$WFR" -r "$REC_FPS" "${REC_VENC_ARGS[@]}" \
+                $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
         fi
         PID=$!
         # Sin aviso de inicio: el punto rojo parpadeante de la barra ya lo indica.
