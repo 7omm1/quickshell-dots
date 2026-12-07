@@ -64,6 +64,9 @@ gets the whole setup in one command.
 | kitty | Terminal used by the keybinds |
 | wofi | Launcher (`wofi-hover` plugin included) |
 | zsh | Shell config (`~/.zshrc`) |
+| Neovim + LazyVim | `dotfiles/config/nvim` (LazyVim bootstraps itself) |
+| ripgrep, fd, unzip, gcc, make, git, nodejs, npm | Neovim/LazyVim toolchain (Telescope, Mason, treesitter) |
+| lazygit | Optional git UI inside Neovim |
 | yazi, cava, btop | File manager, visualizer, monitor (optional) |
 | imv, zathura, mpv | Openers configured in yazi (optional) |
 | papirus-icon-theme | Icons used by the Qt/Wofi configs (optional) |
@@ -87,7 +90,7 @@ The installer:
 2. Installs the JetBrainsMono Nerd Font.
 3. Symlinks `~/.config/quickshell` to this repo (so updates are just
    `git pull`; use `--copy` to copy instead).
-4. Links the app configs from `dotfiles/` (wofi, kitty, zsh, yazi, cava,
+4. Links the app configs from `dotfiles/` (wofi, kitty, nvim, zsh, yazi, cava,
    btop, GTK/Qt), building the `wofi-hover` plugin and the mono icon theme.
 5. Links `~/.config/hypr/hyprland.lua` to `hypr/hyprland.lua` (after backing
    up yours) and creates `~/.config/hypr/quickshell-host.lua` for
@@ -98,6 +101,9 @@ The installer:
 Prefer to do it by hand? Put this repo in `~/.config/quickshell`, install the
 requirements above, and start `quickshell` (or add `exec-once = qs` to your
 Hyprland config). The Hyprland keybinds live in `hypr/hyprland.lua`.
+
+The installer speaks **English and Spanish**. It picks the language from
+`LANG` automatically; override it with `--lang en` or `--lang es`.
 
 ### Options
 
@@ -111,26 +117,31 @@ Hyprland config). The Hyprland keybinds live in `hypr/hyprland.lua`.
       --no-hypr    leave ~/.config/hypr untouched
       --sddm       install/update the SDDM theme
       --no-sddm    skip SDDM
-      --dotfiles   install/update the app configs (wofi, kitty, zsh...)
+      --dotfiles   install/update the app configs (wofi, kitty, nvim, zsh...)
       --no-dotfiles leave ~/.config app folders untouched
       --no-font    skip the Nerd Font
       --copy       copy files instead of symlinking
       --no-restart do not restart quickshell
+      --lang en|es choose the language (default: from LANG)
       --uninstall  remove the installed links/config
 ```
 
 ## Updating
 
-Because the configs are symlinked to the repo, an update is:
+Because the configs are symlinked to the repo, updating is one command:
 
 ```bash
 cd ~/quickshell-dots     # wherever you cloned it
-./install.sh --update
+./update.sh
 ```
 
-`--update` first pulls the latest installer, then `git pull --ff-only` on the
-repo, and restarts quickshell. If the config folder is an older plain copy
-instead of a symlink, it is backed up and refreshed.
+`update.sh` checks for local changes, runs `git pull --ff-only`, then re-runs
+the installer in update mode to refresh the links and restart quickshell. Use
+`./update.sh --lang es` (or `en`) to force a language. If you prefer, the same
+thing works directly with `./install.sh --update`.
+
+If the config folder is an older plain copy instead of a symlink, it is backed
+up and refreshed.
 
 ## Per-machine settings (`quickshell-host.lua`)
 
@@ -157,6 +168,7 @@ editing them is editing this repo:
 dotfiles/config/wofi/       config, style, wofi-hover (mouse-follow plugin)
 dotfiles/config/wofi-gtk/   monochrome icon settings used by wofi-mono
 dotfiles/config/kitty/      kitty.conf + current-theme.conf
+dotfiles/config/nvim/       LazyVim (init.lua, lua/config, lua/plugins, lazy-lock)
 dotfiles/config/yazi/       yazi.toml (openers)
 dotfiles/config/cava/       cava config
 dotfiles/config/btop/       caelestia theme
@@ -184,7 +196,21 @@ forced as login shell; the installer prints the `chsh` command.
 ### NixOS
 
 NixOS has no `/usr/lib` and packages are declarative, so the installer never
-writes to `/usr`. Use the modules in `nixos/`:
+writes to `/usr`. The easiest path is the bundled all-in-one module:
+
+```nix
+# configuration.nix
+imports = [
+  /path/to/quickshell-dots/nixos/quickshell-desktop.nix   # Hyprland, Quickshell, apps + Neovim toolchain
+  /path/to/quickshell-dots/nixos/quickshell-services.nix  # CUPS, Avahi, Miracast ports (optional)
+];
+```
+
+Then `sudo nixos-rebuild switch` and run `./install.sh` (it skips package
+installation and creates the same user-level symlinks).
+
+Prefer to declare things yourself? Import the modules individually and add the
+packages you want:
 
 ```nix
 # configuration.nix
@@ -196,7 +222,10 @@ imports = [
 environment.systemPackages = with pkgs; [
   quickshell hyprland brightnessctl swww mpvpaper
   power-profiles-daemon wf-recorder slurp grim swappy hyprsunset
+  kitty wofi zsh neovim
+  ripgrep fd unzip gcc gnumake git nodejs npm lazygit
 ];
+programs.hyprland.enable = true;
 services.pipewire.enable = true;
 networking.networkmanager.enable = true;
 hardware.bluetooth.enable = true;
@@ -268,18 +297,20 @@ The installer copies `sddm-theme-quickshell/` to
 
 ```
 .
-├── install.sh / uninstall.sh
+├── install.sh / update.sh / uninstall.sh
 ├── shell.qml, bar/, sidebar/, services/, ...   # the Quickshell shell
 ├── hypr/
 │   ├── hyprland.lua                 # generic Hyprland config
 │   ├── quickshell-host.example.lua  # template for per-machine settings
 │   └── ...
 ├── dotfiles/
-│   ├── config/                      # wofi, kitty, cava, yazi, btop, GTK/Qt
+│   ├── config/                      # wofi, kitty, nvim, cava, yazi, btop, GTK/Qt
 │   └── home/.zshrc
 ├── scripts/                         # recording, casting, printers, voice
 ├── sddm-theme-quickshell/           # SDDM greeter (+ nixos.nix)
-└── nixos/quickshell-services.nix    # CUPS/Avahi module
+└── nixos/
+    ├── quickshell-desktop.nix       # módulo NixOS todo-en-uno (opcional)
+    └── quickshell-services.nix      # CUPS/Avahi module
 ```
 
 ## License

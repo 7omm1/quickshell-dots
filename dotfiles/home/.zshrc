@@ -1,6 +1,11 @@
 # ~/.zshrc - Quickshell Dots
 # Rutas relativas a $HOME para que funcione en cualquier equipo.
 
+# Binarios de usuario (fd/bat de Debian, lazygit, etc.)
+if [ -d "$HOME/.local/bin" ]; then
+    path=("$HOME/.local/bin" $path)
+fi
+
 # opencode (si está instalado en el perfil de usuario)
 if [ -d "$HOME/.opencode/bin" ]; then
     path=("$HOME/.opencode/bin" $path)
