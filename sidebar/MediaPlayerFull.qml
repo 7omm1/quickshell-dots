@@ -62,6 +62,10 @@ Item {
     property var    syncedLines:      []   // { time: segundos, text: "verso" }
     property string plainLyrics:      ""
     property int    currentLineIndex: -1
+    property real   karaokeProgress:  0    // 0..1 dentro del verso activo
+    // Desfase manual (s) por canción. Positivo = la letra va más tarde.
+    property real   lyricDelay:       0
+    property var    lyricDelays:      ({})
     property string lyricKey:         ""   // clave de la búsqueda en curso (descarta respuestas viejas)
     property int    lyricGen:         0    // generación: cada nueva búsqueda invalida las anteriores
     property int    lyricPending:     0    // peticiones HTTP activas
@@ -69,6 +73,10 @@ Item {
     property bool   gotLyricsResponse: false
     property string plainFallback:    ""
     property bool   lyricsEstimated:  false
+    property bool   lyricsAligned:    false
+    property bool   alignRunning:     false
+    property string alignStatus:      ""
+    property string alignError:       ""
     property int    acceptedPrio:     99   // prioridad del LRC ya aceptado (menor = mejor)
 
     implicitHeight: body.implicitHeight
@@ -140,11 +148,13 @@ Item {
     function updateKaraokeLine() {
         if (!root.showLyrics || root.syncedLines.length === 0) {
             root.currentLineIndex = -1
+            root.karaokeProgress = 0
             return
         }
+        const pos = root.position - root.lyricDelay
         let idx = -1
         for (let i = 0; i < root.syncedLines.length; i++) {
-            if (root.position + 0.25 >= root.syncedLines[i].time) idx = i
+            if (pos + 0.25 >= root.syncedLines[i].time) idx = i
             else break
         }
         if (idx !== root.currentLineIndex) {
@@ -152,9 +162,98 @@ Item {
             root.scrollToLine(idx)
             recenterTimer.restart()
         }
+        // Progreso continuo dentro de la línea actual: se usa para rellenar
+        // el texto de izquierda a derecha sin cortes.
+        if (idx >= 0) {
+            const line = root.syncedLines[idx]
+            const start = line.time
+            const next = idx + 1 < root.syncedLines.length ? root.syncedLines[idx + 1].time : 0
+            const gap = next > start ? next - start : (root.length > start ? root.length - start : 4)
+            const ws = line.words
+            if (ws && ws.length > 1) {
+                // LRC enriquecido: avance exacto por palabra.
+                let i = 0
+                while (i + 1 < ws.length && pos >= ws[i + 1].time) i++
+                const t0 = ws[i].time
+                const t1 = i + 1 < ws.length
+                    ? ws[i + 1].time
+                    : Math.max(t0 + 0.3, (ws[i].end || (start + gap)))
+                const c0 = ws[i].offset
+                const total = Math.max(1, (line.text || "").length)
+                const c1 = i + 1 < ws.length ? ws[i + 1].offset : total
+                const frac = Math.max(0, Math.min(1, (pos - t0) / Math.max(0.12, t1 - t0)))
+                root.karaokeProgress = Math.max(0, Math.min(1,
+                    (c0 + frac * Math.max(0, c1 - c0)) / total))
+            } else {
+                // Sin tiempos por palabra: no estires el relleno durante un
+                // silencio instrumental. Se estima la duración cantada por
+                // longitud del verso y se limita al hueco real hasta la
+                // siguiente línea (nunca dos líneas a la vez).
+                const txtLen = (line.text || "").length
+                const est = Math.min(gap, Math.max(1.4, txtLen * 0.12))
+                root.karaokeProgress = Math.max(0, Math.min(1,
+                    (pos - start) / Math.max(0.35, est)))
+            }
+        } else {
+            root.karaokeProgress = 0
+        }
     }
 
-    // Centra la línea actual animando el scroll (estilo Apple Music)
+    // Ajuste fino manual del desfase (positivo retrasa la letra). Se guarda
+    // por canción durante la sesión.
+    function nudgeLyricDelay(delta) {
+        const key = root.lyricKey || (root.displayTitle + "__" + root.displayArtist)
+        const d = Math.round((root.lyricDelay + delta) * 10) / 10
+        root.lyricDelay = d
+        const copy = Object.assign({}, root.lyricDelays)
+        if (d === 0) delete copy[key]
+        else copy[key] = d
+        root.lyricDelays = copy
+        root.updateKaraokeLine()
+    }
+
+    function currentLrcText() {
+        const out = []
+        for (let i = 0; i < root.syncedLines.length; i++) {
+            const l = root.syncedLines[i]
+            const t = Math.max(0, l.time)
+            const m = Math.floor(t / 60)
+            const s = t - m * 60
+            const ss = (s < 10 ? "0" : "") + s.toFixed(2)
+            out.push("[" + (m < 10 ? "0" : "") + m + ":" + ss + "]" + l.text)
+        }
+        return out.join("\n")
+    }
+
+    // Alineación real con WhisperX: descarga el audio de la pista, transcribe
+    // para detectar el desfase y ajusta palabra por palabra la letra conocida.
+    function startAlignment() {
+        if (root.alignRunning || root.syncedLines.length === 0) return
+        const md = (root.player && root.player.metadata) ? root.player.metadata : ({})
+        let url = md["xesam:url"] || ""
+        if (Array.isArray(url)) url = url[0] || ""
+        if (url === "") {
+            root.alignStatus = "Esta pista no expone una URL de audio (¿Spotify?)"
+            alignMsgTimer.restart()
+            return
+        }
+        const py = "/home/tom/.local/share/quickshell-lyrics/profile/bin/python"
+        const script = "/home/tom/.config/quickshell/scripts/align_lyrics.py"
+        root.alignRunning = true
+        root.alignError = ""
+        root.alignStatus = "Preparando alineación…"
+        alignProc.targetKey = root.lyricKey
+        alignProc.command = [py, script,
+            "--title", root.trackInfo.title,
+            "--artist", (root.trackInfo.artist === "—" ? "" : root.trackInfo.artist),
+            "--duration", String(Math.round(root.length || 0)),
+            "--url", url,
+            "--lrc-text", root.currentLrcText(),
+            "--model", "base"]
+        alignProc.running = true
+    }
+
+    // Mantiene el verso activo a ~35 % desde la parte superior de la pantalla
     function scrollToLine(idx) {
         if (idx < 0) return
         Qt.callLater(function() {
@@ -170,7 +269,7 @@ Item {
                 return
             }
             const maxY = Math.max(0, karaokeList.contentHeight - karaokeList.height)
-            const target = Math.max(0, Math.min(maxY, item.y - (karaokeList.height - item.height) / 2))
+            const target = Math.max(0, Math.min(maxY, item.y + item.height / 2 - karaokeList.height * 0.35))
             lyricsScrollAnim.stop()
             lyricsScrollAnim.to = target
             lyricsScrollAnim.start()
@@ -181,14 +280,14 @@ Item {
         id: lyricsScrollAnim
         target: karaokeList
         property: "contentY"
-        duration: 420
-        easing.type: Easing.OutCubic
+        duration: 620
+        easing.type: Easing.InOutCubic
     }
 
     // Re-centra la línea actual cuando termina de crecer (el alto cambia durante la animación)
     Timer {
         id: recenterTimer
-        interval: 300
+        interval: 420
         onTriggered: root.scrollToLine(root.currentLineIndex)
     }
 
@@ -203,30 +302,60 @@ Item {
             .trim()
     }
 
+    function lrcTsToSec(min, sec, frac) {
+        return (parseInt(min) || 0) * 60 + (parseInt(sec) || 0) + (frac ? parseFloat("0." + frac) : 0)
+    }
+
     function parseLrc(lrcText) {
         const lines = lrcText.split(/\r?\n/)
-        let parsed = []
+        const parsed = []
+        // Ajuste global estándar del formato LRC: [offset:+/- milisegundos]
+        let globalOffset = 0
+        const offMatch = lrcText.match(/\[offset:\s*([+-]?\d+)\s*\]/i)
+        if (offMatch) globalOffset = (parseInt(offMatch[1]) || 0) / 1000
+
         const timeRe = /\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g
+        const wordRe = /<(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?>/g
         for (let i = 0; i < lines.length; i++) {
             const line = lines[i]
             const times = []
             let m
             timeRe.lastIndex = 0
-            while ((m = timeRe.exec(line)) !== null) {
-                const min = parseInt(m[1]) || 0
-                const sec = parseInt(m[2]) || 0
-                const ms  = m[3] ? parseFloat("0." + m[3]) : 0
-                times.push(min * 60 + sec + ms)
+            while ((m = timeRe.exec(line)) !== null)
+                times.push(lrcTsToSec(m[1], m[2], m[3]) + globalOffset)
+
+            // Quita los [..] y conserva los <mm:ss.xx>, que en el LRC
+            // enriquecido marcan el inicio de cada palabra. Guardamos el
+            // desplazamiento en caracteres para rellenar con precisión.
+            const body = line.replace(/\[[^\]]*\]/g, "")
+            let raw = ""
+            const words = []
+            let last = 0
+            let wm
+            wordRe.lastIndex = 0
+            while ((wm = wordRe.exec(body)) !== null) {
+                raw += body.slice(last, wm.index)
+                words.push({ offset: raw.length,
+                             time: lrcTsToSec(wm[1], wm[2], wm[3]) + globalOffset })
+                last = wordRe.lastIndex
             }
-            // Quita timestamps [..] y marcas de palabra <..> que a veces vienen en el LRC
-            const txt = line.replace(/\[[^\]]*\]/g, "").replace(/<[^>]*>/g, "").trim()
+            raw += body.slice(last)
+            const lead = raw.length - raw.replace(/^\s+/, "").length
+            const txt = raw.trim()
+            if (lead > 0) {
+                for (let k = 0; k < words.length; k++)
+                    words[k].offset = Math.max(0, words[k].offset - lead)
+            }
             if (txt === "" || times.length === 0) continue
             // Descarta créditos que algunos proveedores meten como si fueran letra
             if (/^[℗©]/.test(txt)) continue
             if (/^(lyrics|composed|produced|arranged|written|mixed|mastered|recorded|performed|vocals|music|words|op|sp)\s*(by)?\s*[:：]/i.test(txt)) continue
             if (/^(作词|作曲|编曲|制作人|混音|母带|和声|录音|监制|出品|发行)\s*[:：]/.test(txt)) continue
-            for (let j = 0; j < times.length; j++)
-                parsed.push({ time: times[j], text: txt })
+            for (let j = 0; j < times.length; j++) {
+                const entry = { time: times[j], text: txt }
+                if (words.length > 1) entry.words = words
+                parsed.push(entry)
+            }
         }
         parsed.sort((a, b) => a.time - b.time)
         return parsed
@@ -250,7 +379,11 @@ Item {
         }
         if (lines.length === 0) return []
 
-        const total = duration > 0 ? duration : lines.length * 3.2
+        let total = duration > 0 ? duration : lines.length * 3.2
+        // Si la duración recibida es imposible para la cantidad de versos
+        // (p. ej. milisegundos leídos como segundos), usa la estimación por
+        // longitud de frase en vez de comprimir toda la letra en segundos.
+        if (total < lines.length * 0.9) total = lines.length * 3.2
         const start = Math.min(4, total * 0.06)
         const end = Math.max(start + 1, total - Math.min(4, total * 0.06))
         const usable = end - start
@@ -279,8 +412,12 @@ Item {
         root.plainLyrics      = "Buscando letra sincronizada..."
         root.plainFallback    = ""
         root.lyricsEstimated  = false
+        root.lyricsAligned    = false
         root.currentLineIndex = -1
         root.isLoadingLrc     = true
+        root.alignStatus      = ""
+        root.alignError       = ""
+        if (alignProc.running) alignProc.running = false
         root.lyricsDone       = false
         root.gotLyricsResponse = false
         root.lyricPending     = 0
@@ -324,6 +461,8 @@ Item {
 
         root.lyricKey = root.displayTitle + "__" + root.displayArtist
         root.lastFetchedKey = root.lyricKey
+        // Recupera el desfase manual que ya tuviera esta canción.
+        root.lyricDelay = root.lyricDelays[root.lyricKey] || 0
         root.isLoadingLrc = true
         for (let i = 0; i < reqs.length; i++) root.launchLyricReq(reqs[i])
     }
@@ -411,11 +550,21 @@ Item {
             if (arr[i] && arr[i].syncedLyrics && arr[i].syncedLyrics.trim() !== "") cands.push(arr[i])
         if (cands.length === 0) return []
         const dur = root.length || 0
-        let best = cands[0], bestScore = 1e9
-        for (let i = 0; i < cands.length; i++) {
-            const d = cands[i].duration || 0
+        const tol = Math.max(5, dur * 0.03)
+        // Descarta versiones distintas (directo, remix, video con intro…):
+        // una letra con otra duración casi nunca cuadra con la voz.
+        let pool = cands
+        if (dur > 0) {
+            pool = cands.filter(function(c) {
+                return !(c.duration > 0) || Math.abs(c.duration - dur) <= tol
+            })
+            if (pool.length === 0) return []
+        }
+        let best = pool[0], bestScore = 1e9
+        for (let i = 0; i < pool.length; i++) {
+            const d = pool[i].duration || 0
             const score = (dur > 0 && d > 0) ? Math.abs(d - dur) : 0
-            if (score < bestScore) { bestScore = score; best = cands[i] }
+            if (score < bestScore) { bestScore = score; best = pool[i] }
         }
         return root.dropHeaderLines(root.parseLrc(best.syncedLyrics))
     }
@@ -429,8 +578,38 @@ Item {
         return ""
     }
 
+    // Un LRC es utilizable si sus tiempos caben en la canción. Uno que
+    // termina en los primeros segundos hace que el karaoke salte al final.
+    function lrcPlausible(parsed) {
+        if (!parsed || parsed.length === 0) return false
+        if (parsed.length === 1) return true
+        const dur = root.length || 0
+        const first = parsed[0].time
+        const last = parsed[parsed.length - 1].time
+        if (!isFinite(first) || !isFinite(last) || last < first) return false
+        if (dur > 45) {
+            if (last < dur * 0.20) return false
+            if (first > dur * 0.85) return false
+        }
+        return true
+    }
+
+    // Validación extra para el JSON de WhisperX: ordenado y con una duración
+    // coherente con la pista.
+    function alignedPlausible(lines) {
+        if (!Array.isArray(lines) || lines.length === 0) return false
+        for (let i = 0; i < lines.length; i++) {
+            if (!lines[i] || !isFinite(lines[i].time)) return false
+            if (i > 0 && lines[i].time < lines[i - 1].time - 0.01) return false
+        }
+        return root.lrcPlausible(lines)
+    }
+
     function acceptSynced(parsed, prio) {
         if (parsed.length === 0 || root.lyricsDone) return
+        // LRC de otra versión o truncado: se ignora y se deja que respondan
+        // las demás fuentes (o la letra plana como último recurso).
+        if (!root.lrcPlausible(parsed)) return
         // Si ya se aceptó un LRC mejor colocado no hay nada que mejorar
         if (prio >= root.acceptedPrio) { root.lyricsDone = true; root.stopAllLyricReqs(); return }
         root.acceptedPrio = prio
@@ -485,11 +664,26 @@ Item {
                 if (plain !== "") root.plainFallback = plain
             }
         } else if (pkind === "qq-search") {
-            // La búsqueda da el songmid; con él se pide el LRC en un slot libre
+            // La búsqueda da el songmid; con él se pide el LRC en un slot libre.
+            // Se elige el resultado cuya duración (interval) coincide con la
+            // pista, para no traer la letra de otra versión.
             let mid = ""
             try {
                 const list = data && data.data && data.data.song && data.data.song.list
-                if (list && list.length > 0) mid = list[0].songmid || ""
+                if (list && list.length > 0) {
+                    const dur = root.length || 0
+                    let best = null, bestDiff = 1e9
+                    for (let i = 0; i < list.length; i++) {
+                        const d = parseFloat(list[i].interval) || 0
+                        const diff = (dur > 0 && d > 0) ? Math.abs(d - dur) : 0
+                        if (diff < bestDiff) { bestDiff = diff; best = list[i] }
+                    }
+                    if (best) {
+                        const d = parseFloat(best.interval) || 0
+                        if (dur <= 0 || d <= 0 || bestDiff <= Math.max(6, dur * 0.04))
+                            mid = best.songmid || ""
+                    }
+                }
             } catch (e) { mid = "" }
             if (mid !== "" && !root.lyricsDone)
                 root.launchLyricReq({ prio: 6, kind: "qq-lyric",
@@ -521,14 +715,100 @@ Item {
         }
     }
 
+    // Alineación real (WhisperX) en segundo plano. El script escribe el JSON
+    // por stdout y el progreso por stderr con prefijos STATUS:/ERROR:.
+    Process {
+        id: alignProc
+        property string targetKey: ""
+        stdout: StdioCollector {
+            id: alignOut
+            waitForEnd: true
+        }
+        stderr: SplitParser {
+            onRead: (line) => {
+                if (!line) return
+                if (alignProc.targetKey !== root.lyricKey) return
+                if (line.indexOf("ERROR:") === 0) root.alignError = line.substring(6)
+                else if (line.indexOf("STATUS:") === 0) root.alignStatus = line.substring(7)
+            }
+        }
+        onExited: (exitCode, exitStatus) => {
+            root.alignRunning = false
+            if (alignProc.targetKey !== root.lyricKey) return
+            if (exitCode !== 0) {
+                root.alignStatus = root.alignError !== "" ? root.alignError
+                                                          : "No se pudo alinear la letra"
+                alignMsgTimer.restart()
+                return
+            }
+            try {
+                const raw = String(alignOut.text || "")
+                const marker = "__ALIGN_JSON__"
+                const at = raw.lastIndexOf(marker)
+                if (at < 0) throw new Error("sin JSON")
+                const data = JSON.parse(raw.substring(at + marker.length))
+                if (!data || !data.ok || !Array.isArray(data.lines)
+                        || data.lines.length === 0)
+                    throw new Error("respuesta vacía")
+                if (!root.alignedPlausible(data.lines)) {
+                    root.alignStatus = "La alineación no cuadra con esta pista; se mantiene la letra actual"
+                    alignMsgTimer.restart()
+                    return
+                }
+                root.syncedLines = data.lines
+                root.lyricsEstimated = false
+                root.lyricsAligned = true
+                root.lyricsDone = true
+                root.isLoadingLrc = false
+                root.stopAllLyricReqs()
+                root.lyricDelay = 0
+                const copy = Object.assign({}, root.lyricDelays)
+                delete copy[root.lyricKey]
+                root.lyricDelays = copy
+                root.currentLineIndex = -1
+                root.updateKaraokeLine()
+                root.alignStatus = "Letra alineada con la voz"
+                alignMsgTimer.restart()
+            } catch (e) {
+                root.alignStatus = "No se pudo leer la alineación"
+                alignMsgTimer.restart()
+            }
+        }
+    }
+
+    Timer {
+        id: alignMsgTimer
+        interval: 8000
+        onTriggered: if (!root.alignRunning) root.alignStatus = ""
+    }
+
+    // Si la descarga o el modelo se quedan colgados, libera el proceso.
+    Timer {
+        id: alignTimeout
+        interval: 900000
+        running: root.alignRunning
+        onTriggered: {
+            if (alignProc.running) {
+                alignProc.running = false
+                root.alignRunning = false
+                root.alignStatus = "La alineación tardó demasiado; inténtalo de nuevo"
+                alignMsgTimer.restart()
+            }
+        }
+    }
+
     ColumnLayout {
         id: body
-        anchors { left: parent.left; right: parent.right }
+        anchors.fill: parent
         spacing: 14
-        // Cuando el karaoke está abierto, este contenido se reemplaza por completo
-        opacity: root.showLyrics ? 0.0 : 1.0
-        visible: opacity > 0.01
-        Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+        // El reproductor queda detrás del karaoke como fondo desenfocado
+        // (cristal esmerilado). Se desactiva para no capturar clics.
+        enabled: !root.showLyrics
+        layer.enabled: root.showLyrics
+        layer.effect: FastBlur {
+            radius: 56
+            transparentBorder: true
+        }
 
         // ── 1. CARÁTULA + TÍTULO + ARTISTA + BARRA + CONTROLES (vertical) ──
         ColumnLayout {
@@ -759,69 +1039,233 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         scale: root.showLyrics ? 1.0 : 0.96
         Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        color: Theme.bgCard
-        radius: Theme.radiusMd
+        // Velo neutro mínimo sobre el fondo desenfocado para legibilidad
+        color: Qt.rgba(0, 0, 0, 0.18)
         clip: true
 
         ListView {
             id: karaokeList
             visible: root.syncedLines.length > 0
-            anchors { fill: parent; topMargin: 44; leftMargin: 12; rightMargin: 12; bottomMargin: 12 }
+            anchors.fill: parent
+            anchors.leftMargin: 32
+            anchors.rightMargin: 32
             model: root.syncedLines
-            spacing: 10
+            spacing: 0
             clip: true
+            boundsBehavior: Flickable.StopAtBounds
             onCountChanged: root.scrollToLine(root.currentLineIndex)
             onMovementStarted: lyricsScrollAnim.stop()
 
+            // Máscara vertical: las letras aparecen/desaparecen difuminadas
+            // en los extremos superior e inferior del lienzo.
+            layer.enabled: true
+            layer.effect: OpacityMask {
+                maskSource: Rectangle {
+                    width: karaokeList.width
+                    height: karaokeList.height
+                    gradient: Gradient {
+                        GradientStop { position: 0.0;  color: "#00000000" }
+                        GradientStop { position: 0.18; color: "#FF000000" }
+                        GradientStop { position: 0.82; color: "#FF000000" }
+                        GradientStop { position: 1.0;  color: "#00000000" }
+                    }
+                }
+            }
+
+            // Espacio superior/inferior para poder colocar el verso activo
+            // siempre al 35 % de la altura, incluso en la primera/última línea.
+            header: Item {
+                width: karaokeList.width
+                height: karaokeList.height * 0.35
+            }
+            footer: Item {
+                width: karaokeList.width
+                height: karaokeList.height * 0.65
+            }
+
             delegate: Item {
+                id: lineRoot
                 required property var modelData
                 required property int index
                 readonly property bool isCurrent: index === root.currentLineIndex
-                readonly property bool isPast:    index < root.currentLineIndex
-                readonly property bool isLong:    modelData.text.length > 64
-
-                width: karaokeList.width
-                height: lineTxt.implicitHeight + 16
-
-                // El alto cambia suave cuando la línea crece (párrafos re-wrapeados)
-                Behavior on height { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-
-                // Las frases de arriba y abajo se ven desenfocadas
-                layer.enabled: !isCurrent
-                layer.effect: GaussianBlur {
-                    radius: 5
-                    samples: 11
-                    transparentBorder: true
+                // clamp(1.75rem, 4.5vw, 2.4rem) ≈ 28px … 38px
+                readonly property real fontSize: Math.max(28, Math.min(38, karaokeList.width * 0.045))
+                readonly property real rowHeight: Math.ceil(metrics.height * 1.25)
+                // Envolvemos el texto manualmente para poder revelar el relleno
+                // fila visual por fila (y no dos renglones a la vez).
+                readonly property var wrappedLines: lineRoot.wrapText(lineRoot.modelData.text)
+                readonly property var lineWidths: {
+                    const fh = metrics.height // dependencia del tamaño de fuente
+                    const lines = lineRoot.wrappedLines
+                    const widths = []
+                    let total = 0
+                    for (let i = 0; i < lines.length; i++) {
+                        const w = Math.max(1, metrics.advanceWidth(lines[i]))
+                        widths.push(w)
+                        total += w
+                    }
+                    return { widths: widths, total: Math.max(1, total) }
                 }
 
-                Text {
-                    id: lineTxt
+                FontMetrics {
+                    id: metrics
+                    font.family: "Inter"
+                    font.weight: Font.Bold
+                    font.pixelSize: lineRoot.fontSize
+                }
+
+                function wrapText(raw) {
+                    const maxW = Math.max(1, lineRoot.width)
+                    const fh = metrics.height // dependencia del tamaño de fuente
+                    const words = String(raw || "").split(/\s+/).filter(w => w.length > 0)
+                    if (words.length === 0) return [""]
+
+                    const out = []
+                    let cur = ""
+                    for (let i = 0; i < words.length; i++) {
+                        const word = words[i]
+                        const cand = cur === "" ? word : cur + " " + word
+                        if (metrics.advanceWidth(cand) <= maxW) {
+                            cur = cand
+                            continue
+                        }
+                        if (cur !== "") {
+                            out.push(cur)
+                            cur = ""
+                        }
+                        if (metrics.advanceWidth(word) <= maxW) {
+                            cur = word
+                            continue
+                        }
+                        // Palabra más ancha que el contenedor: corte por caracteres
+                        let chunk = ""
+                        for (let c = 0; c < word.length; c++) {
+                            const test = chunk + word.charAt(c)
+                            if (chunk === "" || metrics.advanceWidth(test) <= maxW)
+                                chunk = test
+                            else {
+                                out.push(chunk)
+                                chunk = word.charAt(c)
+                            }
+                        }
+                        if (chunk !== "") cur = chunk
+                    }
+                    if (cur !== "") out.push(cur)
+                    return out.length > 0 ? out : [""]
+                }
+
+                // Reparte el progreso entre las filas visuales según su ancho,
+                // de modo que primero se completa la fila de arriba y luego la
+                // de abajo, siguiendo el orden de lectura.
+                function revealFraction(row) {
+                    const widths = lineRoot.lineWidths.widths
+                    let before = 0
+                    for (let i = 0; i < row; i++) before += widths[i]
+                    const w = Math.max(1, widths[row] || 1)
+                    const revealed = root.karaokeProgress * lineRoot.lineWidths.total
+                    return Math.max(0, Math.min(1, (revealed - before) / w))
+                }
+
+                width: karaokeList.width
+                height: lineBody.height + 28   // separación vertical generosa entre versos
+
+                Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
+
+                Item {
+                    id: lineBody
                     width: parent.width
-                    anchors.verticalCenter: parent.verticalCenter
-                    text: modelData.text
-                    font.family: Theme.font
-                    // Párrafos largos crecen menos para que el re-wrapeo no sea tan brusco
-                    font.pixelSize: parent.isCurrent ? (parent.isLong ? 18 : 24) : 12
-                    font.bold: parent.isCurrent
-                    color: parent.isCurrent ? Theme.fg : (parent.isPast ? Theme.fgSubtle : Theme.fgMute)
-                    opacity: parent.isCurrent ? 1.0 : (parent.isPast ? 0.38 : 0.58)
-                    wrapMode: Text.WordWrap
-                    horizontalAlignment: Text.AlignHCenter
-                    Behavior on color { ColorAnimation { duration: 220 } }
-                    Behavior on font.pixelSize { NumberAnimation { duration: 240; easing.type: Easing.OutCubic } }
+                    height: rowsColumn.height
+                    // El crecimiento de la línea activa nace a la izquierda,
+                    // así nunca empuja el texto fuera del margen derecho.
+                    transformOrigin: Item.Left
+                    scale: lineRoot.isCurrent ? 1.03 : 1.0
+                    Behavior on scale {
+                        NumberAnimation {
+                            duration: 500
+                            easing.type: Easing.Bezier
+                            easing.bezierCurve: [0.22, 1, 0.36, 1]
+                        }
+                    }
 
-                    scale: parent.isCurrent ? 1.05 : 1.0
-                    Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack } }
-                    Behavior on opacity { NumberAnimation { duration: 220 } }
+                    Column {
+                        id: rowsColumn
+                        width: parent.width
+                        spacing: 0
 
-                    // Resplandor del secundario en la frase que se canta
-                    layer.enabled: isCurrent
-                    layer.effect: Glow {
-                        color: Theme.fg
-                        radius: 10
-                        samples: 21
-                        spread: 0.15
-                        transparentBorder: true
+                        Repeater {
+                            model: lineRoot.wrappedLines
+
+                            delegate: Item {
+                                id: visRow
+                                required property string modelData
+                                required property int index
+                                readonly property real rowReveal: lineRoot.isCurrent
+                                    ? lineRoot.revealFraction(index) * (lineRoot.lineWidths.widths[index] || 0)
+                                    : 0
+
+                                width: rowsColumn.width
+                                height: lineRoot.rowHeight
+
+                                // Texto base: verso pendiente o inactivo
+                                Text {
+                                    id: lineBase
+                                    width: parent.width
+                                    height: lineRoot.rowHeight
+                                    text: visRow.modelData
+                                    color: lineRoot.isCurrent ? Qt.rgba(1, 1, 1, 0.35)
+                                                              : Qt.rgba(1, 1, 1, 0.25)
+                                    font.family: "Inter"
+                                    font.weight: Font.Bold
+                                    font.pixelSize: lineRoot.fontSize
+                                    lineHeight: 1.25
+                                    lineHeightMode: Text.ProportionalHeight
+                                    wrapMode: Text.NoWrap
+                                    textFormat: Text.PlainText
+                                    horizontalAlignment: Text.AlignLeft
+                                    verticalAlignment: Text.AlignTop
+                                    transformOrigin: Item.Left
+                                    Behavior on color { ColorAnimation { duration: 400; easing.type: Easing.OutCubic } }
+                                }
+
+                                // Relleno karaoke de esta fila visual
+                                Item {
+                                    id: sungRow
+                                    width: Math.min(parent.width, Math.max(0, visRow.rowReveal))
+                                    height: parent.height
+                                    clip: true
+                                    opacity: lineRoot.isCurrent ? 1.0 : 0.0
+                                    visible: opacity > 0.01
+                                    Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.Linear } }
+                                    Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
+
+                                    Text {
+                                        width: visRow.width
+                                        height: lineRoot.rowHeight
+                                        text: visRow.modelData
+                                        color: "#FFFFFF"
+                                        font.family: "Inter"
+                                        font.weight: Font.Bold
+                                        font.pixelSize: lineRoot.fontSize
+                                        lineHeight: 1.25
+                                        lineHeightMode: Text.ProportionalHeight
+                                        wrapMode: Text.NoWrap
+                                        textFormat: Text.PlainText
+                                        horizontalAlignment: Text.AlignLeft
+                                        verticalAlignment: Text.AlignTop
+
+                                        // Brillo ambiental suave sólo en la parte ya cantada.
+                                        layer.enabled: true
+                                        layer.effect: Glow {
+                                            color: "#59FFFFFF"
+                                            radius: 16
+                                            samples: 25
+                                            spread: 0.18
+                                            transparentBorder: true
+                                        }
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -836,9 +1280,40 @@ Item {
             }
         }
 
+        // Indicador de espera: aparece cuando la música ya suena pero la
+        // primera línea de la letra todavía no ha empezado.
+        Item {
+            id: waitingDots
+            z: 5
+            visible: root.showLyrics && root.syncedLines.length > 0 && root.currentLineIndex < 0
+            anchors.left: parent.left
+            anchors.leftMargin: 32
+            anchors.top: parent.top
+            anchors.topMargin: Math.max(0, parent.height * 0.35 - height / 2)
+            width: dotsText.implicitWidth
+            height: dotsText.implicitHeight
+
+            Text {
+                id: dotsText
+                text: "•••"
+                color: Qt.rgba(1, 1, 1, 0.55)
+                font.family: "Inter"
+                font.weight: Font.Bold
+                font.pixelSize: 30
+                font.letterSpacing: 5
+
+                SequentialAnimation on opacity {
+                    running: waitingDots.visible
+                    loops: Animation.Infinite
+                    NumberAnimation { from: 0.25; to: 1.0; duration: 750; easing.type: Easing.InOutSine }
+                    NumberAnimation { from: 1.0; to: 0.25; duration: 750; easing.type: Easing.InOutSine }
+                }
+            }
+        }
+
         Flickable {
             visible: root.syncedLines.length === 0
-            anchors { fill: parent; topMargin: 44; leftMargin: 14; rightMargin: 14; bottomMargin: 14 }
+            anchors { fill: parent; topMargin: 44; leftMargin: 32; rightMargin: 32; bottomMargin: 32 }
             contentHeight: fallbackTxt.contentHeight
             clip: true
 
@@ -846,20 +1321,140 @@ Item {
                 id: fallbackTxt
                 width: parent.width
                 text: root.plainLyrics !== "" ? root.plainLyrics : "Reproduce una canción para cargar el Karaoke..."
-                color: Theme.fgDim
-                font.family: Theme.font
-                font.pixelSize: 12
+                color: Qt.rgba(1, 1, 1, 0.35)
+                font.family: "Inter"
+                font.weight: Font.Bold
+                font.pixelSize: 16
                 wrapMode: Text.WordWrap
-                horizontalAlignment: Text.AlignHCenter
-                lineHeight: 1.5
+                textFormat: Text.PlainText
+                horizontalAlignment: Text.AlignLeft
+                lineHeight: 1.25
+                lineHeightMode: Text.ProportionalHeight
+            }
+        }
+
+        // Estado de la alineación automática
+        Text {
+            visible: root.alignStatus !== ""
+            anchors { left: parent.left; bottom: parent.bottom; leftMargin: 12; bottomMargin: 40 }
+            width: parent.width - 24
+            text: root.alignStatus
+            color: "#B3FFFFFF"
+            font.family: "Inter"
+            font.pixelSize: 9
+            wrapMode: Text.WordWrap
+        }
+
+        // Ajuste fino del desfase de la letra (positivo = letra más tarde).
+        // Sirve para intros instrumentales o versiones con duración distinta.
+        Row {
+            id: delayRow
+            visible: root.syncedLines.length > 0
+            anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
+            spacing: 2
+            opacity: 0.85
+
+            Rectangle {
+                width: 24; height: 24; radius: 12
+                color: Qt.rgba(1, 1, 1, 0.10)
+                Text {
+                    anchors.centerIn: parent
+                    text: "−"
+                    color: "#D9FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 15
+                    font.bold: true
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.nudgeLyricDelay(-1.0)
+                }
+            }
+
+            Rectangle {
+                width: delayTxt.implicitWidth + 14
+                height: 24
+                radius: 12
+                color: Qt.rgba(1, 1, 1, 0.06)
+
+                Text {
+                    id: delayTxt
+                    anchors.centerIn: parent
+                    text: (root.lyricDelay > 0 ? "+" : "") + root.lyricDelay.toFixed(1) + " s"
+                    color: "#B3FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 10
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    acceptedButtons: Qt.NoButton
+                    onWheel: (wheel) => root.nudgeLyricDelay(wheel.angleDelta.y > 0 ? 0.5 : -0.5)
+                }
+            }
+
+            Rectangle {
+                width: 24; height: 24; radius: 12
+                color: Qt.rgba(1, 1, 1, 0.10)
+                Text {
+                    anchors.centerIn: parent
+                    text: "+"
+                    color: "#D9FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 15
+                    font.bold: true
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.nudgeLyricDelay(1.0)
+                }
+            }
+
+            Item { width: 6; height: 1 }
+
+            // Alineación real con WhisperX
+            Rectangle {
+                width: alignLabel.implicitWidth + 16
+                height: 24
+                radius: 12
+                color: root.alignRunning ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(1, 1, 1, 0.10)
+
+                Text {
+                    id: alignLabel
+                    anchors.centerIn: parent
+                    text: root.alignRunning ? "Alineando…" : "Alinear"
+                    color: root.alignRunning ? "#80FFFFFF" : "#D9FFFFFF"
+                    font.family: "Inter"
+                    font.pixelSize: 10
+                }
+
+                MouseArea {
+                    anchors.fill: parent
+                    enabled: !root.alignRunning
+                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
+                    onClicked: root.startAlignment()
+                }
             }
         }
 
         // Aviso: la letra es plana y los tiempos se repartieron por duración
         Text {
-            visible: root.lyricsEstimated && root.syncedLines.length > 0
+            visible: root.lyricsEstimated && !root.lyricsAligned && root.syncedLines.length > 0
             anchors { bottom: parent.bottom; right: parent.right; margins: 10 }
             text: "Sincronía aproximada"
+            color: Theme.fgMute
+            font.family: Theme.font
+            font.pixelSize: 9
+            opacity: 0.7
+        }
+
+        // Sello de letra alineada con la voz
+        Text {
+            visible: root.lyricsAligned && root.syncedLines.length > 0
+            anchors { bottom: parent.bottom; right: parent.right; margins: 10 }
+            text: "Alineada con la voz"
             color: Theme.fgMute
             font.family: Theme.font
             font.pixelSize: 9
