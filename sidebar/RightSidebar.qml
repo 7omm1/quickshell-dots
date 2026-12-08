@@ -239,7 +239,7 @@ Scope {
                                         SquareBtn {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 68
-                                            icon: "󰑮"; label: "Transmitir"; ink: Theme.rose
+                                            icon: "󰑮"; label: "Pantalla"; ink: Theme.rose
                                             active: UIState.toolDialog === "cast"
                                             onAct: UIState.toggleTool("cast")
                                         }

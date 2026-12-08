@@ -27,7 +27,7 @@ ColumnLayout {
     function startCast() {
         if (busy) return
         busy = true
-        message = "Preparando la transmisión…"
+        message = "Abriendo el buscador de pantallas…"
         action.command = ["bash", helper, "start"]
         action.running = true
     }
@@ -43,7 +43,7 @@ ColumnLayout {
     function prepareSystem() {
         if (busy) return
         busy = true
-        message = "Habilitando Avahi y servicios de red…"
+        message = "Instalando dependencias y preparando el descubrimiento…"
         action.command = ["bash", helper, "prepare"]
         action.running = true
     }
@@ -100,9 +100,11 @@ ColumnLayout {
             const txt = (actionOut.text || "").trim()
             if (code === 0) {
                 if (txt.indexOf("STARTED") >= 0)
-                    root.message = "Buscando pantallas cercanas…"
+                    root.message = "Buscador abierto. Elige tu TV o dispositivo en GNOME Network Displays."
                 else if (txt.indexOf("STOPPED") >= 0)
                     root.message = "Transmisión detenida"
+                else if (txt.indexOf("READY_WITHOUT_AVAHI") >= 0)
+                    root.message = "Avahi no está activo. Miracast puede funcionar con Wi-Fi Direct; Chromecast necesita descubrimiento en la misma Wi-Fi."
                 else if (txt.indexOf("READY") >= 0)
                     root.message = "Servicios listos. Vuelve a pulsar para buscar pantallas."
                 else
@@ -111,7 +113,7 @@ ColumnLayout {
                 if (txt.indexOf("NEED_AVAHI") >= 0)
                     root.message = "Falta Avahi. Pulsa «Preparar sistema» y acepta la autenticación."
                 else if (txt.indexOf("MISSING") >= 0)
-                    root.message = "No se pudo instalar gnome-network-displays."
+                    root.message = "No se pudo instalar gnome-network-displays. Revisa la autenticación del sistema e inténtalo otra vez."
                 else
                     root.message = txt !== "" ? txt : "No se pudo iniciar la transmisión"
             }
@@ -194,8 +196,8 @@ ColumnLayout {
         Layout.fillWidth: true
         icon: root.casting ? "󰓛" : "󰑮"
         label: root.busy ? "Preparando…"
-            : (root.casting ? "Detener transmisión"
-            : (root.available && root.avahi ? "Buscar pantallas" : "Preparar y buscar"))
+            : (root.casting ? "Cerrar buscador"
+            : (root.available ? "Buscar TV o dispositivo" : "Instalar y buscar"))
         ink: root.casting ? Theme.rose : Theme.foam
         active: root.casting
         onAct: root.casting ? root.stopCast() : root.startCast()
@@ -208,6 +210,15 @@ ColumnLayout {
         label: root.busy ? "Preparando sistema…" : "Preparar sistema"
         ink: Theme.gold
         onAct: root.prepareSystem()
+    }
+
+    Text {
+        Layout.fillWidth: true
+        text: "Compatible con Miracast (Wi-Fi Direct) y Chromecast. En la TV activa Screen Mirroring / Wireless Display; para Chromecast, conecta ambos a la misma Wi-Fi. AirPlay no está soportado."
+        color: Theme.fgMute
+        font.family: Theme.font
+        font.pixelSize: 9
+        wrapMode: Text.WordWrap
     }
 
     Text {

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Miracast / Wi-Fi Display con gnome-network-displays.
+# Miracast / Chromecast con gnome-network-displays.
 #   status  Estado de dependencias y proceso.
-#   start   Arranca la búsqueda (prepara Avahi si hace falta).
+#   start   Abre el buscador de pantallas compatibles.
 #   stop    Detiene la transmisión.
 #   prepare Instala/habilita los servicios del sistema necesarios.
 set -u
@@ -69,12 +69,8 @@ start_cast() {
         exit 4
     fi
 
-    if ! prepare_system; then
-        echo "NEED_AVAHI"
-        notify "Falta el servicio Avahi. Pulsa «Preparar» para habilitarlo."
-        exit 3
-    fi
-
+    # Miracast descubre receptores por Wi-Fi Direct; Avahi no debe bloquearlo.
+    # Avahi ayuda con el descubrimiento Chromecast en la red local.
     nohup gnome-network-displays >/tmp/gnome-network-displays.log 2>&1 &
     echo "STARTED"
 }
@@ -88,7 +84,7 @@ case "${1:-status}" in
     status)  status ;;
     start)   start_cast ;;
     stop)    stop_cast ;;
-    prepare) prepare_system && echo "READY" || echo "NEED_AVAHI" ;;
+    prepare) prepare_system && echo "READY" || { echo "READY_WITHOUT_AVAHI"; exit 0; } ;;
     *)
         echo "uso: $0 {status|start|stop|prepare}" >&2
         exit 2
