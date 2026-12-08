@@ -3,6 +3,7 @@ import Quickshell
 import QtQuick
 
 Singleton {
+    readonly property double timestamp: clk.date.getTime()
     readonly property string time:     Qt.formatDateTime(clk.date, "HH:mm")
     readonly property string timeFull: Qt.formatDateTime(clk.date, "HH:mm:ss")
     readonly property string day:      Qt.locale("es_ES").dayName(clk.date.getDay(), Locale.LongFormat)

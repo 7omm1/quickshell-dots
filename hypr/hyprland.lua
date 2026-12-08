@@ -139,6 +139,9 @@ hl.config({
 	},
 
 	misc = {
+		-- Compone el escritorio desenfocado detrás de la superficie de bloqueo.
+		session_lock_xray = true,
+		session_lock_blur = true,
 		force_default_wallpaper = 0,
 		disable_hyprland_logo = true,
 		focus_on_activate = true,
@@ -173,9 +176,8 @@ end)
 hl.bind("SUPER + RETURN", hl.dsp.exec_cmd(terminal))
 hl.bind("SUPER + C", hl.dsp.window.close())
 hl.bind("SUPER + E", hl.dsp.exec_cmd(fileManager))
--- Bloqueo de sesión. SUPER + M es el atajo principal; SUPER + ALT + L queda
--- como alternativa (SUPER + L y SUPER + SHIFT + L ya se usan para foco y
--- redimensionar). También se puede invocar con `qs ipc call shell lock`.
+-- Quickshell solicita el bloqueo de sesión Wayland al compositor.
+-- SUPER + ALT + L y `qs ipc call shell lock` también lo activan.
 hl.bind("SUPER + M", hl.dsp.exec_cmd("qs ipc call shell lock"))
 hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd("qs ipc call shell lock"))
 hl.bind("SUPER + N", hl.dsp.exec_cmd(terminal .. " -e nvim"))
@@ -275,7 +277,6 @@ hl.window_rule({
 hl.layer_rule({ match = { namespace = "qs-bar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-leftsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-rightsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
-hl.layer_rule({ match = { namespace = "qs-lock" }, blur = true, ignore_alpha = 0.1 })
 hl.layer_rule({ match = { namespace = "qs-calendar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-battery-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-alert-panel" }, blur = true, ignore_alpha = 0.8, xray = true })

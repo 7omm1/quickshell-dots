@@ -19,6 +19,7 @@ Singleton {
     property bool authenticating: false
     property bool unlocking: false
     property int failCount: 0
+    property double lockedAt: 0
 
     // Si se desactiva, la música se queda en pausa después de desbloquear.
     property bool resumeOnUnlock: true
@@ -30,30 +31,19 @@ Singleton {
     readonly property string user: Quickshell.env("USER") || "user"
 
     function show() {
-        if (locked && !unlocking) return
-        unlockDelay.stop()
+        if (locked) return
         password = ""
         errorText = ""
         authenticating = false
         unlocking = false
+        lockedAt = Date.now()
         locked = true
         UIState.closeAll()
         pauseMedia()
     }
 
-    function hide() {
-        unlockDelay.stop()
-        if (pam.active) pam.abort()
-        locked = false
-        password = ""
-        errorText = ""
-        authenticating = false
-        unlocking = false
-        resumeMedia()
-    }
-
     function attempt() {
-        if (authenticating || unlocking) return
+        if (!locked || authenticating || unlocking) return
         if (password.length === 0) {
             errorText = "Introduce tu contraseña"
             return
@@ -101,8 +91,12 @@ Singleton {
     // retirar la capa de bloqueo, para que el desbloqueo no sea un corte seco.
     Timer {
         id: unlockDelay
-        interval: 460
-        onTriggered: root.hide()
+        interval: 500
+        onTriggered: {
+            root.locked = false
+            root.unlocking = false
+            root.resumeMedia()
+        }
     }
 
     PamContext {

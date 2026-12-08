@@ -1,156 +1,112 @@
 import QtQuick
 import QtQuick.Layouts
-import Qt5Compat.GraphicalEffects
 import "../services"
 
-// Tarjeta de información usada por la pantalla de bloqueo. Es deliberadamente
-// compacta: icono/carátula + etiqueta + valor + detalle y, opcionalmente, una
-// barra de progreso animada (batería, CPU...).
 Rectangle {
-    id: root
+    id: capsule
 
-    property string icon: ""
-    property string label: ""
-    property string value: ""
+    required property string icon
+    required property string label
+    required property string value
     property string sub: ""
-    property string imageSource: ""
     property real progress: -1
-    property color accentColor: Theme.accent
-    readonly property bool artReady: art.status === Image.Ready && root.imageSource !== ""
+    property bool pulse: false
 
-    implicitHeight: 84
-    radius: 15
-    color: Theme.tintSoft
-    border.width: 1
+    implicitHeight: 64
+    radius: height / 2
+    color: Qt.alpha(Theme.primary, 0.82)
     border.color: Theme.borderCard
-    clip: true
 
-    // Tinte suave del acento en la esquina: da profundidad sin introducir
-    // colores ajenos a la paleta.
-    Rectangle {
+    RowLayout {
         anchors.fill: parent
-        radius: parent.radius
-        opacity: 0.10
-        gradient: Gradient {
-            orientation: Gradient.Horizontal
-            GradientStop { position: 0.0; color: root.accentColor }
-            GradientStop { position: 0.75; color: "transparent" }
-        }
-    }
+        anchors.margins: 10
+        spacing: 8
 
-    ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 11
-        spacing: 5
+        Item {
+            Layout.preferredWidth: 34
+            Layout.preferredHeight: 34
+            visible: capsule.width >= 125
 
-        RowLayout {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
-            spacing: 10
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: "transparent"
+                border.color: Theme.accent
+                visible: capsule.pulse
+                opacity: 0
 
-            Item {
-                Layout.alignment: Qt.AlignVCenter
-                implicitWidth: 38
-                implicitHeight: 38
-
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 11
-                    color: Qt.rgba(root.accentColor.r, root.accentColor.g,
-                                   root.accentColor.b, 0.14)
-                    border.width: 1
-                    border.color: Qt.rgba(root.accentColor.r, root.accentColor.g,
-                                          root.accentColor.b, 0.32)
-                    visible: !root.artReady
+                ParallelAnimation {
+                    running: capsule.pulse
+                    loops: Animation.Infinite
+                    NumberAnimation { target: halo; property: "scale"; from: 0.85; to: 1.32; duration: 1450; easing.type: Easing.OutCubic }
+                    NumberAnimation { target: halo; property: "opacity"; from: 0.65; to: 0; duration: 1450 }
                 }
+                id: halo
+            }
+
+            Rectangle {
+                anchors.fill: parent
+                radius: width / 2
+                color: Theme.accentSoft
 
                 Text {
                     anchors.centerIn: parent
-                    visible: !root.artReady
-                    text: root.icon
-                    color: root.accentColor
+                    text: capsule.icon
+                    color: Theme.accent
                     font.family: Theme.font
-                    font.pixelSize: 18
-                }
-
-                Image {
-                    id: art
-                    anchors.fill: parent
-                    source: root.imageSource
-                    fillMode: Image.PreserveAspectCrop
-                    asynchronous: true
-                    cache: true
-                    visible: false
-                }
-
-                Rectangle {
-                    id: artMask
-                    anchors.fill: parent
-                    radius: 11
-                    visible: false
-                }
-
-                OpacityMask {
-                    anchors.fill: parent
-                    source: art
-                    maskSource: artMask
-                    visible: root.artReady
-                }
-            }
-
-            ColumnLayout {
-                Layout.fillWidth: true
-                spacing: 1
-
-                Text {
-                    Layout.fillWidth: true
-                    text: root.label.toUpperCase()
-                    color: Theme.fgMute
-                    font.family: Theme.font
-                    font.pixelSize: 8
-                    font.letterSpacing: 0.6
-                    elide: Text.ElideRight
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: root.value
-                    color: Theme.fg
-                    font.family: Theme.font
-                    font.pixelSize: 13
-                    font.bold: true
-                    elide: Text.ElideRight
-                    maximumLineCount: 1
-                }
-
-                Text {
-                    Layout.fillWidth: true
-                    text: root.sub
-                    color: Theme.fgDim
-                    font.family: Theme.font
-                    font.pixelSize: 9
-                    elide: Text.ElideRight
-                    maximumLineCount: 1
-                    visible: root.sub !== ""
+                    font.pixelSize: 17
                 }
             }
         }
 
-        Rectangle {
+        ColumnLayout {
             Layout.fillWidth: true
-            Layout.preferredHeight: 3
-            radius: 1.5
-            color: Theme.track
-            visible: root.progress >= 0
+            Layout.minimumWidth: 0
+            spacing: 2
+
+            Text {
+                Layout.fillWidth: true
+                text: capsule.label
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: 10
+                elide: Text.ElideRight
+            }
+
+            Text {
+                Layout.fillWidth: true
+                text: capsule.value
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: 12
+                font.bold: true
+                elide: Text.ElideRight
+            }
+
+            Text {
+                Layout.fillWidth: true
+                visible: text !== ""
+                text: capsule.sub
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: 9
+                elide: Text.ElideRight
+            }
 
             Rectangle {
-                anchors.top: parent.top
-                anchors.bottom: parent.bottom
-                anchors.left: parent.left
-                width: parent.width * Math.max(0, Math.min(1, root.progress))
-                radius: parent.radius
-                color: root.accentColor
-                Behavior on width { NumberAnimation { duration: 450; easing.type: Easing.OutCubic } }
+                Layout.fillWidth: true
+                implicitHeight: 3
+                radius: 1.5
+                color: Theme.track
+                visible: capsule.progress >= 0
+
+                Rectangle {
+                    width: parent.width * Math.max(0, Math.min(1, capsule.progress))
+                    height: parent.height
+                    radius: 1.5
+                    color: Theme.accent
+                    Behavior on width { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
+                }
             }
         }
     }

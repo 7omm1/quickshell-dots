@@ -21,6 +21,25 @@ ShellRoot {
     VolumePanel {}
     LeftSidebar {}
     RightSidebar {}
+    // Conserva la solicitud antes de que la nueva superficie adopte el bloqueo.
+    PersistentProperties {
+        id: lockSession
+        reloadableId: "sessionLock"
+        property double lockedSince: 0
+
+        onReloaded: {
+            if (lockedSince > 0) {
+                LockState.lockedAt = lockedSince
+                LockState.locked = true
+            }
+        }
+    }
+    Connections {
+        target: LockState
+        function onLockedChanged() {
+            lockSession.lockedSince = LockState.locked ? LockState.lockedAt : 0
+        }
+    }
     LockScreen {}
     CaptureOverlay {}
     RecordWindow {}
@@ -66,7 +85,6 @@ ShellRoot {
         function stopRecord(): void { UIState.stopRecording() }
 
         function lock(): void { LockState.show() }
-        function unlock(): void { LockState.hide() }
         function logout(): void { UIState.logout() }
         function restartShell(): void { Quickshell.reload(true) }
 
