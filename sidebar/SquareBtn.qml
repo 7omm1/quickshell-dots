@@ -2,95 +2,68 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 
-// Botón cuadrado con cuerpo 3D. Solo icono + nombre: sin descripciones.
-// Se activa con un clic (TapHandler), nunca al pasar el mouse.
+// Opción plana para el right sidebar: sin volumen, sombra ni animación de botón.
 Item {
-    property real jellyX: 1
-    property real jellyY: 1
     id: root
     property string icon: ""
     property string label: ""
     property color ink: Theme.foam
     property bool active: false
     property real size: 78
-    readonly property real depth: 3
     signal act
 
     implicitWidth: size
     implicitHeight: size
-    transformOrigin: Item.Bottom
-
-    transform: Scale {
-        origin.x: root.width / 2
-        origin.y: root.height / 2
-        xScale: root.jellyX
-        yScale: root.jellyY
-    }
 
     HoverHandler {
         id: hover
         cursorShape: Qt.PointingHandCursor
     }
 
-    GummyMouseArea {
-        id: ma
+    Rectangle {
         anchors.fill: parent
-        onClicked: root.act()
+        radius: Theme.radiusMd
+        color: root.active ? Theme.accentSoft : (hover.hovered ? Theme.tintSoft : "transparent")
+        Behavior on color { ColorAnimation { duration: 140 } }
     }
 
-    // ── Canto inferior que da volumen ──
+    // Indicador lateral: el estado activo queda claro sin convertir la opción
+    // en una superficie elevada o en un botón convencional.
     Rectangle {
-        x: 0
-        y: root.depth
-        width: parent.width - root.depth
-        height: parent.height - root.depth
-        radius: Theme.radiusMd
-        color: Theme.shadow
+        anchors.left: parent.left
+        anchors.verticalCenter: parent.verticalCenter
+        width: 3
+        height: root.active ? 24 : 0
+        radius: 2
+        color: root.ink
+        Behavior on height { NumberAnimation { duration: 140; easing.type: Easing.OutCubic } }
     }
 
-    // ── Cara superior: se hunde al pulsar ──
-    Rectangle {
-        id: face
-        x: root.depth
-        y: 0
-        width: parent.width - root.depth
-        height: parent.height - root.depth
-        radius: Theme.radiusMd
+    ColumnLayout {
+        anchors.centerIn: parent
+        spacing: 6
 
-        transform: Translate {
-            x: ma.pressed ? -root.depth / 2 : 0
-            y: ma.pressed ? root.depth : 0
-            Behavior on x { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
-            Behavior on y { NumberAnimation { duration: 90; easing.type: Easing.OutCubic } }
+        Text {
+            text: root.icon
+            color: root.active || hover.hovered ? root.ink : Theme.fgMute
+            font.family: Theme.font
+            font.pixelSize: 21
+            Layout.alignment: Qt.AlignHCenter
         }
-
-        color: root.active
-            ? (hover.hovered ? Theme.tintStrong : Theme.tintActive)
-            : (hover.hovered ? Theme.tintHover : Theme.tint)
-        Behavior on color { ColorAnimation { duration: 130 } }
-
-        border.color: Theme.borderCard
-        border.width: 1
-
-        ColumnLayout {
-            anchors.centerIn: parent
-            spacing: 5
-
-            Text {
-                text: root.icon
-                color: root.active ? root.ink : Theme.fgMute
-                font.family: Theme.font
-                font.pixelSize: 21
-                Layout.alignment: Qt.AlignHCenter
-            }
-            Text {
-                text: root.label
-                color: root.active ? Theme.fg : Theme.fgMute
-                font.family: Theme.font
-                font.pixelSize: 10
-                font.bold: true
-                Layout.alignment: Qt.AlignHCenter
-            }
+        Text {
+            text: root.label
+            color: root.active ? Theme.fg : (hover.hovered ? Theme.fgDim : Theme.fgMute)
+            font.family: Theme.font
+            font.pixelSize: 10
+            font.weight: root.active ? Font.DemiBold : Font.Medium
+            Layout.alignment: Qt.AlignHCenter
+            horizontalAlignment: Text.AlignHCenter
+            elide: Text.ElideRight
         }
+    }
+
+    TapHandler {
+        acceptedButtons: Qt.LeftButton
+        onTapped: root.act()
     }
 }

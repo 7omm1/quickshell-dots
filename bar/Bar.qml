@@ -621,10 +621,9 @@ Scope {
                             id: clockPill
                             implicitWidth: clockContent.implicitWidth + 28
                             implicitHeight: 34
-                            radius: 17
-                            color: Theme.bgCard
-                            border.width: 1
-                            border.color: Theme.borderCard
+                            radius: 0
+                            color: "transparent"
+                            border.width: 0
                             anchors.centerIn: parent
 
                             transform: Scale {
@@ -737,7 +736,7 @@ Scope {
                                             }
 
                                             width: 24; height: 24; radius: 12
-                                            color: (taskMa.containsMouse || groupActive)
+                                            color: taskMa.containsMouse
                                                 ? Theme.bgCardHover
                                                 : "transparent"
 
