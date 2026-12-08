@@ -10,51 +10,24 @@ ColumnLayout {
     spacing: 6
 
     property bool available: false
-    property bool casting: false
+    property bool pickerOpen: false
     property bool avahi: false
-    property string avahiService: "unknown"
-    property bool nm: false
     property bool p2p: false
     property bool busy: false
     property string message: ""
 
-    readonly property string helper: Quickshell.env("HOME") + "/.config/quickshell/scripts/cast-helper.sh"
+    readonly property string helper: Quickshell.shellDir + "/scripts/cast-helper.sh"
 
     function refresh() {
         if (!statusProc.running) statusProc.running = true
     }
 
-    function startCast() {
+    function runAction(operation, pendingMessage) {
         if (busy) return
         busy = true
-        message = "Abriendo el buscador de pantallas…"
-        action.command = ["bash", helper, "start"]
+        message = pendingMessage
+        action.command = ["bash", helper, operation]
         action.running = true
-    }
-
-    function stopCast() {
-        if (busy) return
-        busy = true
-        message = "Deteniendo transmisión…"
-        action.command = ["bash", helper, "stop"]
-        action.running = true
-    }
-
-    function prepareSystem() {
-        if (busy) return
-        busy = true
-        message = "Instalando dependencias y preparando el descubrimiento…"
-        action.command = ["bash", helper, "prepare"]
-        action.running = true
-    }
-
-    Component.onCompleted: refresh()
-
-    Connections {
-        target: UIState
-        function onToolDialogChanged() {
-            if (UIState.toolDialog === "cast") root.refresh()
-        }
     }
 
     Timer {
@@ -76,13 +49,9 @@ ColumnLayout {
                     if (line.startsWith("AVAILABLE="))
                         root.available = line.slice(10) === "1"
                     else if (line.startsWith("RUNNING="))
-                        root.casting = line.slice(8) === "1"
+                        root.pickerOpen = line.slice(8) === "1"
                     else if (line.startsWith("AVAHI="))
                         root.avahi = line.slice(6) === "1"
-                    else if (line.startsWith("AVAHI_SERVICE="))
-                        root.avahiService = line.slice(14)
-                    else if (line.startsWith("NM="))
-                        root.nm = line.slice(3) === "1"
                     else if (line.startsWith("P2P="))
                         root.p2p = line.slice(4) === "1"
                 }
@@ -92,45 +61,27 @@ ColumnLayout {
 
     Process {
         id: action
-        command: ["bash", "-c", "true"]
         stdout: StdioCollector { id: actionOut }
+        stderr: StdioCollector {}
 
         onExited: function(code) {
             root.busy = false
-            const txt = (actionOut.text || "").trim()
-            if (code === 0) {
-                if (txt.indexOf("STARTED") >= 0)
-                    root.message = "Buscador abierto. Elige tu TV o dispositivo en GNOME Network Displays."
-                else if (txt.indexOf("STOPPED") >= 0)
-                    root.message = "Transmisión detenida"
-                else if (txt.indexOf("READY_WITHOUT_AVAHI") >= 0)
-                    root.message = "Avahi no está activo. Miracast puede funcionar con Wi-Fi Direct; Chromecast necesita descubrimiento en la misma Wi-Fi."
-                else if (txt.indexOf("READY") >= 0)
-                    root.message = "Servicios listos. Vuelve a pulsar para buscar pantallas."
-                else
-                    root.message = txt !== "" ? txt : "Listo"
-            } else {
-                if (txt.indexOf("NEED_AVAHI") >= 0)
-                    root.message = "Falta Avahi. Pulsa «Preparar sistema» y acepta la autenticación."
-                else if (txt.indexOf("MISSING") >= 0)
-                    root.message = "No se pudo instalar gnome-network-displays. Revisa la autenticación del sistema e inténtalo otra vez."
-                else
-                    root.message = txt !== "" ? txt : "No se pudo iniciar la transmisión"
+            const result = (actionOut.text || "").trim()
+            if (code !== 0) {
+                root.message = result || "No se pudo completar la operación."
+            } else if (result === "STARTED" || result === "STARTED_WITHOUT_AVAHI") {
+                root.message = "Elige tu TV en GNOME Network Displays. El selector de Hyprland te permitirá elegir qué pantalla compartir."
+                if (result === "STARTED_WITHOUT_AVAHI")
+                    root.message += " Activa Avahi con «Preparar» para buscar Chromecast."
+            } else if (result === "STOPPED") {
+                root.message = "Buscador cerrado."
+            } else if (result === "READY") {
+                root.message = "Todo listo. Pulsa «Buscar TV o dispositivo»."
+            } else if (result === "READY_WITHOUT_AVAHI") {
+                root.message = "La aplicación está instalada. Activa Avahi para buscar Chromecast."
             }
-            refreshTimer.restart()
+            root.refresh()
         }
-    }
-
-    Timer {
-        id: refreshTimer
-        interval: 900
-        onTriggered: { root.refresh(); compatTimer.start() }
-    }
-
-    Timer {
-        id: compatTimer
-        interval: 2500
-        onTriggered: root.refresh()
     }
 
     // ── Estado del sistema ──
@@ -163,8 +114,7 @@ ColumnLayout {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: root.avahi ? "Avahi activo (descubrimiento listo)"
-                        : (root.avahiService === "missing" ? "Avahi no instalado en el sistema" : "Avahi detenido")
+                    text: root.avahi ? "Avahi activo para Chromecast" : "Avahi inactivo"
                     color: Theme.fgMute
                     font.family: Theme.font
                     font.pixelSize: 9
@@ -182,7 +132,7 @@ ColumnLayout {
                 }
                 Text {
                     Layout.fillWidth: true
-                    text: root.p2p ? "Wi-Fi Direct (P2P) disponible" : "Sin adaptador Wi-Fi P2P"
+                    text: root.p2p ? "Wi-Fi Direct (P2P) disponible" : "Wi-Fi Direct no detectado"
                     color: Theme.fgMute
                     font.family: Theme.font
                     font.pixelSize: 9
@@ -194,27 +144,31 @@ ColumnLayout {
 
     MiniBtn {
         Layout.fillWidth: true
-        icon: root.casting ? "󰓛" : "󰑮"
+        icon: root.pickerOpen ? "󰓛" : "󰑮"
         label: root.busy ? "Preparando…"
-            : (root.casting ? "Cerrar buscador"
+            : (root.pickerOpen ? "Cerrar buscador"
             : (root.available ? "Buscar TV o dispositivo" : "Instalar y buscar"))
-        ink: root.casting ? Theme.rose : Theme.foam
-        active: root.casting
-        onAct: root.casting ? root.stopCast() : root.startCast()
+        ink: root.pickerOpen ? Theme.rose : Theme.foam
+        active: root.pickerOpen
+        onAct: root.pickerOpen
+            ? root.runAction("stop", "Cerrando el buscador…")
+            : root.runAction("start", root.available
+                ? "Abriendo el buscador de pantallas…"
+                : "Instalando GNOME Network Displays…")
     }
 
     MiniBtn {
         Layout.fillWidth: true
         visible: !root.available || !root.avahi
         icon: "󰒓"
-        label: root.busy ? "Preparando sistema…" : "Preparar sistema"
+        label: root.busy ? "Preparando sistema…" : "Preparar"
         ink: Theme.gold
-        onAct: root.prepareSystem()
+        onAct: root.runAction("prepare", "Instalando dependencias y activando Avahi…")
     }
 
     Text {
         Layout.fillWidth: true
-        text: "Compatible con Miracast (Wi-Fi Direct) y Chromecast. En la TV activa Screen Mirroring / Wireless Display; para Chromecast, conecta ambos a la misma Wi-Fi. AirPlay no está soportado."
+        text: "Para Chromecast, conecta ambos dispositivos a la misma red. Para Miracast, abre Screen Mirroring o Wireless Display en la TV."
         color: Theme.fgMute
         font.family: Theme.font
         font.pixelSize: 9

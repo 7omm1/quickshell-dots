@@ -54,11 +54,22 @@ pkg_install() {
 case "${1:-}" in
     cast)
         has gnome-network-displays && exit 0
-        if [ "$DISTRO" = "nixos" ]; then
-            nix_install nixpkgs#gnome-network-displays nixpkgs#avahi
-        else
-            pkg_install gnome-network-displays avahi
+        if has flatpak && flatpak info org.gnome.NetworkDisplays >/dev/null 2>&1; then
+            exit 0
         fi
+        case "$DISTRO" in
+            nixos)
+                nix_install nixpkgs#gnome-network-displays nixpkgs#avahi
+                ;;
+            arch|endeavouros|manjaro|cachyos|garuda)
+                pkg_install flatpak avahi &&
+                    flatpak install --user --noninteractive --assumeyes \
+                        https://flathub.org/repo/appstream/org.gnome.NetworkDisplays.flatpakref
+                ;;
+            *)
+                pkg_install gnome-network-displays avahi
+                ;;
+        esac
         ;;
     keyboard)
         has wvkbd-mobintl && exit 0

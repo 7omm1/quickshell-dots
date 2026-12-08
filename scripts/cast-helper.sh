@@ -1,82 +1,108 @@
 #!/usr/bin/env bash
-# Miracast / Chromecast con gnome-network-displays.
-#   status  Estado de dependencias y proceso.
-#   start   Abre el buscador de pantallas compatibles.
-#   stop    Detiene la transmisión.
-#   prepare Instala/habilita los servicios del sistema necesarios.
+# Abre el selector de receptores y gestiona su sesión desde Quickshell.
 set -u
 
-export LC_ALL=C
-has() { command -v "$1" >/dev/null 2>&1; }
+script_dir=$(dirname -- "${BASH_SOURCE[0]}")
+app_id=org.gnome.NetworkDisplays
+unit=quickshell-cast.service
 
-notify() {
-    has notify-send && notify-send "Transmitir" "$*" >/dev/null 2>&1 || true
+flatpak_installed() {
+    command -v flatpak >/dev/null && flatpak info "$app_id" >/dev/null 2>&1
 }
 
-avahi_running() { pgrep -x avahi-daemon >/dev/null 2>&1 || systemctl is-active --quiet avahi-daemon 2>/dev/null; }
+available() {
+    command -v gnome-network-displays >/dev/null || flatpak_installed
+}
 
-avahi_service() {
-    if ! has systemctl; then echo "unknown"; return; fi
-    if systemctl cat avahi-daemon.service >/dev/null 2>&1; then
-        if systemctl is-active --quiet avahi-daemon.service 2>/dev/null; then echo "active"; else echo "inactive"; fi
-    else
-        echo "missing"
-    fi
+avahi_running() {
+    systemctl is-active --quiet avahi-daemon.service
+}
+
+running() {
+    systemctl --user is-active --quiet "$unit"
 }
 
 status() {
-    echo "AVAILABLE=$(has gnome-network-displays && echo 1 || echo 0)"
-    echo "RUNNING=$(pgrep -f '[g]nome-network-displays' >/dev/null 2>&1 && echo 1 || echo 0)"
-    echo "AVAHI=$(avahi_running && echo 1 || echo 0)"
-    echo "AVAHI_SERVICE=$(avahi_service)"
-    echo "NM=$(systemctl is-active --quiet NetworkManager 2>/dev/null && echo 1 || echo 0)"
-    echo "P2P=$(nmcli device status 2>/dev/null | grep -q 'wifi-p2p' && echo 1 || echo 0)"
+    printf 'AVAILABLE=%s\n' "$(available && echo 1 || echo 0)"
+    printf 'RUNNING=%s\n' "$(running && echo 1 || echo 0)"
+    printf 'AVAHI=%s\n' "$(avahi_running && echo 1 || echo 0)"
+    printf 'P2P=%s\n' "$(LC_ALL=C nmcli -t -f TYPE device status 2>/dev/null | grep -qx 'wifi-p2p' && echo 1 || echo 0)"
 }
 
-prepare_system() {
-    if ! has gnome-network-displays; then
-        bash "$HOME/.config/quickshell/scripts/ensure-tools.sh" cast || true
+prepare() {
+    if ! available && ! bash "$script_dir/ensure-tools.sh" cast >&2; then
+        echo "Falló la instalación de GNOME Network Displays. Revisa la autenticación y la conexión a Internet."
+        return 1
+    fi
+    if ! available; then
+        echo "GNOME Network Displays no aparece instalado."
+        return 1
+    fi
+    if ! avahi_running && command -v pkexec >/dev/null &&
+        systemctl cat avahi-daemon.service >/dev/null 2>&1; then
+        pkexec systemctl enable --now avahi-daemon.service >&2
     fi
     if avahi_running; then
-        return 0
+        echo "READY"
+    else
+        echo "READY_WITHOUT_AVAHI"
     fi
-
-    # NixOS sin el módulo de Avahi: habilitar servicios del sistema.
-    if [ "$(avahi_service)" = "missing" ] && [ -f /etc/NIXOS ] && has pkexec; then
-        notify "Preparando CUPS y Avahi; acepta el diálogo de autenticación."
-        pkexec bash "$HOME/.config/quickshell/scripts/setup-system-services.sh" \
-            "$HOME/.config/quickshell" || true
-    fi
-
-    if ! avahi_running; then
-        if [ "$(avahi_service)" = "active" ] || [ "$(avahi_service)" = "inactive" ]; then
-            if has pkexec; then
-                pkexec systemctl enable --now avahi-daemon.service >/dev/null 2>&1 || true
-            fi
-        fi
-    fi
-
-    avahi_running
 }
 
 start_cast() {
-    if ! has gnome-network-displays; then
-        bash "$HOME/.config/quickshell/scripts/ensure-tools.sh" cast || true
-    fi
-    if ! has gnome-network-displays; then
-        echo "MISSING_GNOME_NETWORK_DISPLAYS"
-        notify "No se pudo instalar gnome-network-displays."
-        exit 4
+    if ! available; then
+        prepare >&2 || {
+            echo "Falló la instalación. Acepta la autenticación de «Preparar» y vuelve a intentarlo."
+            return 1
+        }
     fi
 
-    # Miracast descubre receptores por Wi-Fi Direct; Avahi no debe bloquearlo.
-    # Avahi ayuda con el descubrimiento Chromecast en la red local.
-    nohup gnome-network-displays >/tmp/gnome-network-displays.log 2>&1 &
-    echo "STARTED"
+    local -a launcher session_env=()
+    local name
+    if command -v gnome-network-displays >/dev/null; then
+        launcher=("$(command -v gnome-network-displays)")
+    else
+        launcher=("$(command -v flatpak)" run "$app_id")
+    fi
+    for name in DISPLAY WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE; do
+        if [[ -v $name ]]; then
+            session_env+=("--setenv=$name=${!name}")
+        fi
+    done
+
+    if ! running && ! systemd-run --user --quiet --collect --unit="$unit" \
+        --property=Type=exec "${session_env[@]}" -- "${launcher[@]}" >&2; then
+        echo "No se pudo abrir GNOME Network Displays desde la sesión gráfica."
+        return 1
+    fi
+
+    sleep 1
+    if ! running; then
+        echo "El buscador se cerró al iniciar. Consulta journalctl --user -u $unit."
+        return 1
+    fi
+    if avahi_running; then
+        echo "STARTED"
+    else
+        echo "STARTED_WITHOUT_AVAHI"
+    fi
 }
 
 stop_cast() {
-    pkill -f '[g]nome-network-displays' 2>/dev/null || true
+    if running; then
+        if ! systemctl --user stop "$unit"; then
+            echo "No se pudo cerrar GNOME Network Displays."
+            return 1
+        fi
+        # Flatpak puede mantener la aplicación en un scope separado.
+        if ! command -v gnome-network-displays >/dev/null &&
+            flatpak ps --columns=application | grep -Fxq "$app_id"; then
+            flatpak kill "$app_id" || {
+                echo "No se pudo cerrar GNOME Network Displays."
+                return 1
+            }
+        fi
+    fi
     echo "STOPPED"
 }
 
@@ -84,7 +110,7 @@ case "${1:-status}" in
     status)  status ;;
     start)   start_cast ;;
     stop)    stop_cast ;;
-    prepare) prepare_system && echo "READY" || { echo "READY_WITHOUT_AVAHI"; exit 0; } ;;
+    prepare) prepare ;;
     *)
         echo "uso: $0 {status|start|stop|prepare}" >&2
         exit 2
