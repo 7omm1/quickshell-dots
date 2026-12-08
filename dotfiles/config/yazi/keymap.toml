@@ -1,0 +1,35 @@
+# ═══════════════════════════════════════════════════════════════
+#  Yazi — atajos personalizados
+#  Se añaden a los de por defecto (prepend), no los reemplazan.
+# ═══════════════════════════════════════════════════════════════
+
+[mgr]
+prepend_keymap = [
+    # Enter inteligente: entra en carpetas o abre el archivo
+    { on = "l",       run = "plugin smart-enter", desc = "Entrar en carpeta o abrir archivo" },
+    { on = "<Enter>", run = "plugin smart-enter", desc = "Entrar en carpeta o abrir archivo" },
+
+    # Pegar dentro de la carpeta sobre la que está el cursor
+    { on = "p", run = "plugin smart-paste", desc = "Pegar en la carpeta seleccionada" },
+
+    # Filtro inteligente (mantiene f = filtro por defecto)
+    { on = "F", run = "plugin smart-filter", desc = "Filtro inteligente" },
+
+    # Permisos
+    { on = [ "c", "m" ], run = "plugin chmod", desc = "Cambiar permisos" },
+
+    # Gestor de discos
+    { on = "M", run = "plugin mount", desc = "Montar / desmontar discos" },
+
+    # Previsualización: maximizar/restaurar
+    { on = "T", run = "plugin toggle-pane max-preview", desc = "Maximizar / restaurar preview" },
+
+    # Salto rápido a archivo por letra inicial
+    { on = "'", run = "plugin jump-to-char", desc = "Saltar a archivo por letra" },
+
+    # Atajos personales del sistema
+    { on = [ "g", "p" ], run = "cd ~/Pictures/Wallpapers", desc = "Ir a wallpapers" },
+    { on = [ "g", "n" ], run = "cd ~/.config/nvim",        desc = "Ir a config de Neovim" },
+    { on = [ "g", "y" ], run = "cd ~/.config/yazi",        desc = "Ir a config de Yazi" },
+    { on = [ "g", "q" ], run = "cd ~/quickshell-dots",     desc = "Ir al repo de Quickshell" },
+]

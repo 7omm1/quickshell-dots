@@ -1,34 +1,86 @@
+# ═══════════════════════════════════════════════════════════════
+#  Yazi — configuración general
+#  El tema de colores (theme.toml) lo genera automáticamente
+#  scripts/sync-theme-external.sh desde el selector de Quickshell.
+# ═══════════════════════════════════════════════════════════════
+
+[mgr]
+ratio          = [ 1, 4, 3 ]
+sort_by        = "natural"
+sort_sensitive = false
+sort_reverse   = false
+sort_dir_first = true
+sort_translit  = false
+linemode       = "size"
+show_hidden    = false
+show_symlink   = true
+scrolloff      = 5
+mouse_events   = [ "click", "scroll", "drag" ]
+
+[preview]
+wrap          = "no"
+tab_size      = 4
+max_width     = 800
+max_height    = 1200
+image_delay   = 30
+image_filter  = "lanczos3"
+image_quality = 90
+
+[input]
+cursor_blink = true
+
+[tasks]
+file_workers    = 5
+plugin_workers  = 5
+fetch_workers   = 5
+preload_workers = 2
+process_workers = 5
+bizarre_retry   = 3
+image_alloc     = 536870912
+image_bound     = [ 10000, 10000 ]
+
+# ── Abridores ────────────────────────────────────────────────
 [opener]
-# Neovim se mantiene intacto y con bloqueo en la terminal (block = true)
 edit = [ { run = 'nvim %s', block = true, desc = "Neovim" } ]
 image = [ { run = 'imv %s', orphan = true, desc = "imv" } ]
 media = [ { run = 'mpv --player-operation-mode=pseudo-gui %s', orphan = true, desc = "MPV" } ]
 pdf = [ { run = 'zathura %s', orphan = true, desc = "Zathura" } ]
-# Única corrección real: el nombre del binario para NixOS
 office = [ { run = 'onlyoffice-desktopeditors %s', orphan = true, desc = "OnlyOffice" } ]
 
+# ── Reglas de apertura ───────────────────────────────────────
 [open]
 prepend_rules = [
     # Archivos de texto/código explícitos hacia Neovim
-    { url = "*.{sh,py,json,ts,tsx,js,lua,md,txt,conf}", use = "edit" },
-    
+    { url = "*.{sh,py,json,ts,tsx,js,lua,md,txt,conf,toml,yaml,yml}", use = "edit" },
+
     # --- IMÁGENES ---
     { mime = "image/*", use = "image" },
     { url = "*.{jpg,jpeg,png,gif,webp,bmp,svg}", use = "image" },
-    
+
     # --- MULTIMEDIA ---
     { mime = "video/*", use = "media" },
     { mime = "audio/*", use = "media" },
-    
+
     # --- PDFs ---
     { mime = "application/pdf", use = "pdf" },
     { url = "*.pdf", use = "pdf" },
-    
+
     # --- ONLYOFFICE (Documentos) ---
     { url = "*.{doc,docx,xls,xlsx,ppt,pptx,odt,ods,odp}", use = "office" }
 ]
 
 append_rules = [
-    # Respetamos tu configuración original: Todo lo que no coincida arriba, se abre con Neovim
+    # Todo lo que no coincida arriba se abre con Neovim
     { url = "*", use = "edit" }
 ]
+
+# ── Plugin git: estado de cambios en la lista ────────────────
+[[plugin.prepend_fetchers]]
+url   = "*"
+run   = "git"
+group = "git"
+
+[[plugin.prepend_fetchers]]
+url   = "*/"
+run   = "git"
+group = "git"

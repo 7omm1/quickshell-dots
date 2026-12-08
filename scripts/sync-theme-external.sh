@@ -91,6 +91,26 @@ A_HEX="$(norm_hex "$ACCENT")"
 A_LIGHT="$(mix "$A_HEX" "$F_HEX" 45)"
 INACTIVE="$(mix "$P_HEX" "$F_HEX" 22)"
 
+# Tonos derivados para la interfaz de Yazi.
+DIM_HEX="$(mix "$F_HEX" "$P_HEX" 35)"
+MUTE_HEX="$(mix "$F_HEX" "$P_HEX" 55)"
+SURF_HEX="$(mix "$P_HEX" "$F_HEX" 10)"
+SURF2_HEX="$(mix "$P_HEX" "$F_HEX" 18)"
+BORDER_HEX="$(mix "$P_HEX" "$F_HEX" 30)"
+ACC_SOFT_HEX="$(mix "$P_HEX" "$A_HEX" 22)"
+ACC_SOFT2_HEX="$(mix "$P_HEX" "$A_HEX" 34)"
+
+# Texto legible sobre el acento (elige entre fondo y texto del tema).
+lum_hex() {
+    local r g b
+    read -r r g b < <(hex_rgb "$1")
+    echo $(( (r * 299 + g * 587 + b * 114) / 1000 ))
+}
+LA="$(lum_hex "$A_HEX")"; LP="$(lum_hex "$P_HEX")"; LF="$(lum_hex "$F_HEX")"
+DAP=$(( LA > LP ? LA - LP : LP - LA ))
+DAF=$(( LA > LF ? LA - LF : LF - LA ))
+if [ "$DAP" -ge "$DAF" ]; then ON_ACC="$P_HEX"; else ON_ACC="$F_HEX"; fi
+
 # ── Hyprland: bordes de ventanas ─────────────────────────────────────────
 if command -v hyprctl >/dev/null 2>&1 && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     LUA_CONFIG='hl.config({ general = { ["col.active_border"] = { colors = { "rgba('"$A_HEX"'ff)", "rgba('"$A_LIGHT"'ff)" }, angle = 45 }, ["col.inactive_border"] = { colors = { "rgba('"$INACTIVE"'aa)" } } } })'
@@ -162,4 +182,144 @@ window {
 }
 EOF
 
-printf 'sync-theme-external: bordes + wofi actualizados (%s / %s / %s)\n' "$PRIMARY" "$FG" "$ACCENT" >&2
+# ── Yazi: theme.toml generado ─────────────────────────────────────────────
+YAZI_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/yazi"
+YAZI_THEME="$CACHE_DIR/quickshell_yazi_theme.toml"
+
+cat > "$YAZI_THEME" <<EOF
+# Generado por sync-theme-external.sh — no editar a mano.
+# Se regenera al cambiar el tema desde Quickshell.
+
+[mgr]
+cwd = { fg = "#$A_HEX", bold = true }
+find_keyword = { fg = "#$A_HEX", bold = true }
+find_position = { fg = "#$F_HEX", bg = "#$SURF2_HEX" }
+symlink_target = { fg = "#$DIM_HEX", italic = true }
+marker_selected = { fg = "#$A_HEX", bg = "#$ACC_SOFT_HEX" }
+marker_copied = { fg = "#$F_HEX", bg = "#$SURF2_HEX" }
+marker_cut = { fg = "#$A_HEX", bg = "#$SURF2_HEX" }
+marker_marked = { fg = "#$A_HEX", bold = true }
+count_selected = { fg = "#$A_HEX", bg = "#$ACC_SOFT_HEX", bold = true }
+count_copied = { fg = "#$F_HEX", bg = "#$SURF2_HEX" }
+count_cut = { fg = "#$F_HEX", bg = "#$SURF2_HEX" }
+border_symbol = "│"
+border_style = { fg = "#$BORDER_HEX" }
+
+[indicator]
+parent = { fg = "#$BORDER_HEX" }
+current = { fg = "#$A_HEX" }
+preview = { fg = "#$DIM_HEX" }
+
+[tabs]
+active = { fg = "#$A_HEX", bold = true }
+inactive = { fg = "#$DIM_HEX" }
+sep_inner = { open = "[", close = "]" }
+
+[mode]
+normal_main = { fg = "#$ON_ACC", bg = "#$A_HEX", bold = true }
+normal_alt = { fg = "#$A_HEX", bg = "#$SURF2_HEX" }
+select_main = { fg = "#$ON_ACC", bg = "#$A_HEX", bold = true }
+select_alt = { fg = "#$A_HEX", bg = "#$SURF2_HEX" }
+unset_main = { fg = "#$P_HEX", bg = "#$F_HEX", bold = true }
+unset_alt = { fg = "#$F_HEX", bg = "#$SURF2_HEX" }
+
+[status]
+overall = { fg = "#$F_HEX", bg = "#$SURF_HEX" }
+perm_type = { fg = "#$A_HEX" }
+perm_read = { fg = "#$F_HEX" }
+perm_write = { fg = "#$A_HEX" }
+perm_exec = { fg = "#$A_HEX" }
+perm_sep = { fg = "#$DIM_HEX" }
+progress_label = { fg = "#$A_HEX", bold = true }
+progress_normal = { fg = "#$A_HEX", bg = "#$SURF2_HEX" }
+progress_error = { fg = "#$F_HEX", bg = "#$A_HEX" }
+
+[which]
+border = { fg = "#$BORDER_HEX" }
+cand = { fg = "#$A_HEX", bold = true }
+rest = { fg = "#$F_HEX" }
+desc = { fg = "#$DIM_HEX" }
+separator = " -> "
+separator_style = { fg = "#$DIM_HEX" }
+
+[confirm]
+border = { fg = "#$A_HEX" }
+title = { fg = "#$A_HEX", bold = true }
+body = { fg = "#$F_HEX" }
+list = { fg = "#$F_HEX" }
+btn_yes = { fg = "#$ON_ACC", bg = "#$A_HEX", bold = true }
+btn_no = { fg = "#$F_HEX", bg = "#$SURF2_HEX" }
+btn_labels = [ "  Sí  ", "  No  " ]
+
+[spot]
+border = { fg = "#$BORDER_HEX" }
+title = { fg = "#$A_HEX" }
+tbl_col = { fg = "#$A_HEX" }
+tbl_cell = { fg = "#$F_HEX", bg = "#$SURF2_HEX" }
+
+[notify]
+title_info = { fg = "#$A_HEX", bold = true }
+title_warn = { fg = "#$A_HEX", bold = true }
+title_error = { fg = "#$ON_ACC", bg = "#$A_HEX", bold = true }
+
+[pick]
+border = { fg = "#$BORDER_HEX" }
+active = { fg = "#$A_HEX", bg = "#$ACC_SOFT_HEX" }
+inactive = { fg = "#$DIM_HEX" }
+
+[input]
+border = { fg = "#$A_HEX" }
+title = { fg = "#$A_HEX" }
+value = { fg = "#$F_HEX" }
+selected = { fg = "#$ON_ACC", bg = "#$A_HEX" }
+
+[cmp]
+border = { fg = "#$BORDER_HEX" }
+active = { fg = "#$A_HEX", bg = "#$ACC_SOFT_HEX" }
+inactive = { fg = "#$DIM_HEX" }
+
+[tasks]
+border = { fg = "#$BORDER_HEX" }
+title = { fg = "#$A_HEX" }
+hovered = { fg = "#$A_HEX", bg = "#$ACC_SOFT_HEX" }
+
+[help]
+border = { fg = "#$BORDER_HEX" }
+chord = { fg = "#$A_HEX" }
+action = { fg = "#$F_HEX" }
+hovered = { fg = "#$ON_ACC", bg = "#$A_HEX" }
+
+[filetype]
+rules = [
+    { url = "*/", fg = "#$A_HEX", bold = true },
+    { mime = "image/*", fg = "#$A_HEX" },
+    { mime = "{audio,video}/*", fg = "#$F_HEX" },
+    { mime = "application/*", fg = "#$F_HEX" },
+    { mime = "inode/empty", fg = "#$DIM_HEX" },
+    { url = "*", is = "orphan", fg = "#$A_HEX" },
+]
+
+[git]
+unknown = { fg = "#$MUTE_HEX" }
+ignored = { fg = "#$MUTE_HEX" }
+untracked = { fg = "#$A_HEX" }
+unstaged = { fg = "#$F_HEX" }
+staged = { fg = "#$A_HEX" }
+added = { fg = "#$A_HEX" }
+deleted = { fg = "#$A_HEX" }
+updated = { fg = "#$A_HEX" }
+clean = { fg = "#$DIM_HEX" }
+EOF
+
+# Enlaza ~/.config/yazi/theme.toml con el tema generado, conservando
+# cualquier theme.toml propio que hubiera antes.
+mkdir -p "$YAZI_CONFIG"
+if [ -d "$YAZI_CONFIG/theme.toml" ]; then
+    rm -rf "$YAZI_CONFIG/theme.toml"
+fi
+if [ -e "$YAZI_CONFIG/theme.toml" ] && [ ! -L "$YAZI_CONFIG/theme.toml" ]; then
+    mv "$YAZI_CONFIG/theme.toml" "$YAZI_CONFIG/theme.toml.backup.$(date +%s)"
+fi
+ln -sfn "$YAZI_THEME" "$YAZI_CONFIG/theme.toml"
+
+printf 'sync-theme-external: bordes + wofi + yazi actualizados (%s / %s / %s)\n' "$PRIMARY" "$FG" "$ACCENT" >&2
