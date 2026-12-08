@@ -22,8 +22,14 @@ Scope {
         property real cardW: 220
         property real cardH: 100
 
+        readonly property bool isVideo: /\.(mp4|mkv|webm|mov|avi)$/i.test(path)
+        property bool thumbFailed: false
+        readonly property string thumbPath: (tab && tab.thumbMap && tab.thumbMap[path]) || ""
+        function toFileUrl(p) {
+            return p ? "file://" + p.split("/").map(encodeURIComponent).join("/") : ""
+        }
         readonly property string imgSource: path
-            ? "file://" + ((tab && tab.thumbMap && tab.thumbMap[path]) || path) : ""
+            ? toFileUrl((!thumbFailed && thumbPath) ? thumbPath : path) : ""
 
         width: cardW; height: cardH
         radius: isCenter ? Theme.radiusLg : Theme.radiusMd
@@ -39,22 +45,30 @@ Scope {
         }
 
         property int front: 0
+        property string pendingA: ""
+        property string pendingB: ""
 
         function stashUpdate() {
-            const front = vcard.front === 0 ? vimgA : vimgB
-            const back  = vcard.front === 0 ? vimgB : vimgA
-            if (front.source.toString() === vcard.imgSource) return
-            if (back.source.toString() === vcard.imgSource) {
-                if (back.status === Image.Ready) vcard.front = 1 - vcard.front
+            const target = vcard.imgSource
+            const frontIdx = vcard.front
+            const frontImg = frontIdx === 0 ? vimgA : vimgB
+            const backImg  = frontIdx === 0 ? vimgB : vimgA
+            const frontSrc = frontIdx === 0 ? vcard.pendingA : vcard.pendingB
+            const backSrc  = frontIdx === 0 ? vcard.pendingB : vcard.pendingA
+            if (frontSrc === target && frontImg.status === Image.Ready) return
+            if (backSrc === target) {
+                if (backImg.status === Image.Ready) vcard.front = 1 - frontIdx
                 return
             }
-            back.source = vcard.imgSource
+            if (frontIdx === 0) vcard.pendingB = target
+            else vcard.pendingA = target
+            backImg.source = target
         }
 
         function stashReady(idx) {
             if (vcard.front === idx) return
-            const img = idx === 0 ? vimgA : vimgB
-            if (img.source.toString() === vcard.imgSource) vcard.front = idx
+            const src = idx === 0 ? vcard.pendingA : vcard.pendingB
+            if (src === vcard.imgSource) vcard.front = idx
         }
 
         onImgSourceChanged: stashUpdate()
@@ -68,9 +82,15 @@ Scope {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             smooth: true
-            Component.onCompleted: source = vcard.imgSource
-            onStatusChanged: if (status === Image.Ready) vcard.stashReady(0)
-            Behavior on opacity { NumberAnimation { duration: 180 } }
+            Component.onCompleted: {
+                vcard.pendingA = vcard.imgSource
+                source = vcard.imgSource
+            }
+            onStatusChanged: {
+                if (status === Image.Ready) vcard.stashReady(0)
+                else if (status === Image.Error && !vcard.thumbFailed && vcard.thumbPath) vcard.thumbFailed = true
+            }
+            Behavior on opacity { NumberAnimation { duration: 90 } }
         }
 
         Image {
@@ -82,9 +102,15 @@ Scope {
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             smooth: true
-            Component.onCompleted: source = vcard.imgSource
-            onStatusChanged: if (status === Image.Ready) vcard.stashReady(1)
-            Behavior on opacity { NumberAnimation { duration: 180 } }
+            Component.onCompleted: {
+                vcard.pendingB = vcard.imgSource
+                source = vcard.imgSource
+            }
+            onStatusChanged: {
+                if (status === Image.Ready) vcard.stashReady(1)
+                else if (status === Image.Error && !vcard.thumbFailed && vcard.thumbPath) vcard.thumbFailed = true
+            }
+            Behavior on opacity { NumberAnimation { duration: 90 } }
         }
 
         // Gomita al cambiar de contenido
@@ -93,7 +119,26 @@ Scope {
             NumberAnimation { target: vcard; property: "scale"; to: 1.08; duration: 110; easing.type: Easing.InOutSine }
             NumberAnimation { target: vcard; property: "scale"; to: 1.0; duration: 210; easing.type: Easing.OutBack }
         }
-        onPathChanged: if (!vgummy.running) vgummy.restart()
+        onPathChanged: {
+            thumbFailed = false
+            if (isCenter && !vgummy.running) vgummy.restart()
+        }
+
+        // Indicador sutil de video en la esquina superior derecha
+        Rectangle {
+            visible: vcard.isVideo
+            z: 2
+            anchors { top: parent.top; right: parent.right; margins: 8 }
+            width: 24; height: 24; radius: 12
+            color: Qt.rgba(0, 0, 0, 0.55)
+            Text {
+                anchors.centerIn: parent
+                text: "󰕧"
+                color: "#ffffff"
+                font.family: Theme.font
+                font.pixelSize: Theme.fontXs
+            }
+        }
 
         Text {
             visible: vcard.isCenter
@@ -1457,9 +1502,11 @@ Scope {
 
                                 function navV(dir) {
                                     if (walls.length === 0) return
-                                    slideY = -dir * 40
+                                    const next = idx + dir
+                                    if (next < 0 || next >= walls.length) return
+                                    slideY = dir * 36
                                     slideAnimV.restart()
-                                    idx = (idx + dir + walls.length) % walls.length
+                                    idx = next
                                 }
 
                                 function applyCurrent() {
@@ -1481,17 +1528,28 @@ Scope {
                                 NumberAnimation {
                                     id: slideAnimV
                                     target: wallTab; property: "slideY"; to: 0
-                                    duration: 320; easing.type: Easing.OutBack
+                                    duration: 240; easing.type: Easing.OutCubic
                                 }
 
-                                // Lee solo imágenes (los vídeos siguen en el selector real)
+                                // Lee imágenes y videos, y genera miniaturas de videos faltantes para previsualizar
                                 Process {
                                     id: wallsReadV
                                     command: ["bash", "-c",
+                                        "tdir=\"$HOME/.cache/quickshell-wallthumbs\"; mkdir -p \"$tdir\"; " +
                                         "find '" + wallTab.wDir + "' -maxdepth 1 -type f " +
                                         "\\( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' " +
-                                        "-o -iname '*.webp' -o -iname '*.gif' -o -iname '*.bmp' \\) " +
-                                        "2>/dev/null | sort"]
+                                        "-o -iname '*.webp' -o -iname '*.gif' -o -iname '*.bmp' " +
+                                        "-o -iname '*.mp4' -o -iname '*.mkv' -o -iname '*.webm' " +
+                                        "-o -iname '*.mov' -o -iname '*.avi' \\) " +
+                                        "2>/dev/null | sort | while IFS= read -r f; do " +
+                                        "case \"${f,,}\" in *.mp4|*.mkv|*.webm|*.mov|*.avi) " +
+                                        "bn=$(basename \"$f\" | sed 's/[^a-zA-Z0-9._-]/_/g'); " +
+                                        "th=\"$tdir/$bn.jpg\"; " +
+                                        "if [ ! -f \"$th\" ]; then " +
+                                        "(ffmpegthumbnailer -i \"$f\" -o \"$th\" -s 600 -q 8 2>/dev/null || " +
+                                        "ffmpeg -y -ss 00:00:01 -i \"$f\" -vframes 1 -vf 'scale=600:-1' \"$th\" 2>/dev/null) || true; " +
+                                        "fi ;; esac; " +
+                                        "printf '%s\\n' \"$f\"; done"]
                                     running: panel.activeTab === 2 && wallTab.walls.length === 0
 
                                     stdout: StdioCollector {
@@ -1534,24 +1592,27 @@ Scope {
 
                                     WallCardV {
                                         tab: wallTab
+                                        visible: wallTab.idx > 0
                                         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                                         anchors.verticalCenterOffset: -132
                                         cardW: 260; cardH: 80; opacity: 0.55
                                         navDir: -1
-                                        path: wallTab.walls.length ? wallTab.walls[(wallTab.idx - 1 + wallTab.walls.length) % wallTab.walls.length] : ""
+                                        path: wallTab.idx > 0 ? wallTab.walls[wallTab.idx - 1] : ""
                                     }
 
                                     WallCardV {
                                         tab: wallTab
+                                        visible: wallTab.walls.length > 0 && wallTab.idx < wallTab.walls.length - 1
                                         anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
                                         anchors.verticalCenterOffset: 132
                                         cardW: 260; cardH: 80; opacity: 0.55
                                         navDir: 1
-                                        path: wallTab.walls.length ? wallTab.walls[(wallTab.idx + 1) % wallTab.walls.length] : ""
+                                        path: (wallTab.walls.length > 0 && wallTab.idx < wallTab.walls.length - 1) ? wallTab.walls[wallTab.idx + 1] : ""
                                     }
 
                                     WallCardV {
                                         tab: wallTab
+                                        visible: wallTab.walls.length > 0
                                         anchors.centerIn: parent
                                         cardW: 320; cardH: 160
                                         isCenter: true
