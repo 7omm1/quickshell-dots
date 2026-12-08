@@ -322,4 +322,61 @@ if [ -e "$YAZI_CONFIG/theme.toml" ] && [ ! -L "$YAZI_CONFIG/theme.toml" ]; then
 fi
 ln -sfn "$YAZI_THEME" "$YAZI_CONFIG/theme.toml"
 
-printf 'sync-theme-external: bordes + wofi + yazi actualizados (%s / %s / %s)\n' "$PRIMARY" "$FG" "$ACCENT" >&2
+# ── Kitty: tema de colores generado ──────────────────────────────────────
+KITTY_THEME="$CACHE_DIR/quickshell_kitty.conf"
+K_C2="$(mix "$A_HEX" "$F_HEX" 55)"
+K_C3="$(mix "$A_HEX" "$F_HEX" 45)"
+K_C4="$(mix "$A_HEX" "$P_HEX" 45)"
+K_C5="$(mix "$A_HEX" "$F_HEX" 20)"
+K_C6="$(mix "$A_HEX" "$F_HEX" 65)"
+K_C10="$(mix "$A_HEX" "$F_HEX" 75)"
+K_C12="$(mix "$A_HEX" "$F_HEX" 35)"
+K_C14="$(mix "$A_HEX" "$F_HEX" 80)"
+
+cat > "$KITTY_THEME" <<EOF
+# Generado por sync-theme-external.sh — no editar a mano.
+# Se regenera al cambiar el tema desde Quickshell.
+
+foreground #$F_HEX
+background #$P_HEX
+selection_foreground #$ON_ACC
+selection_background #$A_HEX
+cursor #$A_HEX
+cursor_text_color #$ON_ACC
+url_color #$A_HEX
+
+active_tab_foreground #$ON_ACC
+active_tab_background #$A_HEX
+inactive_tab_foreground #$DIM_HEX
+inactive_tab_background #$SURF_HEX
+tab_bar_background #$P_HEX
+
+active_border_color #$A_HEX
+inactive_border_color #$BORDER_HEX
+bell_border_color #$A_HEX
+visual_bell_color #$A_HEX
+
+color0 #$SURF2_HEX
+color8 #$BORDER_HEX
+color1 #$A_HEX
+color9 #$A_LIGHT
+color2 #$K_C2
+color10 #$K_C10
+color3 #$K_C3
+color11 #$K_C10
+color4 #$K_C4
+color12 #$K_C12
+color5 #$K_C5
+color13 #$A_LIGHT
+color6 #$K_C6
+color14 #$K_C14
+color7 #$F_HEX
+color15 #$F_HEX
+EOF
+
+# Recarga Kitty en caliente (SIGUSR1 relee la configuración).
+if command -v pkill >/dev/null 2>&1; then
+    pkill -USR1 -x kitty >/dev/null 2>&1 || true
+fi
+
+printf 'sync-theme-external: bordes + wofi + yazi + kitty actualizados (%s / %s / %s)\n' "$PRIMARY" "$FG" "$ACCENT" >&2
