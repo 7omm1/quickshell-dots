@@ -12,8 +12,10 @@
 local terminal = "kitty"
 local fileManager = [[sh -c 'if command -v yazi >/dev/null; then exec kitty -e yazi; else exec kitty; fi']]
 -- Wofi con el plugin de selección por ratón; si no está instalado,
--- cae al lanzador propio del shell.
-local menu = [[sh -c 'if [ -x "$HOME/.config/wofi/wofi-hover" ]; then exec "$HOME/.config/wofi/wofi-hover" --show drun --conf "$HOME/.config/wofi/config" --style "$HOME/.config/wofi/style.css"; else exec qs ipc call shell toggleLauncher; fi']]
+-- cae al lanzador propio del shell. La hoja de estilos la genera
+-- scripts/sync-theme-external.sh con la paleta activa del shell; si aún
+-- no existe, se usa la de reserva incluida en el repo.
+local menu = [[sh -c 'style="$HOME/.cache/quickshell_wofi.css"; [ -f "$style" ] || style="$HOME/.config/wofi/style.css"; if [ -x "$HOME/.config/wofi/wofi-hover" ]; then exec "$HOME/.config/wofi/wofi-hover" --show drun --conf "$HOME/.config/wofi/config" --style "$style"; else exec qs ipc call shell toggleLauncher; fi']]
 
 -- ==========================================================
 -- Monitores
@@ -47,9 +49,12 @@ hl.config({
 		gaps_out = 12,
 		border_size = 2,
 
-		-- Gradientes en formato Lua
-		["col.active_border"] = { colors = { "rgba(cdd6f4ff)", "rgba(89b4faff)" }, angle = 45 },
-		["col.inactive_border"] = { colors = { "rgba(313244aa)" } },
+		-- Gradientes en formato Lua. Se sobreescriben en caliente desde
+		-- services/Theme.qml (scripts/sync-theme-external.sh) con los
+		-- colores del selector de temas del shell. Estos son los valores
+		-- de la paleta por defecto (forest-vermilion) al arrancar.
+		["col.active_border"] = { colors = { "rgba(ee4129ff)", "rgba(ee8971ff)" }, angle = 45 },
+		["col.inactive_border"] = { colors = { "rgba(496753aa)" } },
 
 		resize_on_border = true,
 		allow_tearing = false,
@@ -149,6 +154,9 @@ hl.config({
 hl.on("hyprland.start", function()
 	-- El shell (barra, paneles, bloqueo, notificaciones...)
 	hl.exec_cmd("qs")
+	-- Aplica los bordes del último tema guardado y genera el CSS de Wofi
+	-- (el shell volverá a sincronizarlo cuando cargue su paleta).
+	hl.exec_cmd([[sh -c '"$HOME/.config/quickshell/scripts/sync-theme-external.sh" >/dev/null 2>&1 || true']])
 	-- Daemon de wallpapers: awww (fork de swww) o swww.
 	hl.exec_cmd([[sh -c 'command -v awww-daemon >/dev/null && exec awww-daemon; command -v swww-daemon >/dev/null && exec swww-daemon']])
 	-- XEmbed para iconos de bandeja de apps X11 (opcional)

@@ -195,6 +195,32 @@ Singleton {
         root.bgInput     = Qt.rgba(input.r, input.g, input.b, 0.90)
         root.bgSurface   = Qt.rgba(f.r, f.g, f.b, 0.10)
         root.bgOverlay   = Qt.rgba(b.r, b.g, b.b, 0.55)
+
+        root._syncExternalTheme()
+    }
+
+    // ═══════════════════════════════════════════════════════════════
+    //  SINCRONIZACIÓN EXTERNA — Hyprland + Wofi
+    //  Escribe la paleta activa en ~/.cache/quickshell_theme_colors y
+    //  lanza scripts/sync-theme-external.sh, que pinta los bordes de las
+    //  ventanas de Hyprland y genera la hoja de estilos de Wofi.
+    // ═══════════════════════════════════════════════════════════════
+    function _hexColor(c) {
+        const col = Qt.color(c)
+        const h = v => ("0" + Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16)).slice(-2)
+        return "#" + h(col.r) + h(col.g) + h(col.b)
+    }
+
+    function _syncExternalTheme() {
+        const p = root._hexColor(root.primary)
+        const f = root._hexColor(root.fg)
+        const a = root._hexColor(root.accent)
+        const cmd = "mkdir -p \"$HOME/.cache\"; " +
+            "printf 'PRIMARY=%s\\nFG=%s\\nACCENT=%s\\n' '" + p + "' '" + f + "' '" + a + "' " +
+            "> \"$HOME/.cache/quickshell_theme_colors\"; " +
+            "\"$HOME/.config/quickshell/scripts/sync-theme-external.sh\" >/dev/null 2>&1 || true"
+        syncExternalProc.command = ["bash", "-c", cmd]
+        syncExternalTimer.restart()
     }
 
     function _mix(a, b, t) {
@@ -417,6 +443,19 @@ Singleton {
 
     Process {
         id: saveThemeProc
+        command: ["bash", "-c", "true"]
+    }
+
+    // Debounce + proceso para volcar el tema a Hyprland/Wofi.
+    Timer {
+        id: syncExternalTimer
+        interval: 120
+        repeat: false
+        onTriggered: syncExternalProc.running = true
+    }
+
+    Process {
+        id: syncExternalProc
         command: ["bash", "-c", "true"]
     }
 
