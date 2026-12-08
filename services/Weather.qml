@@ -18,6 +18,8 @@ Singleton {
     property string wind:      "-- km/h"
     property string minMax:    "--° / --°"
     property string desc:      ""
+    property string condition: "cloudy"
+    property string updatedAt: ""
     property var    forecast:  []
 
     function emo(code) {
@@ -30,6 +32,17 @@ Singleton {
         if ([179, 182, 185, 227, 230, 317, 320, 323, 326, 329, 332, 335, 338, 350, 368, 371, 374, 377].includes(code)) return "󰼶"
         if (code >= 176) return "󰖗"
         return "󰖕"
+    }
+
+    function conditionFor(code) {
+        code = parseInt(code)
+        if (code === 113) return "sunny"
+        if (code === 116) return "partly"
+        if ([119, 122, 143, 248, 260].includes(code)) return "cloudy"
+        if ([200, 386, 389, 392, 395].includes(code)) return "storm"
+        if ([179, 182, 185, 227, 230, 317, 320, 323, 326, 329, 332, 335, 338, 350, 368, 371, 374, 377].includes(code)) return "snow"
+        if (code >= 176) return "rain"
+        return "cloudy"
     }
 
     function refresh() { wp.running = true }
@@ -56,6 +69,8 @@ Singleton {
                     root.wind      = (c.windspeedKmph || "0") + " km/h"
                     root.desc      = c["lang_" + root.lang]?.[0]?.value || c.weatherDesc?.[0]?.value || ""
                     root.emoji     = root.emo(c.weatherCode)
+                    root.condition = root.conditionFor(c.weatherCode)
+                    root.updatedAt = Qt.formatDateTime(new Date(), "HH:mm")
 
                     const w = d?.weather || []
                     if (w[0]) root.minMax = w[0].mintempC + "° / " + w[0].maxtempC + "°"

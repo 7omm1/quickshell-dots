@@ -78,9 +78,10 @@ Scope {
             anchors.fill: parent
             z: vcard.front === 0 ? 1 : 0
             opacity: vcard.front === 0 ? 1 : 0
-            sourceSize.width: vcard.isCenter ? 600 : 300
+            sourceSize.width: vcard.isCenter ? 360 : 220
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            cache: true
             smooth: true
             Component.onCompleted: {
                 vcard.pendingA = vcard.imgSource
@@ -90,7 +91,7 @@ Scope {
                 if (status === Image.Ready) vcard.stashReady(0)
                 else if (status === Image.Error && !vcard.thumbFailed && vcard.thumbPath) vcard.thumbFailed = true
             }
-            Behavior on opacity { NumberAnimation { duration: 90 } }
+            Behavior on opacity { NumberAnimation { duration: 55 } }
         }
 
         Image {
@@ -98,9 +99,10 @@ Scope {
             anchors.fill: parent
             z: vcard.front === 1 ? 1 : 0
             opacity: vcard.front === 1 ? 1 : 0
-            sourceSize.width: vcard.isCenter ? 600 : 300
+            sourceSize.width: vcard.isCenter ? 360 : 220
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
+            cache: true
             smooth: true
             Component.onCompleted: {
                 vcard.pendingB = vcard.imgSource
@@ -110,14 +112,14 @@ Scope {
                 if (status === Image.Ready) vcard.stashReady(1)
                 else if (status === Image.Error && !vcard.thumbFailed && vcard.thumbPath) vcard.thumbFailed = true
             }
-            Behavior on opacity { NumberAnimation { duration: 90 } }
+            Behavior on opacity { NumberAnimation { duration: 55 } }
         }
 
         // Gomita al cambiar de contenido
         SequentialAnimation {
             id: vgummy
-            NumberAnimation { target: vcard; property: "scale"; to: 1.08; duration: 110; easing.type: Easing.InOutSine }
-            NumberAnimation { target: vcard; property: "scale"; to: 1.0; duration: 210; easing.type: Easing.OutBack }
+            NumberAnimation { target: vcard; property: "scale"; to: 1.04; duration: 55; easing.type: Easing.InOutSine }
+            NumberAnimation { target: vcard; property: "scale"; to: 1.0; duration: 95; easing.type: Easing.OutCubic }
         }
         onPathChanged: {
             thumbFailed = false
@@ -436,6 +438,85 @@ Scope {
                                 border.width: 1
                                 clip: true
 
+                                // Cielo animado, detrás de la información de la tarjeta.
+                                Rectangle {
+                                    anchors.fill: parent
+                                    opacity: 0.42
+                                    gradient: Gradient {
+                                        GradientStop { position: 0.0; color: Weather.condition === "storm" ? "#263b62" : Weather.condition === "rain" ? "#294b68" : Weather.condition === "snow" ? "#597489" : "#344d72" }
+                                        GradientStop { position: 1.0; color: "transparent" }
+                                        orientation: Gradient.Horizontal
+                                    }
+                                }
+
+                                Item {
+                                    id: weatherSky
+                                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+                                    width: 112
+                                    clip: true
+                                    opacity: 0.58
+
+                                    Item {
+                                        id: sunGlow
+                                        x: 53; y: 12
+                                        width: 39; height: 39
+                                        visible: Weather.condition === "sunny" || Weather.condition === "partly"
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: 31; height: 31; radius: width / 2
+                                            color: "#ffd66b"
+                                            opacity: 0.92
+                                        }
+                                        Rectangle {
+                                            anchors.centerIn: parent
+                                            width: 39; height: 39; radius: width / 2
+                                            color: "transparent"
+                                            border.width: 2
+                                            border.color: "#ffd66b"
+                                            opacity: 0.38
+                                            SequentialAnimation on scale {
+                                                loops: Animation.Infinite
+                                                NumberAnimation { to: 1.18; duration: 1500; easing.type: Easing.InOutSine }
+                                                NumberAnimation { to: 0.92; duration: 1500; easing.type: Easing.InOutSine }
+                                            }
+                                        }
+                                    }
+
+                                    Item {
+                                        id: weatherCloud
+                                        x: 46; y: 29
+                                        width: 56; height: 29
+                                        visible: ["partly", "cloudy", "rain", "storm", "snow"].includes(Weather.condition)
+                                        Rectangle { x: 9; y: 12; width: 39; height: 15; radius: 8; color: Weather.condition === "snow" ? "#e4eff7" : "#b6c8dc" }
+                                        Rectangle { x: 16; y: 4; width: 21; height: 21; radius: 11; color: Weather.condition === "snow" ? "#e4eff7" : "#b6c8dc" }
+                                        Rectangle { x: 29; y: 8; width: 17; height: 17; radius: 9; color: Weather.condition === "snow" ? "#e4eff7" : "#b6c8dc" }
+                                        NumberAnimation on x { from: 42; to: 52; duration: 3600; loops: Animation.Infinite; easing.type: Easing.InOutSine }
+                                    }
+
+                                    Repeater {
+                                        model: 9
+                                        delegate: Rectangle {
+                                            required property int index
+                                            visible: ["rain", "storm", "snow"].includes(Weather.condition)
+                                            x: 14 + index * 12
+                                            y: -14
+                                            width: Weather.condition === "snow" ? 4 : 2
+                                            height: Weather.condition === "snow" ? 4 : 12
+                                            radius: width / 2
+                                            rotation: Weather.condition === "snow" ? 0 : 16
+                                            color: Weather.condition === "snow" ? "#f5fbff" : "#9edbff"
+                                            opacity: 0.75
+                                            NumberAnimation on y {
+                                                from: -14 - (index % 3) * 15
+                                                to: weatherSky.height + 8
+                                                duration: 760 + (index % 4) * 170
+                                                loops: Animation.Infinite
+                                                running: parent.visible
+                                            }
+                                        }
+                                    }
+                                }
+
                                 // Apertura tipo gelatina: crece un poco de más y vuelve
                                 SequentialAnimation {
                                     id: weatherOpenAnim
@@ -498,6 +579,14 @@ Scope {
                                                 font.pixelSize: 12
                                                 font.weight: Font.Medium
                                                 elide: Text.ElideRight
+                                                Layout.fillWidth: true
+                                            }
+                                            Text {
+                                                text: Weather.updatedAt !== "" ? "Actualizado " + Weather.updatedAt : "Pronóstico en vivo"
+                                                color: Theme.fgDim
+                                                opacity: 0.78
+                                                font.family: Theme.font
+                                                font.pixelSize: 9
                                                 Layout.fillWidth: true
                                             }
                                         }
@@ -1504,7 +1593,7 @@ Scope {
                                     if (walls.length === 0) return
                                     const next = idx + dir
                                     if (next < 0 || next >= walls.length) return
-                                    slideY = dir * 36
+                                    slideY = dir * 22
                                     slideAnimV.restart()
                                     idx = next
                                 }
@@ -1528,7 +1617,7 @@ Scope {
                                 NumberAnimation {
                                     id: slideAnimV
                                     target: wallTab; property: "slideY"; to: 0
-                                    duration: 240; easing.type: Easing.OutCubic
+                                    duration: 130; easing.type: Easing.OutCubic
                                 }
 
                                 // Lee imágenes y videos, y genera miniaturas de videos faltantes para previsualizar
@@ -1574,7 +1663,7 @@ Scope {
                                     acceptedDevices: PointerDevice.Mouse | PointerDevice.TouchPad
                                     onWheel: (wheel) => {
                                         wallTab.wheelAcc += wheel.angleDelta.y
-                                        if (Math.abs(wallTab.wheelAcc) >= 120) {
+                                        if (Math.abs(wallTab.wheelAcc) >= 40) {
                                             wallTab.navV(wallTab.wheelAcc < 0 ? 1 : -1)
                                             wallTab.wheelAcc = 0
                                         }
