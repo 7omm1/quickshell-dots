@@ -978,6 +978,14 @@ install_dotfiles() {
             success compat "$short" "$bin_dir/$short" "$tool"
         fi
     done
+
+    # Genera ya los temas de Kitty y Yazi desde la paleta activa (o la de
+    # fábrica si aún no hay ninguna guardada) y enlaza ~/.config/yazi/theme.toml.
+    # Así las dos apps funcionan desde el primer arranque, sin esperar a que
+    # Quickshell vuelva a lanzar la sincronización.
+    if [ -x "$SCRIPT_DIR/scripts/sync-theme-external.sh" ]; then
+        "$SCRIPT_DIR/scripts/sync-theme-external.sh" >/dev/null 2>&1 || true
+    fi
 }
 
 # ---------------------------------------------------------------------------

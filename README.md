@@ -41,7 +41,8 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](assets/demo.
   persistent pinned entries (`SUPER + V`)
 - Per-application volume mixer in the audio panel (`pactl` sink-inputs)
 - Wallpaper selector in the left sidebar for `~/Pictures/Wallpapers`
-- 3 color themes plus pywal integration
+- 3 color themes plus pywal integration, shared with Kitty and Yazi (live
+  recolouring, no restart)
 - Hyprland config: keybinds, gradients, blur/shadows, per-app window rules and
   the layer rules the shell needs
 - Matching SDDM greeter in `sddm-theme-quickshell/`
@@ -103,7 +104,8 @@ The installer:
 3. Symlinks `~/.config/quickshell` to this repo (so updates are just
    `git pull`; use `--copy` to copy instead).
 4. Links the app configs from `dotfiles/` (wofi, kitty, nvim, zsh, yazi, cava,
-   btop, GTK/Qt), building the `wofi-hover` plugin and the mono icon theme.
+   btop, GTK/Qt), building the `wofi-hover` plugin and the mono icon theme, and
+   generates the initial Kitty/Yazi theme files from the default palette.
 5. Links `~/.config/hypr/hyprland.lua` to `hypr/hyprland.lua` (after backing
    up yours) and creates `~/.config/hypr/quickshell-host.lua` for
    machine-specific settings (monitors, GPU, keyboard).
@@ -148,7 +150,8 @@ cd ~/quickshell-dots     # wherever you cloned it
 ```
 
 `update.sh` checks for local changes, runs `git pull --ff-only`, then re-runs
-the installer in update mode to refresh the links and restart quickshell. Use
+the installer in update mode to refresh the links, regenerate the Kitty/Yazi
+themes and restart quickshell. Use
 `./update.sh --lang es` (or `en`) to force a language. If you prefer, the same
 thing works directly with `./install.sh --update`.
 
@@ -179,9 +182,9 @@ editing them is editing this repo:
 ```
 dotfiles/config/wofi/       config, style, wofi-hover (mouse-follow plugin)
 dotfiles/config/wofi-gtk/   monochrome icon settings used by wofi-mono
-dotfiles/config/kitty/      kitty.conf + current-theme.conf
+dotfiles/config/kitty/      kitty.conf (colours included from the cache)
 dotfiles/config/nvim/       LazyVim (init.lua, lua/config, lua/plugins, lazy-lock)
-dotfiles/config/yazi/       yazi.toml (openers)
+dotfiles/config/yazi/       yazi.toml, keymap.toml, init.lua and plugins/
 dotfiles/config/cava/       cava config
 dotfiles/config/btop/       caelestia theme
 dotfiles/config/gtk-3.0/    gtk.css + thunar.css
@@ -194,6 +197,22 @@ dotfiles/home/.zshrc        zsh config
 committed, it is ABI-independent thanks to `LD_PRELOAD`) and regenerates the
 `wofi-mono` icon theme. Use `--no-dotfiles` to skip all of this. zsh is not
 forced as login shell; the installer prints the `chsh` command.
+
+### Yazi
+
+`dotfiles/config/yazi/` ships more than the openers:
+
+- `yazi.toml` — general behaviour, openers (imv, zathura, mpv), preview rules
+  and the git fetcher limit.
+- `keymap.toml` — extra bindings on top of the defaults (adds, never replaces).
+- `init.lua` — wires the bundled plugins.
+- `plugins/` — versioned copies of `full-border`, `smart-enter`, `git`, `chmod`,
+  `mount`, `smart-paste`, `smart-filter`, `toggle-pane`, `jump-to-char` and
+  `mime-ext`, so `ya pkg install` is not needed.
+- `package.toml` — the upstream sources, kept for `ya pkg` users.
+
+`theme.toml` is not in the repo: the installer links it to the generated theme
+in `~/.cache` (see [Apps that follow the theme](#apps-that-follow-the-theme)).
 
 ## Distro notes
 
@@ -297,6 +316,30 @@ secundario** (texto, cards y controles) and **10 % acento** (iconos activos,
 indicadores, selección y focos). All borders, tints, shadows and text
 hierarchy are derived from those three colors, so no module introduces
 off-palette colors.
+
+### Apps that follow the theme
+
+The same three colours are pushed to the terminal and the file manager by
+`scripts/sync-theme-external.sh`, which Quickshell runs on startup and on every
+theme change:
+
+| App | Generated file | Applied |
+|---|---|---|
+| Kitty | `~/.cache/quickshell_kitty.conf` | Included from `kitty.conf`; reloads with `SIGUSR1` (no restart) |
+| Yazi | `~/.cache/quickshell_yazi_theme.toml` | Linked as `~/.config/yazi/theme.toml` |
+| Wofi | `~/.cache/quickshell_wofi.css` | Reloaded on next launch |
+| Hyprland | runtime | Active/inactive borders via `hyprctl` |
+
+The generated files are overwritten on every change: do not edit them by hand.
+To regenerate them (for example after a manual `git pull` or before starting
+Quickshell for the first time) run:
+
+```bash
+./scripts/sync-theme-external.sh
+```
+
+`install.sh` already runs that once after linking the dotfiles, so Kitty and
+Yazi use the theme from their first launch.
 
 ## SDDM
 
