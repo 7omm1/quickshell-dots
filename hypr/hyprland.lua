@@ -288,6 +288,12 @@ hl.layer_rule({ match = { namespace = "qs-osd" }, blur = true, ignore_alpha = 0.
 hl.layer_rule({ match = { namespace = "qs-launcher" }, blur = true, ignore_alpha = 0.8 })
 hl.layer_rule({ match = { namespace = "qs-notifications" }, blur = true, ignore_alpha = 0.8 })
 
+-- Wofi (lanzador). El fondo de la ventana es transparente y el panel usa
+-- alpha ~0.38, así que el blur deja ver lo que hay detrás (ventanas incluidas).
+-- xray = false difumina todo lo que queda debajo, no solo el wallpaper;
+-- ignore_alpha bajo evita difuminar el hueco transparente de las esquinas.
+hl.layer_rule({ match = { namespace = "wofi" }, blur = true, ignore_alpha = 0.25, xray = false })
+
 -- ==========================================================
 -- Overrides por equipo (se cargan al final para que puedan
 -- pisar cualquier valor de arriba). Si el archivo no existe,
