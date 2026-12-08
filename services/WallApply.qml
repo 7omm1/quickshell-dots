@@ -26,7 +26,9 @@ Singleton {
         const cmd = saveCmd +
             (isVideo
                 ? "pkill -x mpvpaper 2>/dev/null; sleep 0.4; " +
-                  "mpvpaper -f -o 'loop no-audio gpu-context' ALL " + quoted +
+                  "HZ=$(hyprctl monitors -j 2>/dev/null | grep -oE '\"refreshRate\":[0-9.]+' | head -n1 | cut -d: -f2); " +
+                  "HZ=${HZ:-60}; " +
+                  "mpvpaper -f -p -a FULL -o \"loop no-audio hwdec=auto panscan=1.0 video-sync=display-vdrop display-fps-override=$HZ interpolation=yes tscale=linear\" ALL " + quoted +
                   " >/dev/null 2>&1 &"
                 : "pkill -x mpvpaper 2>/dev/null; sleep 0.4; " +
                   "if command -v awww >/dev/null 2>&1; then " +
