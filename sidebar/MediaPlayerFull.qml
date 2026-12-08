@@ -28,6 +28,16 @@ Item {
     readonly property bool   isPlaying:   player?.playbackState === MprisPlaybackState.Playing
     readonly property real   position:    player?.position ?? 0
     readonly property real   length:      player?.length ?? 0
+    // Algunos reproductores reportan temporalmente una posición vieja o mayor
+    // que la duración actual (por ejemplo al cambiar de video/live). Evitamos
+    // que ese valor pinte la barra completa hasta que MPRIS se sincronice.
+    readonly property real   progressRatio: {
+        const maxTime = Number(root.length)
+        const currentTime = Number(root.position)
+        if (!Number.isFinite(maxTime) || maxTime <= 0 || !Number.isFinite(currentTime) || currentTime <= 0)
+            return 0
+        return Math.max(0, Math.min(1, currentTime / maxTime))
+    }
 
     // Separa "Artista - Canción" cuando el reproductor no da artista
     readonly property var trackInfo: {
@@ -948,7 +958,7 @@ Item {
                             anchors.bottom: parent.bottom
                             anchors.left: parent.left
                             anchors.margins: progressBg.border.width
-                            width: (parent.width - 2 * progressBg.border.width) * Math.max(0, Math.min(1, root.length > 0 ? (root.position / root.length) : 0))
+                            width: (parent.width - 2 * progressBg.border.width) * root.progressRatio
                             radius: height / 2
                             color: Theme.accent
                             Behavior on width { NumberAnimation { duration: 200 } }
@@ -961,8 +971,10 @@ Item {
                         hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: (mouse) => {
-                            if (root.player && root.player.canSeek && root.length > 0)
-                                root.player.position = (mouse.x / width) * root.length
+                            if (root.player && root.player.canSeek && root.length > 0) {
+                                const fraction = Math.max(0, Math.min(1, mouse.x / width))
+                                root.player.position = fraction * root.length
+                            }
                         }
                     }
                 }
