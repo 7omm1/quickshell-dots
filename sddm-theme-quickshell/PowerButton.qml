@@ -4,8 +4,10 @@ Rectangle {
     id: btn
 
     property string icon: ""
+    property string label: ""
     property color fg: "#EEE2CB"
     property color fgMute: Qt.rgba(fg.r, fg.g, fg.b, 0.52)
+    property color accent: fg
 
     signal clicked()
 
@@ -13,11 +15,11 @@ Rectangle {
     height: 42
     radius: 21
     color: mouse.containsMouse
-        ? Qt.rgba(fg.r, fg.g, fg.b, 0.10)
+        ? Qt.rgba(fg.r, fg.g, fg.b, 0.12)
         : Qt.rgba(fg.r, fg.g, fg.b, 0.05)
     border.width: 1
     border.color: mouse.containsMouse
-        ? Qt.rgba(fg.r, fg.g, fg.b, 0.20)
+        ? Qt.rgba(accent.r, accent.g, accent.b, 0.55)
         : Qt.rgba(fg.r, fg.g, fg.b, 0.08)
     scale: mouse.pressed ? 0.88 : (mouse.containsMouse ? 1.08 : 1.0)
 
@@ -28,10 +30,23 @@ Rectangle {
     Text {
         anchors.centerIn: parent
         text: btn.icon
-        color: mouse.containsMouse ? btn.fg : btn.fgMute
+        color: mouse.containsMouse ? btn.accent : btn.fgMute
         font.family: "JetBrainsMono Nerd Font"
         font.pixelSize: 16
         Behavior on color { ColorAnimation { duration: 150 } }
+    }
+
+    // Etiqueta flotante que aparece encima al pasar el ratón.
+    Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        anchors.bottom: parent.top
+        anchors.bottomMargin: 6
+        text: btn.label
+        color: btn.fg
+        font.family: "JetBrainsMono Nerd Font"
+        font.pixelSize: 10
+        opacity: (mouse.containsMouse && btn.label !== "") ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 160 } }
     }
 
     MouseArea {

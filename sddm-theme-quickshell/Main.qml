@@ -9,6 +9,7 @@ Rectangle {
     width: Screen.width
     height: Screen.height
     color: root.bgBase
+    clip: true
 
     // ── Paleta (se lee de theme.conf; fallback Aubergine/Amber) ──────
     readonly property color bgBase:  config.bg       ? config.bg       : "#2B1C33"
@@ -26,6 +27,7 @@ Rectangle {
 
     // Tintes del secundario para bordes y estados (sin blancos/negros).
     readonly property color line:        Qt.rgba(fg.r, fg.g, fg.b, 0.10)
+    readonly property color lineStrong:  Qt.rgba(fg.r, fg.g, fg.b, 0.20)
     readonly property color tintHover:   Qt.rgba(fg.r, fg.g, fg.b, 0.10)
     readonly property color accentSoft:  Qt.rgba(accent.r, accent.g, accent.b, 0.15)
     readonly property color accentLine:  Qt.rgba(accent.r, accent.g, accent.b, 0.42)
@@ -38,6 +40,14 @@ Rectangle {
     property bool busy: false
     property string infoMessage: ""
     property bool capsOn: keyboard.capsLock
+
+    // Saludo según la hora del día.
+    readonly property string greeting: {
+        const h = root.now.getHours()
+        if (h >= 6 && h < 12) return "Buenos días"
+        if (h >= 12 && h < 20) return "Buenas tardes"
+        return "Buenas noches"
+    }
 
     Timer {
         interval: 1000
@@ -52,6 +62,7 @@ Rectangle {
     Component.onCompleted: {
         Qt.callLater(function() { passInput.forceActiveFocus() })
         focusTimer.start()
+        introAnim.start()
     }
 
     Timer {
@@ -107,18 +118,96 @@ Rectangle {
     }
 
     // ── Fondo ────────────────────────────────────────────────────────
+    // Zoom lento y continuo (Ken Burns) para que el fondo no se sienta
+    // estático mientras esperas en el login.
     Image {
+        id: bgImage
         anchors.fill: parent
         source: config.background ? config.background : "background.jpg"
         fillMode: Image.PreserveAspectCrop
         asynchronous: true
         cache: true
+        scale: 1.04
+        transformOrigin: Item.Center
+
+        NumberAnimation on scale {
+            from: 1.04
+            to: 1.10
+            duration: 42000
+            loops: Animation.Infinite
+            easing.type: Easing.InOutSine
+            running: true
+        }
     }
 
     // Tinte suave del color base: unifica sin “pintar” la foto.
     Rectangle {
         anchors.fill: parent
-        color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.18)
+        color: Qt.rgba(root.bgBase.r, root.bgBase.g, root.bgBase.b, 0.22)
+    }
+
+    // ── Aurora ambiental (respira detrás de la tarjeta) ─────────────
+    Item {
+        anchors.fill: parent
+
+        // Resplandor inferior izquierdo.
+        Item {
+            width: 720
+            height: 720
+            x: root.width * 0.16 - width / 2
+            y: root.height * 0.72 - height / 2
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 720; height: 720; radius: 360
+                color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.035)
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 480; height: 480; radius: 240
+                color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.045)
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 260; height: 260; radius: 130
+                color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.055)
+            }
+
+            transform: Translate { id: blobA }
+            SequentialAnimation {
+                loops: Animation.Infinite
+                running: true
+                NumberAnimation { target: blobA; property: "x"; to: 70;  duration: 16000; easing.type: Easing.InOutSine }
+                NumberAnimation { target: blobA; property: "x"; to: 0;   duration: 16000; easing.type: Easing.InOutSine }
+            }
+        }
+
+        // Resplandor superior derecho.
+        Item {
+            width: 640
+            height: 640
+            x: root.width * 0.82 - width / 2
+            y: root.height * 0.18 - height / 2
+
+            Rectangle {
+                anchors.centerIn: parent
+                width: 640; height: 640; radius: 320
+                color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.025)
+            }
+            Rectangle {
+                anchors.centerIn: parent
+                width: 380; height: 380; radius: 190
+                color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.035)
+            }
+
+            transform: Translate { id: blobB }
+            SequentialAnimation {
+                loops: Animation.Infinite
+                running: true
+                NumberAnimation { target: blobB; property: "y"; to: -60; duration: 19000; easing.type: Easing.InOutSine }
+                NumberAnimation { target: blobB; property: "y"; to: 0;   duration: 19000; easing.type: Easing.InOutSine }
+            }
+        }
     }
 
     // Viñeta oscura neutra para dar contraste al reloj y a la tarjeta.
@@ -126,64 +215,146 @@ Rectangle {
         anchors.fill: parent
         gradient: Gradient {
             orientation: Gradient.Horizontal
-            GradientStop { position: 0.0;  color: Qt.rgba(0, 0, 0, 0.55) }
+            GradientStop { position: 0.0;  color: Qt.rgba(0, 0, 0, 0.58) }
             GradientStop { position: 0.42; color: Qt.rgba(0, 0, 0, 0.12) }
-            GradientStop { position: 1.0;  color: Qt.rgba(0, 0, 0, 0.50) }
+            GradientStop { position: 1.0;  color: Qt.rgba(0, 0, 0, 0.52) }
         }
     }
 
-    // ── Reloj ────────────────────────────────────────────────────────
+    // ── Bloque informativo (reloj + saludo) ─────────────────────────
     Column {
+        id: infoColumn
+
         anchors.left: parent.left
-        anchors.top: parent.top
-        anchors.margins: 56
-        spacing: 2
+        anchors.verticalCenter: parent.verticalCenter
+        anchors.leftMargin: 64
+        spacing: 0
+        opacity: 0
+        visible: root.width >= 1150
+
+        Row {
+            spacing: 10
+
+            Text {
+                id: clockMain
+                text: Qt.formatTime(root.now, "HH:mm")
+                color: root.fg
+                font.family: root.fontFamily
+                font.pixelSize: 82
+                font.weight: Font.Light
+            }
+
+            Item {
+                width: ssText.width
+                height: clockMain.height
+
+                Text {
+                    id: ssText
+                    anchors.bottom: parent.bottom
+                    anchors.bottomMargin: 10
+                    text: Qt.formatTime(root.now, "ss")
+                    color: root.accent
+                    font.family: root.fontFamily
+                    font.pixelSize: 22
+                    font.weight: Font.Medium
+                    opacity: 0.9
+                }
+            }
+        }
+
+        Rectangle {
+            width: 56
+            height: 2
+            radius: 1
+            color: root.accent
+            opacity: 0.85
+            // Pequeño late al cambiar el segundo.
+            SequentialAnimation on opacity {
+                loops: Animation.Infinite
+                running: true
+                NumberAnimation { to: 0.45; duration: 900; easing.type: Easing.InOutSine }
+                NumberAnimation { to: 0.9;  duration: 900; easing.type: Easing.InOutSine }
+            }
+        }
+
+        Item { width: 1; height: 16 }
 
         Text {
-            text: Qt.formatTime(root.now, "HH:mm")
+            text: root.greeting
             color: root.fg
             font.family: root.fontFamily
-            font.pixelSize: 62
-            font.weight: Font.Light
+            font.pixelSize: 22
+            font.weight: Font.DemiBold
         }
 
         Text {
             text: Qt.locale("es_AR").toString(root.now, "dddd, d 'de' MMMM 'de' yyyy")
             color: root.fgDim
             font.family: root.fontFamily
-            font.pixelSize: 15
+            font.pixelSize: 14
         }
 
-        Rectangle {
-            width: 46
-            height: 2
-            radius: 1
-            color: root.accent
-            opacity: 0.85
+        Item { width: 1; height: 18 }
+
+        RowLayout {
+            spacing: 8
+
+            Rectangle {
+                Layout.alignment: Qt.AlignVCenter
+                width: 7
+                height: 7
+                radius: 4
+                color: root.accent
+
+                SequentialAnimation on opacity {
+                    loops: Animation.Infinite
+                    running: true
+                    NumberAnimation { to: 0.35; duration: 1100; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1.0;  duration: 1100; easing.type: Easing.InOutSine }
+                }
+            }
+
+            Text {
+                text: sddm.hostName ? sddm.hostName : "NixOS"
+                color: root.fgMute
+                font.family: root.fontFamily
+                font.pixelSize: 12
+                Layout.alignment: Qt.AlignVCenter
+            }
         }
     }
 
-    // ── Hostname ─────────────────────────────────────────────────────
-    Row {
-        anchors.right: parent.right
-        anchors.top: parent.top
-        anchors.margins: 56
-        spacing: 8
+    // ── Sombra + halo de la tarjeta ─────────────────────────────────
+    Rectangle {
+        anchors.centerIn: parent
+        width: card.width + 64
+        height: card.height + 64
+        radius: card.radius + 32
+        color: Qt.rgba(0, 0, 0, 0.10)
+        opacity: 0.6
 
-        Rectangle {
-            width: 7
-            height: 7
-            radius: 4
-            color: root.foam
-            anchors.verticalCenter: parent.verticalCenter
+        SequentialAnimation on scale {
+            loops: Animation.Infinite
+            running: true
+            NumberAnimation { to: 1.03; duration: 5200; easing.type: Easing.InOutSine }
+            NumberAnimation { to: 1.0;  duration: 5200; easing.type: Easing.InOutSine }
         }
+    }
 
-        Text {
-            text: sddm.hostName ? sddm.hostName : "NixOS"
-            color: root.fgDim
-            font.family: root.fontFamily
-            font.pixelSize: 13
-        }
+    Rectangle {
+        anchors.centerIn: parent
+        width: card.width + 26
+        height: card.height + 26
+        radius: card.radius + 13
+        color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.06)
+    }
+
+    Rectangle {
+        anchors.centerIn: parent
+        width: card.width + 10
+        height: card.height + 18
+        radius: card.radius + 5
+        color: Qt.rgba(0, 0, 0, 0.22)
     }
 
     // ── Tarjeta de login ─────────────────────────────────────────────
@@ -192,18 +363,30 @@ Rectangle {
 
         anchors.centerIn: parent
         width: 400
-        height: 500
+        height: 520
         radius: 28
         color: Qt.rgba(root.bgCard.r, root.bgCard.g, root.bgCard.b, 0.94)
         border.width: 1
         border.color: root.failed ? Qt.rgba(root.rose.r, root.rose.g, root.rose.b, 0.65)
                                   : Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.30)
+        opacity: 0
+
+        // Degradado sutil para dar volumen al vidrio.
+        gradient: Gradient {
+            GradientStop { position: 0.0; color: Qt.rgba(Qt.lighter(root.bgCard, 1.06).r, Qt.lighter(root.bgCard, 1.06).g, Qt.lighter(root.bgCard, 1.06).b, 0.95) }
+            GradientStop { position: 0.55; color: Qt.rgba(root.bgCard.r, root.bgCard.g, root.bgCard.b, 0.93) }
+            GradientStop { position: 1.0; color: Qt.rgba(Qt.darker(root.bgCard, 1.08).r, Qt.darker(root.bgCard, 1.08).g, Qt.darker(root.bgCard, 1.08).b, 0.95) }
+        }
 
         property real shakeX: 0
         property real cardScale: 1
+        property real enterY: 26
 
         scale: cardScale
-        transform: Translate { x: card.shakeX }
+        transform: [
+            Translate { x: card.shakeX },
+            Translate { y: card.enterY }
+        ]
 
         Behavior on border.color { ColorAnimation { duration: 160 } }
 
@@ -224,28 +407,87 @@ Rectangle {
             NumberAnimation { target: card; property: "cardScale"; to: 1.0;   duration: 340; easing.type: Easing.OutElastic }
         }
 
+        // Entrada: la tarjeta y la info aparecen con un leve deslizamiento.
+        ParallelAnimation {
+            id: introAnim
+            NumberAnimation { target: card; property: "opacity"; from: 0; to: 1; duration: 560; easing.type: Easing.OutCubic }
+            NumberAnimation { target: card; property: "enterY"; from: 26; to: 0; duration: 760; easing.type: Easing.OutCubic }
+            NumberAnimation { target: infoColumn; property: "opacity"; from: 0; to: 1; duration: 900; easing.type: Easing.OutCubic }
+        }
+
+        // Filo de acento superior.
+        Rectangle {
+            anchors.top: parent.top
+            anchors.topMargin: 1
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: 72
+            height: 3
+            radius: 2
+            color: root.accent
+            opacity: 0.9
+        }
+
         ColumnLayout {
             anchors.fill: parent
             anchors.margins: 28
-            spacing: 14
+            spacing: 12
 
-            // Avatar
-            Rectangle {
+            // Avatar con anillo orbital
+            Item {
                 Layout.alignment: Qt.AlignHCenter
-                width: 76
-                height: 76
-                radius: 38
-                color: root.accentSoft
-                border.width: 1.5
-                border.color: root.accentLine
+                width: 96
+                height: 96
 
-                Text {
+                Rectangle {
                     anchors.centerIn: parent
-                    text: userInput.text.length > 0 ? userInput.text.charAt(0).toUpperCase() : "?"
-                    color: root.accent
-                    font.family: root.fontFamily
-                    font.pixelSize: 30
-                    font.bold: true
+                    width: 76
+                    height: 76
+                    radius: 38
+                    color: root.accentSoft
+                    border.width: 1.5
+                    border.color: root.accentLine
+
+                    Text {
+                        anchors.centerIn: parent
+                        text: userInput.text.length > 0 ? userInput.text.charAt(0).toUpperCase() : "?"
+                        color: root.accent
+                        font.family: root.fontFamily
+                        font.pixelSize: 30
+                        font.bold: true
+                    }
+                }
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: 92
+                    height: 92
+                    radius: 46
+                    color: "transparent"
+                    border.width: 1
+                    border.color: Qt.rgba(root.fg.r, root.fg.g, root.fg.b, 0.08)
+                }
+
+                Item {
+                    anchors.centerIn: parent
+                    width: 96
+                    height: 96
+
+                    Rectangle {
+                        width: 6
+                        height: 6
+                        radius: 3
+                        color: root.accent
+                        x: parent.width / 2 - 3
+                        y: -1
+                    }
+
+                    RotationAnimation on rotation {
+                        from: 0
+                        to: 360
+                        duration: 14000
+                        loops: Animation.Infinite
+                        running: true
+                    }
                 }
             }
 
@@ -276,6 +518,17 @@ Rectangle {
                 border.width: 1
                 border.color: userInput.activeFocus ? root.accent : root.line
                 Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    radius: parent.radius + 4
+                    color: "transparent"
+                    border.width: 1
+                    border.color: root.accentLine
+                    opacity: userInput.activeFocus ? 0.9 : 0
+                    Behavior on opacity { NumberAnimation { duration: 180 } }
+                }
 
                 RowLayout {
                     anchors.fill: parent
@@ -335,6 +588,17 @@ Rectangle {
                 border.color: root.failed ? root.rose
                             : (passInput.activeFocus ? root.accent : root.line)
                 Behavior on border.color { ColorAnimation { duration: 150 } }
+
+                Rectangle {
+                    anchors.fill: parent
+                    anchors.margins: -4
+                    radius: parent.radius + 4
+                    color: "transparent"
+                    border.width: 1
+                    border.color: root.failed ? root.rose : root.accentLine
+                    opacity: (passInput.activeFocus || root.failed) ? 0.9 : 0
+                    Behavior on opacity { NumberAnimation { duration: 180 } }
+                }
 
                 RowLayout {
                     anchors.fill: parent
@@ -434,6 +698,7 @@ Rectangle {
                 Layout.topMargin: 2
                 implicitHeight: 46
                 radius: 14
+                clip: true
                 color: loginMouse.pressed ? Qt.darker(root.accent, 1.15)
                        : (loginMouse.containsMouse ? Qt.lighter(root.accent, 1.06) : root.accent)
                 opacity: root.busy ? 0.65 : 1.0
@@ -442,6 +707,26 @@ Rectangle {
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Behavior on opacity { NumberAnimation { duration: 150 } }
                 Behavior on scale { NumberAnimation { duration: 240; easing.type: Easing.OutBack; easing.overshoot: 1.6 } }
+
+                // Brillo que barre el botón al pasar el ratón.
+                Rectangle {
+                    id: shine
+                    width: 70
+                    height: parent.height * 2
+                    y: -parent.height / 2
+                    rotation: 18
+                    color: Qt.rgba(1, 1, 1, 0.18)
+                    opacity: loginMouse.containsMouse ? 1 : 0
+                    x: -width
+                    Behavior on opacity { NumberAnimation { duration: 200 } }
+
+                    SequentialAnimation {
+                        running: loginMouse.containsMouse
+                        loops: Animation.Infinite
+                        NumberAnimation { target: shine; property: "x"; from: -shine.width; to: loginBtn.width + shine.width; duration: 1400; easing.type: Easing.InOutQuad }
+                        PauseAnimation { duration: 900 }
+                    }
+                }
 
                 Text {
                     anchors.centerIn: parent
@@ -504,33 +789,41 @@ Rectangle {
 
         PowerButton {
             visible: sddm.canSuspend
+            label: "Suspender"
             icon: "󰒲"
             fg: root.fg
             fgMute: root.fgMute
+            accent: root.accent
             onClicked: sddm.suspend()
         }
 
         PowerButton {
             visible: sddm.canHibernate
+            label: "Hibernar"
             icon: "󰤄"
             fg: root.fg
             fgMute: root.fgMute
+            accent: root.accent
             onClicked: sddm.hibernate()
         }
 
         PowerButton {
             visible: sddm.canReboot
+            label: "Reiniciar"
             icon: "󰜉"
             fg: root.fg
             fgMute: root.fgMute
+            accent: root.accent
             onClicked: sddm.reboot()
         }
 
         PowerButton {
             visible: sddm.canPowerOff
+            label: "Apagar"
             icon: "󰐥"
             fg: root.fg
             fgMute: root.fgMute
+            accent: root.accent
             onClicked: sddm.powerOff()
         }
     }

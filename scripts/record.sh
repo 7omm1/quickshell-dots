@@ -325,11 +325,14 @@ move_window_to_ws() {  # $1 = dirección, $2 = nombre de workspace
 # para que ocupe exactamente el tamaño grabado. Así el compositor y la app la
 # siguen considerando visible y no reducen la calidad de render.
 move_window_to_headless() {  # $1 = addr, $2 = ws headless, $3 = fullscreen previo, $4 = ws original
+    local current_fs
+    current_fs=$(client_info "$1" | cut -d'|' -f5)
+    [ -n "$current_fs" ] || return 1
     # Marcar ANTES de mover: si el proceso muere a mitad, la restauración
     # (o la limpieza de huérfanos) sabrá cómo devolverla.
-    printf 'win=%s\nws=%s\norigfs=%s\n' "$1" "$4" "$3" > "$MOVED"
+    printf 'win=%s\nws=%s\norigfs=%s\n' "$1" "$4" "$current_fs" > "$MOVED"
     move_window_to_ws "$1" "$2"
-    if [ "$3" = "0" ]; then
+    if [ "$current_fs" = "0" ]; then
         hl_dispatch "hl.dsp.window.fullscreen({ window = \"address:$1\" })"
     fi
 }
@@ -341,7 +344,8 @@ restore_moved_window() {
     local mwin mws mfs curfs
     mwin=$(state_get win)
     mws=$(state_get ws)
-    mfs=$(state_get origfs)
+    # El estado puede haber cambiado después de iniciar la grabación.
+    mfs=$(grep -m1 '^origfs=' "$MOVED" 2>/dev/null | cut -d= -f2-)
     # El marcador puede vivir sin STATE (sesión interrumpida).
     [ -z "$mwin" ] && mwin=$(grep -m1 '^win=' "$MOVED" 2>/dev/null | cut -d= -f2-)
     [ -z "$mws" ] && mws=$(grep -m1 '^ws=' "$MOVED" 2>/dev/null | cut -d= -f2-)
@@ -578,17 +582,28 @@ EOF
         $AUDIO_ARGS --pixel-format yuv420p -f "$FILE" &
     local pid=$!
 
-    # Si el usuario se cambia de workspace durante la grabación, la ventana
-    # pasa a estar oculta y algunas apps reducen su calidad de render. En ese
-    # momento la llevamos al monitor virtual en fullscreen: sigue "visible"
-    # para el compositor y la app, y la grabación conserva su tamaño real.
+    # Mientras el workspace original está oculto, mantener la ventana en el
+    # monitor virtual. Al volver a ese workspace, devolverla inmediatamente
+    # para que siga siendo visible e interactiva durante la grabación.
     (
+        hidden_since=0
         while kill -0 "$pid" 2>/dev/null; do
-            if [ ! -f "$MOVED" ] && [ -n "$hws" ] && ! window_visible "$addr"; then
-                echo "ventana oculta durante la grabación: moviéndola a $hws"
-                move_window_to_headless "$addr" "$hws" "$origfs" "$wname"
+            if [ -f "$MOVED" ] && visible_workspaces | grep -qxF "$wname"; then
+                restore_moved_window
+                hidden_since=0
+            elif [ ! -f "$MOVED" ] && [ -n "$hws" ] && ! window_visible "$addr"; then
+                # Evitar mover la ventana mientras se recorren workspaces
+                # rápidamente o todavía termina la animación de cambio.
+                hidden_since=$((hidden_since + 1))
+                if [ "$hidden_since" -ge 4 ]; then
+                    echo "ventana oculta durante la grabación: moviéndola a $hws"
+                    move_window_to_headless "$addr" "$hws" "$origfs" "$wname"
+                    hidden_since=0
+                fi
+            else
+                hidden_since=0
             fi
-            sleep 0.75
+            sleep 0.25
         done
     ) &
     local watcher=$!

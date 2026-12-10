@@ -363,6 +363,13 @@ and accent colours, and updates the installed `theme.conf` (using `sudo` or
 `--theme ID` (override the cached theme). `pywal` falls back to
 `forest-vermilion` because the greeter cannot sample the wallpaper.
 
+The greeter is more than a plain form: it has a slow Ken Burns background,
+ambient accent glow, a blurred-glass style card with a pulsing halo and an
+animated entrance, a live clock with seconds and a time-based greeting, an
+orbiting avatar ring, focus halos on the inputs, a shine sweep on the login
+button and labelled power buttons. Everything is driven by the same three
+palette colours, so a resync recolours the whole screen.
+
 Preview the theme without logging out:
 
 ```bash
