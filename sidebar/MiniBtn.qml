@@ -25,12 +25,16 @@ Rectangle {
     }
 
     radius: 15
-    color: root.active
-        ? Theme.tintActive
-        : (ma.containsMouse ? Theme.bgCardHover : Theme.bgSurface)
+    opacity: root.enabled ? 1 : 0.45
+    color: !root.enabled
+        ? Theme.bgInput
+        : (root.active
+            ? Theme.tintActive
+            : (ma.containsMouse ? Theme.bgCardHover : Theme.bgSurface))
     border.width: 1
     border.color: Theme.borderCard
     Behavior on color { ColorAnimation { duration: 130 } }
+    Behavior on opacity { NumberAnimation { duration: 130 } }
 
     RowLayout {
         id: row
@@ -57,6 +61,7 @@ Rectangle {
     GummyMouseArea {
         id: ma
         anchors.fill: parent
+        enabled: root.enabled
         onClicked: root.act()
     }
 }

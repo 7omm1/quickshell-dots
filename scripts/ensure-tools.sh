@@ -22,10 +22,15 @@ pkg_install() {
         return $?
     fi
 
-    local runner=""
-    if [ "$(id -u)" -eq 0 ]; then runner=""
-    elif has pkexec; then runner="pkexec"
-    elif has sudo; then runner="sudo"
+    local -a runner=()
+    if [ "$(id -u)" -eq 0 ]; then
+        runner=()
+    elif [ -n "${QS_SUDO_ASKPASS:-}" ] && [ -x "${QS_SUDO_ASKPASS}" ] && has sudo; then
+        runner=(env SUDO_ASKPASS="$QS_SUDO_ASKPASS" sudo -A -p "")
+    elif has pkexec; then
+        runner=(pkexec)
+    elif has sudo; then
+        runner=(sudo)
     else
         echo "No hay pkexec ni sudo para instalar paquetes." >&2
         return 1
@@ -33,16 +38,16 @@ pkg_install() {
 
     case "$DISTRO" in
         arch|endeavouros|manjaro|cachyos|garuda)
-            $runner pacman -S --needed --noconfirm "$@"
+            "${runner[@]}" pacman -S --needed --noconfirm "$@"
             ;;
         fedora)
-            $runner dnf install -y "$@"
+            "${runner[@]}" dnf install -y "$@"
             ;;
         debian|ubuntu|linuxmint|pop)
-            $runner apt-get update && $runner apt-get install -y "$@"
+            "${runner[@]}" apt-get update && "${runner[@]}" apt-get install -y "$@"
             ;;
         opensuse*|suse)
-            $runner zypper --non-interactive install "$@"
+            "${runner[@]}" zypper --non-interactive install "$@"
             ;;
         *)
             echo "Distro no reconocida: instala manualmente: $*" >&2
@@ -86,11 +91,29 @@ case "${1:-}" in
         has system-config-printer || local_missing=1
         has lsusb || local_missing=1
         [ "$local_missing" -eq 0 ] && exit 0
-        if [ "$DISTRO" = "nixos" ]; then
-            nix_install nixpkgs#cups nixpkgs#system-config-printer nixpkgs#usbutils
-        else
-            pkg_install cups cups-client system-config-printer usbutils
-        fi
+        case "$DISTRO" in
+            nixos)
+                nix_install nixpkgs#cups nixpkgs#cups-filters \
+                    nixpkgs#system-config-printer nixpkgs#usbutils nixpkgs#gutenprint
+                ;;
+            arch|endeavouros|manjaro|cachyos|garuda)
+                pkg_install cups cups-filters system-config-printer usbutils \
+                    gutenprint foomatic-db-gutenprint-ppds
+                ;;
+            debian|ubuntu|linuxmint|pop)
+                pkg_install cups cups-client cups-filters system-config-printer \
+                    usbutils printer-driver-gutenprint
+                ;;
+            fedora)
+                pkg_install cups cups-filters system-config-printer usbutils gutenprint
+                ;;
+            opensuse*|suse)
+                pkg_install cups cups-filters system-config-printer usbutils gutenprint
+                ;;
+            *)
+                pkg_install cups cups-client system-config-printer usbutils
+                ;;
+        esac
         ;;
     voice)
         missing=()

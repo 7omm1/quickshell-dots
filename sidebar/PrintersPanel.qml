@@ -8,9 +8,37 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 8
 
-    readonly property string activePrinter: PrinterService.defaultPrinter !== ""
-        ? PrinterService.defaultPrinter
-        : (PrinterService.printers.length > 0 ? PrinterService.printers[0].name : "")
+    readonly property bool working: PrinterService.busy
+
+    // Impresoras detectadas que aún no están conectadas, sin separar por
+    // tipo de conexión.
+    readonly property var detectedDevices: {
+        const out = []
+        const all = (PrinterService.usbDevices || [])
+            .concat(PrinterService.networkDevices || [])
+        const printers = PrinterService.printers || []
+        const seen = {}
+
+        for (let i = 0; i < all.length; i++) {
+            const d = all[i]
+            const u = String(d.uri || "")
+            const h = PrinterService.uriHost(u)
+            let connected = false
+
+            for (let j = 0; j < printers.length; j++) {
+                const pu = String(printers[j].uri || "")
+                if (u !== "" && pu === u) { connected = true; break }
+                if (h !== "" && PrinterService.uriHost(pu) === h) { connected = true; break }
+            }
+            if (connected) continue
+
+            const key = u !== "" ? u : (d.make + "|" + d.model)
+            if (seen[key]) continue
+            seen[key] = true
+            out.push(d)
+        }
+        return out
+    }
 
     Component.onCompleted: PrinterService.refresh()
 
@@ -21,29 +49,36 @@ ColumnLayout {
         }
     }
 
+    // ── Acciones rápidas ──
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
 
         MiniBtn {
             Layout.fillWidth: true
-            icon: "󰑐"
-            label: "Actualizar"
-            onAct: PrinterService.refresh()
-        }
-        MiniBtn {
-            Layout.fillWidth: true
-            icon: "󰐪"
-            label: "Auto USB"
-            ink: Theme.foam
-            onAct: PrinterService.autoSetup()
+            icon: "󰍉"
+            label: "Buscar"
+            enabled: !root.working
+            onAct: PrinterService.search()
         }
         MiniBtn {
             Layout.fillWidth: true
             icon: "󰒓"
             label: "Ajustes"
+            enabled: !root.working
             onAct: PrinterService.openSettings()
         }
+    }
+
+    // Aviso de autenticación mientras se ejecuta una acción con root.
+    Text {
+        Layout.fillWidth: true
+        visible: root.working
+        text: "Si aparece una ventana de contraseña, introdúcela para autorizar el cambio."
+        color: Theme.gold
+        font.family: Theme.font
+        font.pixelSize: 9
+        wrapMode: Text.WordWrap
     }
 
     // ── CUPS apagado o cliente sin instalar ──
@@ -75,13 +110,21 @@ ColumnLayout {
                 font.bold: true
                 wrapMode: Text.WordWrap
             }
+            Text {
+                Layout.fillWidth: true
+                text: "Se instalarán CUPS, utilidades y controladores básicos. Necesita tu contraseña."
+                color: Theme.fgMute
+                font.family: Theme.font
+                font.pixelSize: 9
+                wrapMode: Text.WordWrap
+            }
             MiniBtn {
                 Layout.fillWidth: true
                 icon: "󰐪"
-                label: "Instalar soporte de impresión"
+                label: root.working ? "Instalando…" : "Instalar soporte de impresión"
                 ink: Theme.foam
-                onAct: Quickshell.execDetached(["bash", "-c",
-                    "bash ~/.config/quickshell/scripts/ensure-tools.sh print"])
+                enabled: !root.working
+                onAct: PrinterService.installSupport()
             }
         }
     }
@@ -116,19 +159,12 @@ ColumnLayout {
                 font.bold: true
                 wrapMode: Text.WordWrap
             }
-            Text {
-                Layout.fillWidth: true
-                text: "Al activarlo se conectarán solas las impresoras USB que detecte."
-                color: Theme.fgMute
-                font.family: Theme.font
-                font.pixelSize: 9
-                wrapMode: Text.WordWrap
-            }
             MiniBtn {
                 Layout.fillWidth: true
                 icon: "󰐪"
-                label: PrinterService.busy ? "Activando…" : "Activar impresión"
+                label: root.working ? "Activando…" : "Activar impresión"
                 ink: Theme.foam
+                enabled: !root.working
                 onAct: PrinterService.enableCups()
             }
         }
@@ -143,25 +179,52 @@ ColumnLayout {
         font.pixelSize: 9
     }
 
-    Text {
-        visible: PrinterService.message !== ""
+    // ── Mensajes de la última operación ──
+    Rectangle {
         Layout.fillWidth: true
-        text: PrinterService.message
-        color: Theme.fgMute
-        font.family: Theme.font
-        font.pixelSize: 9
-        wrapMode: Text.WordWrap
+        visible: PrinterService.message !== ""
+        implicitHeight: msgRow.implicitHeight + 14
+        radius: Theme.radiusSm
+        color: Theme.bgSurface
+        border.width: 1
+        border.color: Theme.borderCard
+
+        RowLayout {
+            id: msgRow
+            anchors {
+                top: parent.top
+                left: parent.left
+                right: parent.right
+                margins: 7
+            }
+            spacing: 6
+            Text {
+                text: root.working ? "󰔟" : "󰄬"
+                color: root.working ? Theme.gold : Theme.foam
+                font.family: Theme.font
+                font.pixelSize: 12
+            }
+            Text {
+                Layout.fillWidth: true
+                text: PrinterService.message
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: 9
+                wrapMode: Text.WordWrap
+            }
+        }
     }
 
-    // ── Impresoras USB detectadas (aunque aún no estén configuradas) ──
+    // ── Impresoras detectadas y conectadas ──
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 4
-        visible: PrinterService.usbDevices.length > 0
+        visible: PrinterService.printers.length > 0
+                 || (root.detectedDevices || []).length > 0
 
         Text {
             Layout.fillWidth: true
-            text: "USB detectado"
+            text: "Impresoras"
             color: Theme.fgMute
             font.family: Theme.font
             font.pixelSize: 9
@@ -169,28 +232,126 @@ ColumnLayout {
         }
 
         Repeater {
-            model: PrinterService.usbDevices
+            model: PrinterService.printers
 
             delegate: Rectangle {
-                id: usbRow
+                id: printerCard
                 required property var modelData
 
-                readonly property bool connected: {
-                    const ps = PrinterService.printers
-                    for (let i = 0; i < ps.length; i++)
-                        if (ps[i].uri === modelData.uri) return true
-                    return false
-                }
+                readonly property bool isDefault: modelData.name === PrinterService.defaultPrinter
 
                 Layout.fillWidth: true
-                implicitHeight: usbInner.implicitHeight + 14
+                implicitHeight: prow.implicitHeight + 14
                 radius: Theme.radiusMd
                 color: Theme.bgSurface
                 border.width: 1
-                border.color: connected ? Theme.foam : Theme.borderCard
+                border.color: modelData.error !== ""
+                    ? Theme.rose
+                    : (printerCard.isDefault ? Theme.foam : Theme.borderCard)
+
+                ColumnLayout {
+                    id: prow
+                    anchors {
+                        top: parent.top
+                        left: parent.left
+                        right: parent.right
+                        margins: 8
+                    }
+                    spacing: 6
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 8
+
+                        Text {
+                            text: "󰐪"
+                            color: modelData.error !== "" ? Theme.rose : Theme.fgMute
+                            font.family: Theme.font
+                            font.pixelSize: 16
+                        }
+
+                        Text {
+                            Layout.fillWidth: true
+                            text: modelData.name
+                            color: Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            font.bold: true
+                            elide: Text.ElideRight
+                        }
+
+                        Text {
+                            visible: printerCard.isDefault
+                            text: "󰓎"
+                            color: Theme.gold
+                            font.family: Theme.font
+                            font.pixelSize: 9
+                        }
+                    }
+
+                    // Solo se muestran errores reales de la impresora.
+                    Text {
+                        Layout.fillWidth: true
+                        visible: modelData.error !== ""
+                        text: modelData.error
+                        color: Theme.rose
+                        font.family: Theme.font
+                        font.pixelSize: 9
+                        wrapMode: Text.WordWrap
+                    }
+
+                    RowLayout {
+                        Layout.fillWidth: true
+                        spacing: 6
+
+                        MiniBtn {
+                            Layout.fillWidth: true
+                            visible: !printerCard.isDefault
+                            icon: "󰓎"
+                            label: "Predeterminar"
+                            ink: Theme.gold
+                            enabled: !root.working
+                            onAct: PrinterService.setDefault(modelData.name)
+                        }
+                        MiniBtn {
+                            Layout.fillWidth: true
+                            icon: "󰐪"
+                            label: "Prueba"
+                            ink: Theme.foam
+                            enabled: !root.working
+                            onAct: PrinterService.testPrint(modelData.name)
+                        }
+                        MiniBtn {
+                            Layout.fillWidth: true
+                            icon: "󰓛"
+                            label: "Parar"
+                            ink: Theme.rose
+                            enabled: !root.working
+                            onAct: PrinterService.cancelPrinter(modelData.name)
+                        }
+                    }
+                }
+            }
+        }
+
+        Repeater {
+            model: root.detectedDevices || []
+
+            delegate: Rectangle {
+                id: deviceRow
+                required property var modelData
+
+                readonly property bool needsCups: String(modelData.uri || "") === ""
+
+                Layout.fillWidth: true
+                implicitHeight: deviceInner.implicitHeight + 14
+                radius: Theme.radiusMd
+                color: Theme.bgSurface
+                border.width: 1
+                border.color: Theme.borderCard
 
                 RowLayout {
-                    id: usbInner
+                    id: deviceInner
                     anchors {
                         left: parent.left
                         right: parent.right
@@ -201,43 +362,35 @@ ColumnLayout {
                     spacing: 8
 
                     Text {
-                        text: "󰐪"
-                        color: connected ? Theme.foam : Theme.fgMute
+                        text: String(modelData.uri || "").startsWith("usb:") ? "󰐪" : "󰖟"
+                        color: Theme.fgMute
                         font.family: Theme.font
                         font.pixelSize: 16
                     }
 
-                    ColumnLayout {
+                    Text {
                         Layout.fillWidth: true
-                        spacing: 1
-                        Text {
-                            Layout.fillWidth: true
-                            text: usbRow.modelData.name !== ""
-                                ? usbRow.modelData.name : usbRow.modelData.uri
-                            color: Theme.fg
-                            font.family: Theme.font
-                            font.pixelSize: 10
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: usbRow.connected ? "Conectada" : "Lista para conectar"
-                            color: Theme.fgMute
-                            font.family: Theme.font
-                            font.pixelSize: 9
-                            elide: Text.ElideRight
-                        }
+                        text: modelData.name
+                        color: Theme.fg
+                        font.family: Theme.font
+                        font.pixelSize: 10
+                        font.bold: true
+                        elide: Text.ElideRight
                     }
 
                     MiniBtn {
-                        icon: usbRow.connected ? "󰄳" : "󰐪"
-                        label: usbRow.connected ? "Lista" : "Conectar"
+                        icon: "󰐪"
+                        label: deviceRow.needsCups
+                            ? (root.working ? "…" : "Activar")
+                            : (root.working ? "…" : "Conectar")
                         ink: Theme.foam
+                        enabled: !root.working
                         onAct: {
-                            if (!usbRow.connected)
-                                PrinterService.addUsb(usbRow.modelData.uri,
-                                    usbRow.modelData.make, usbRow.modelData.model)
+                            if (deviceRow.needsCups)
+                                PrinterService.enableCups()
+                            else
+                                PrinterService.addUsb(deviceRow.modelData.uri,
+                                    deviceRow.modelData.make, deviceRow.modelData.model)
                         }
                     }
                 }
@@ -245,101 +398,20 @@ ColumnLayout {
         }
     }
 
-    Repeater {
-        model: PrinterService.printers
-
-        delegate: Rectangle {
-            required property var modelData
-
-            Layout.fillWidth: true
-            implicitHeight: prow.implicitHeight + 14
-            radius: Theme.radiusMd
-            color: Theme.bgSurface
-            border.width: 1
-            border.color: Theme.borderCard
-
-            RowLayout {
-                id: prow
-                anchors {
-                    left: parent.left
-                    right: parent.right
-                    verticalCenter: parent.verticalCenter
-                    leftMargin: 9
-                    rightMargin: 7
-                }
-                spacing: 8
-
-                Text {
-                    text: "󰐪"
-                    color: modelData.status === "Imprimiendo" ? Theme.foam : Theme.fgMute
-                    font.family: Theme.font
-                    font.pixelSize: 16
-                }
-
-                ColumnLayout {
-                    Layout.fillWidth: true
-                    spacing: 1
-
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 5
-                        Text {
-                            Layout.fillWidth: true
-                            text: modelData.name
-                            color: Theme.fg
-                            font.family: Theme.font
-                            font.pixelSize: 11
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            visible: modelData.name === PrinterService.defaultPrinter
-                            text: "󰓎"
-                            color: Theme.gold
-                            font.family: Theme.font
-                            font.pixelSize: 9
-                        }
-                    }
-
-                    Text {
-                        Layout.fillWidth: true
-                        text: (modelData.status || "Lista")
-                              + (modelData.uri !== "" ? " · " + modelData.uri : "")
-                        color: Theme.fgMute
-                        font.family: Theme.font
-                        font.pixelSize: 9
-                        elide: Text.ElideRight
-                    }
-                }
-
-                MiniBtn {
-                    icon: "󰐪"
-                    label: "Prueba"
-                    ink: Theme.foam
-                    onAct: PrinterService.testPrint(modelData.name)
-                }
-                MiniBtn {
-                    icon: "󰓛"
-                    label: "Parar"
-                    ink: Theme.rose
-                    onAct: PrinterService.cancelPrinter(modelData.name)
-                }
-            }
-        }
-    }
-
+    // ── Sin impresoras ──
     Text {
         visible: PrinterService.available && PrinterService.cupsRunning
                  && PrinterService.printers.length === 0
-                 && PrinterService.usbDevices.length === 0
+                 && (root.detectedDevices || []).length === 0
         Layout.fillWidth: true
-        text: "Sin impresoras. Conecta una por USB o revisa la red."
+        text: "Sin impresoras."
         color: Theme.fgMute
         font.family: Theme.font
         font.pixelSize: 9
         wrapMode: Text.WordWrap
     }
 
+    // ── Trabajos en cola ──
     ColumnLayout {
         Layout.fillWidth: true
         spacing: 4
@@ -359,6 +431,7 @@ ColumnLayout {
                 icon: "󰓛"
                 label: "Detener todo"
                 ink: Theme.rose
+                enabled: !root.working
                 onAct: PrinterService.cancelAll()
             }
         }
@@ -390,31 +463,20 @@ ColumnLayout {
                         font.family: Theme.font
                         font.pixelSize: 13
                     }
-                    ColumnLayout {
+                    Text {
                         Layout.fillWidth: true
-                        spacing: 0
-                        Text {
-                            Layout.fillWidth: true
-                            text: modelData.id
-                            color: Theme.fg
-                            font.family: Theme.font
-                            font.pixelSize: 10
-                            font.bold: true
-                            elide: Text.ElideRight
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: modelData.printer + (modelData.user !== "" ? " · " + modelData.user : "")
-                            color: Theme.fgMute
-                            font.family: Theme.font
-                            font.pixelSize: 9
-                            elide: Text.ElideRight
-                        }
+                        text: modelData.id
+                        color: Theme.fg
+                        font.family: Theme.font
+                        font.pixelSize: 10
+                        font.bold: true
+                        elide: Text.ElideRight
                     }
                     MiniBtn {
                         icon: "󰅖"
                         label: "Cancelar"
                         ink: Theme.rose
+                        enabled: !root.working
                         onAct: PrinterService.cancelJob(modelData.id)
                     }
                 }
@@ -422,56 +484,4 @@ ColumnLayout {
         }
     }
 
-    ColumnLayout {
-        Layout.fillWidth: true
-        spacing: 4
-        visible: PrinterService.available && PrinterService.connections.length > 0
-
-        Text {
-            Layout.fillWidth: true
-            text: "Conexiones detectadas"
-            color: Theme.fgMute
-            font.family: Theme.font
-            font.pixelSize: 9
-            font.bold: true
-        }
-
-        Repeater {
-            model: PrinterService.connections.slice(0, 6)
-
-            delegate: Rectangle {
-                required property var modelData
-
-                Layout.fillWidth: true
-                implicitHeight: 26
-                radius: Theme.radiusSm
-                color: Theme.bgSurface
-                border.width: 1
-                border.color: Theme.borderCard
-
-                RowLayout {
-                    anchors {
-                        fill: parent
-                        leftMargin: 8
-                        rightMargin: 8
-                    }
-                    spacing: 6
-                    Text {
-                        text: modelData.type === "network" ? "󰖟" : "󰐪"
-                        color: Theme.fgMute
-                        font.family: Theme.font
-                        font.pixelSize: 11
-                    }
-                    Text {
-                        Layout.fillWidth: true
-                        text: modelData.uri
-                        color: Theme.fgMute
-                        font.family: Theme.font
-                        font.pixelSize: 9
-                        elide: Text.ElideMiddle
-                    }
-                }
-            }
-        }
-    }
 }
