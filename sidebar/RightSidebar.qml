@@ -205,10 +205,23 @@ Scope {
                                     }
                                 }
 
-                                // ── Herramientas: rejilla 2x2, se abren con clic ──
+                                // ── Herramientas: rejilla 2x2. El módulo se
+                                //    despliega justo debajo de la fila del botón
+                                //    pulsado, empujando el resto de botones hacia
+                                //    abajo (Impresoras/Accesibilidad → fila 2,
+                                //    Proyección/Transmitir → fila 3). ──
                                 SidebarGroup {
+                                    id: toolsGroup
                                     spacing: 10
 
+                                    readonly property bool topOpen:
+                                        UIState.toolDialog === "printers"
+                                        || UIState.toolDialog === "accessibility"
+                                    readonly property bool bottomOpen:
+                                        UIState.toolDialog === "projection"
+                                        || UIState.toolDialog === "cast"
+
+                                    // Fila 1
                                     GridLayout {
                                         Layout.fillWidth: true
                                         columns: 2
@@ -229,6 +242,142 @@ Scope {
                                             active: UIState.toolDialog === "accessibility"
                                             onAct: UIState.toggleTool("accessibility")
                                         }
+                                    }
+
+                                    // Módulo de la fila 1 (debajo de Impresoras/Accesibilidad)
+                                    Rectangle {
+                                        id: topToolBox
+                                        Layout.fillWidth: true
+                                        Layout.preferredHeight: slotH
+                                        visible: slotH > 0.5
+                                        clip: true
+
+                                        // Altura objetivo animada. Conservamos la
+                                        // última altura conocida para que al cambiar
+                                        // entre Impresoras y Accesibilidad no se
+                                        // colapse y vuelva a crecer.
+                                        property bool open: toolsGroup.topOpen
+                                        property real slotH: 0
+                                        property real lastInnerH: 0
+                                        readonly property real innerH: topToolLoader.item
+                                            ? topToolLoader.item.implicitHeight + 20 : 0
+                                        onInnerHChanged: if (innerH > 1) lastInnerH = innerH
+                                        onLastInnerHChanged: {
+                                            if (!open) return
+                                            if (Math.abs(slotH - lastInnerH) < 2) return
+                                            topHeightClose.stop()
+                                            topHeightOpen.restart()
+                                        }
+
+                                        // Mantiene la última fuente para que el
+                                        // contenido siga visible mientras se cierra.
+                                        property string liveSource: ""
+                                        readonly property string wantedSource:
+                                            UIState.toolDialog === "printers" ? "PrintersPanel.qml"
+                                            : (UIState.toolDialog === "accessibility"
+                                                ? "AccessibilityPanel.qml" : "")
+                                        onWantedSourceChanged: if (wantedSource !== "") liveSource = wantedSource
+
+                                        // Efecto goma: se aplasta un poco y rebota
+                                        // al abrir o al cambiar de módulo.
+                                        property real popScale: 1
+                                        scale: popScale
+                                        transformOrigin: Item.Center
+
+                                        onOpenChanged: {
+                                            if (open) {
+                                                topCloseAnim.stop()
+                                                topHeightClose.stop()
+                                                topPopAnim.restart()
+                                                topHeightOpen.restart()
+                                            } else {
+                                                topPopAnim.stop()
+                                                topHeightOpen.stop()
+                                                topCloseAnim.restart()
+                                                topHeightClose.restart()
+                                            }
+                                        }
+                                        onLiveSourceChanged: {
+                                            if (open) {
+                                                topCloseAnim.stop()
+                                                topPopAnim.restart()
+                                            }
+                                        }
+
+                                        SequentialAnimation {
+                                            id: topPopAnim
+                                            NumberAnimation {
+                                                target: topToolBox; property: "popScale"
+                                                to: 0.94; duration: 90; easing.type: Easing.OutQuad
+                                            }
+                                            NumberAnimation {
+                                                target: topToolBox; property: "popScale"
+                                                to: 1.035; duration: 210
+                                                easing.type: Easing.OutBack; easing.overshoot: 2.2
+                                            }
+                                            NumberAnimation {
+                                                target: topToolBox; property: "popScale"
+                                                to: 1.0; duration: 140; easing.type: Easing.OutQuad
+                                            }
+                                        }
+                                        NumberAnimation {
+                                            id: topCloseAnim
+                                            target: topToolBox; property: "popScale"
+                                            to: 0.96; duration: 180; easing.type: Easing.OutQuad
+                                        }
+
+                                        // Altura: al abrir rebota por encima del
+                                        // tamaño final; al cerrar se recoge con
+                                        // anticipación (efecto goma).
+                                        NumberAnimation {
+                                            id: topHeightOpen
+                                            target: topToolBox; property: "slotH"
+                                            to: topToolBox.lastInnerH
+                                            duration: 360
+                                            easing.type: Easing.OutBack
+                                            easing.overshoot: 1.35
+                                        }
+                                        NumberAnimation {
+                                            id: topHeightClose
+                                            target: topToolBox; property: "slotH"
+                                            to: 0
+                                            duration: 300
+                                            easing.type: Easing.InBack
+                                            easing.overshoot: 1.2
+                                        }
+
+                                        opacity: open ? 1 : 0
+                                        Behavior on opacity {
+                                            NumberAnimation { duration: 210; easing.type: Easing.OutCubic }
+                                        }
+
+                                        radius: Theme.radiusMd
+                                        color: Theme.bgInput
+                                        border.width: 1
+                                        border.color: Theme.borderCard
+
+                                        Loader {
+                                            id: topToolLoader
+                                            active: toolsGroup.topOpen || topToolBox.slotH > 0.5
+                                            source: topToolBox.liveSource
+                                            height: item ? item.implicitHeight : 0
+                                            anchors {
+                                                top: parent.top
+                                                left: parent.left
+                                                right: parent.right
+                                                margins: 10
+                                            }
+                                        }
+                                    }
+
+                                    // Fila 2: se desplaza a la 3 si hay un
+                                    // módulo abierto en la fila 1.
+                                    GridLayout {
+                                        Layout.fillWidth: true
+                                        columns: 2
+                                        columnSpacing: 8
+                                        rowSpacing: 8
+
                                         SquareBtn {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 68
@@ -245,40 +394,121 @@ Scope {
                                         }
                                     }
 
+                                    // Módulo de la fila 2 (debajo de Proyección/Transmitir)
                                     Rectangle {
+                                        id: bottomToolBox
                                         Layout.fillWidth: true
-                                        visible: UIState.toolDialog !== ""
-                                        implicitHeight: toolBody.implicitHeight + 20
+                                        Layout.preferredHeight: slotH
+                                        visible: slotH > 0.5
+                                        clip: true
+
+                                        property bool open: toolsGroup.bottomOpen
+                                        property real slotH: 0
+                                        property real lastInnerH: 0
+                                        readonly property real innerH: bottomToolLoader.item
+                                            ? bottomToolLoader.item.implicitHeight + 20 : 0
+                                        onInnerHChanged: if (innerH > 1) lastInnerH = innerH
+                                        onLastInnerHChanged: {
+                                            if (!open) return
+                                            if (Math.abs(slotH - lastInnerH) < 2) return
+                                            bottomHeightClose.stop()
+                                            bottomHeightOpen.restart()
+                                        }
+
+                                        property string liveSource: ""
+                                        readonly property string wantedSource:
+                                            UIState.toolDialog === "projection" ? "ProjectionPanel.qml"
+                                            : (UIState.toolDialog === "cast"
+                                                ? "CastPanel.qml" : "")
+                                        onWantedSourceChanged: if (wantedSource !== "") liveSource = wantedSource
+
+                                        // Efecto goma: se aplasta un poco y rebota
+                                        // al abrir o al cambiar de módulo.
+                                        property real popScale: 1
+                                        scale: popScale
+                                        transformOrigin: Item.Center
+
+                                        onOpenChanged: {
+                                            if (open) {
+                                                bottomCloseAnim.stop()
+                                                bottomHeightClose.stop()
+                                                bottomPopAnim.restart()
+                                                bottomHeightOpen.restart()
+                                            } else {
+                                                bottomPopAnim.stop()
+                                                bottomHeightOpen.stop()
+                                                bottomCloseAnim.restart()
+                                                bottomHeightClose.restart()
+                                            }
+                                        }
+                                        onLiveSourceChanged: {
+                                            if (open) {
+                                                bottomCloseAnim.stop()
+                                                bottomPopAnim.restart()
+                                            }
+                                        }
+
+                                        SequentialAnimation {
+                                            id: bottomPopAnim
+                                            NumberAnimation {
+                                                target: bottomToolBox; property: "popScale"
+                                                to: 0.94; duration: 90; easing.type: Easing.OutQuad
+                                            }
+                                            NumberAnimation {
+                                                target: bottomToolBox; property: "popScale"
+                                                to: 1.035; duration: 210
+                                                easing.type: Easing.OutBack; easing.overshoot: 2.2
+                                            }
+                                            NumberAnimation {
+                                                target: bottomToolBox; property: "popScale"
+                                                to: 1.0; duration: 140; easing.type: Easing.OutQuad
+                                            }
+                                        }
+                                        NumberAnimation {
+                                            id: bottomCloseAnim
+                                            target: bottomToolBox; property: "popScale"
+                                            to: 0.96; duration: 180; easing.type: Easing.OutQuad
+                                        }
+
+                                        // Altura: rebote al abrir y recogida con
+                                        // anticipación al cerrar.
+                                        NumberAnimation {
+                                            id: bottomHeightOpen
+                                            target: bottomToolBox; property: "slotH"
+                                            to: bottomToolBox.lastInnerH
+                                            duration: 360
+                                            easing.type: Easing.OutBack
+                                            easing.overshoot: 1.35
+                                        }
+                                        NumberAnimation {
+                                            id: bottomHeightClose
+                                            target: bottomToolBox; property: "slotH"
+                                            to: 0
+                                            duration: 300
+                                            easing.type: Easing.InBack
+                                            easing.overshoot: 1.2
+                                        }
+
+                                        opacity: open ? 1 : 0
+                                        Behavior on opacity {
+                                            NumberAnimation { duration: 210; easing.type: Easing.OutCubic }
+                                        }
+
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
                                         border.width: 1
                                         border.color: Theme.borderCard
 
-                                        ColumnLayout {
-                                            id: toolBody
+                                        Loader {
+                                            id: bottomToolLoader
+                                            active: toolsGroup.bottomOpen || bottomToolBox.slotH > 0.5
+                                            source: bottomToolBox.liveSource
+                                            height: item ? item.implicitHeight : 0
                                             anchors {
                                                 top: parent.top
                                                 left: parent.left
                                                 right: parent.right
                                                 margins: 10
-                                            }
-                                            spacing: 8
-
-                                            PrintersPanel {
-                                                Layout.fillWidth: true
-                                                visible: UIState.toolDialog === "printers"
-                                            }
-                                            AccessibilityPanel {
-                                                Layout.fillWidth: true
-                                                visible: UIState.toolDialog === "accessibility"
-                                            }
-                                            ProjectionPanel {
-                                                Layout.fillWidth: true
-                                                visible: UIState.toolDialog === "projection"
-                                            }
-                                            CastPanel {
-                                                Layout.fillWidth: true
-                                                visible: UIState.toolDialog === "cast"
                                             }
                                         }
                                     }
@@ -443,6 +673,13 @@ Scope {
                                                     Layout.preferredHeight: 62
                                                     icon: "󰆿"; label: "Región"; ink: Theme.accent
                                                     onAct: UIState.startRecording("region")
+                                                }
+                                                SquareBtn {
+                                                    Layout.fillWidth: true
+                                                    Layout.columnSpan: 2
+                                                    Layout.preferredHeight: 62
+                                                    icon: "󰖲"; label: "Ventana (PipeWire)"; ink: Theme.foam
+                                                    onAct: UIState.startRecording("portal")
                                                 }
                                             }
 
