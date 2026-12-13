@@ -232,6 +232,16 @@ Scope {
                             boundsBehavior: Flickable.StopAtBounds
                             clip: true
 
+                            function reveal(item) {
+                                Qt.callLater(function() {
+                                    if (!item.visible) return
+                                    const bottom = item.mapToItem(col, 0, item.height).y + col.y
+                                    const maxY = Math.max(0, contentHeight - height)
+                                    if (bottom > contentY + height - 12)
+                                        contentY = Math.min(maxY, bottom - height + 12)
+                                })
+                            }
+
                             ColumnLayout {
                                 id: col
                                 anchors.top: parent.top
@@ -337,26 +347,20 @@ Scope {
                                     Rectangle {
                                         id: topToolBox
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: slotH
-                                        visible: slotH > 0.5
+                                        Layout.minimumHeight: 0
+                                        Layout.preferredHeight: Math.max(0, slotH)
+                                        visible: open || slotH > 0.5
                                         clip: true
 
-                                        // Altura objetivo animada. Conservamos la
-                                        // última altura conocida para que al cambiar
-                                        // entre Impresoras y Accesibilidad no se
-                                        // colapse y vuelva a crecer.
+                                        // La altura sigue el contenido cargado, incluso si cambia después de abrir.
                                         property bool open: toolsGroup.topOpen
-                                        property real slotH: 0
-                                        property real lastInnerH: 0
                                         readonly property real innerH: topToolLoader.item
                                             ? topToolLoader.item.implicitHeight + 20 : 0
-                                        onInnerHChanged: if (innerH > 1) lastInnerH = innerH
-                                        onLastInnerHChanged: {
-                                            if (!open) return
-                                            if (Math.abs(slotH - lastInnerH) < 2) return
-                                            topHeightClose.stop()
-                                            topHeightOpen.restart()
+                                        property real slotH: open ? innerH : 0
+                                        Behavior on slotH {
+                                            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
                                         }
+                                        onSlotHChanged: if (open) scroll.reveal(this)
 
                                         // Mantiene la última fuente para que el
                                         // contenido siga visible mientras se cierra.
@@ -376,14 +380,10 @@ Scope {
                                         onOpenChanged: {
                                             if (open) {
                                                 topCloseAnim.stop()
-                                                topHeightClose.stop()
                                                 topPopAnim.restart()
-                                                topHeightOpen.restart()
                                             } else {
                                                 topPopAnim.stop()
-                                                topHeightOpen.stop()
                                                 topCloseAnim.restart()
-                                                topHeightClose.restart()
                                             }
                                         }
                                         onLiveSourceChanged: {
@@ -413,26 +413,6 @@ Scope {
                                             id: topCloseAnim
                                             target: topToolBox; property: "popScale"
                                             to: 0.96; duration: 180; easing.type: Easing.OutQuad
-                                        }
-
-                                        // Altura: al abrir rebota por encima del
-                                        // tamaño final; al cerrar se recoge con
-                                        // anticipación (efecto goma).
-                                        NumberAnimation {
-                                            id: topHeightOpen
-                                            target: topToolBox; property: "slotH"
-                                            to: topToolBox.lastInnerH
-                                            duration: 360
-                                            easing.type: Easing.OutBack
-                                            easing.overshoot: 1.35
-                                        }
-                                        NumberAnimation {
-                                            id: topHeightClose
-                                            target: topToolBox; property: "slotH"
-                                            to: 0
-                                            duration: 300
-                                            easing.type: Easing.InBack
-                                            easing.overshoot: 1.2
                                         }
 
                                         opacity: open ? 1 : 0
@@ -487,22 +467,19 @@ Scope {
                                     Rectangle {
                                         id: bottomToolBox
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: slotH
-                                        visible: slotH > 0.5
+                                        Layout.minimumHeight: 0
+                                        Layout.preferredHeight: Math.max(0, slotH)
+                                        visible: open || slotH > 0.5
                                         clip: true
 
                                         property bool open: toolsGroup.bottomOpen
-                                        property real slotH: 0
-                                        property real lastInnerH: 0
                                         readonly property real innerH: bottomToolLoader.item
                                             ? bottomToolLoader.item.implicitHeight + 20 : 0
-                                        onInnerHChanged: if (innerH > 1) lastInnerH = innerH
-                                        onLastInnerHChanged: {
-                                            if (!open) return
-                                            if (Math.abs(slotH - lastInnerH) < 2) return
-                                            bottomHeightClose.stop()
-                                            bottomHeightOpen.restart()
+                                        property real slotH: open ? innerH : 0
+                                        Behavior on slotH {
+                                            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
                                         }
+                                        onSlotHChanged: if (open) scroll.reveal(this)
 
                                         property bool showCastPanel: false
                                         Connections {
@@ -522,14 +499,10 @@ Scope {
                                         onOpenChanged: {
                                             if (open) {
                                                 bottomCloseAnim.stop()
-                                                bottomHeightClose.stop()
                                                 bottomPopAnim.restart()
-                                                bottomHeightOpen.restart()
                                             } else {
                                                 bottomPopAnim.stop()
-                                                bottomHeightOpen.stop()
                                                 bottomCloseAnim.restart()
-                                                bottomHeightClose.restart()
                                             }
                                         }
                                         onShowCastPanelChanged: {
@@ -559,25 +532,6 @@ Scope {
                                             id: bottomCloseAnim
                                             target: bottomToolBox; property: "popScale"
                                             to: 0.96; duration: 180; easing.type: Easing.OutQuad
-                                        }
-
-                                        // Altura: rebote al abrir y recogida con
-                                        // anticipación al cerrar.
-                                        NumberAnimation {
-                                            id: bottomHeightOpen
-                                            target: bottomToolBox; property: "slotH"
-                                            to: bottomToolBox.lastInnerH
-                                            duration: 360
-                                            easing.type: Easing.OutBack
-                                            easing.overshoot: 1.35
-                                        }
-                                        NumberAnimation {
-                                            id: bottomHeightClose
-                                            target: bottomToolBox; property: "slotH"
-                                            to: 0
-                                            duration: 300
-                                            easing.type: Easing.InBack
-                                            easing.overshoot: 1.2
                                         }
 
                                         opacity: open ? 1 : 0
@@ -637,6 +591,7 @@ Scope {
                                     Rectangle {
                                         Layout.fillWidth: true
                                         visible: UIState.captureDialog
+                                        onVisibleChanged: if (visible) scroll.reveal(this)
                                         implicitHeight: capBody.implicitHeight + 20
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
@@ -659,21 +614,21 @@ Scope {
                                                 columnSpacing: 8
                                                 rowSpacing: 8
 
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰍹"; label: "Pantalla"; ink: Theme.foam
                                                     onAct: UIState.captureFullScreen()
                                                 }
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰆿"; label: "Región"; ink: Theme.accent
                                                     onAct: UIState.captureRegion()
                                                 }
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰆏"; label: "Mano"; ink: Theme.gold
                                                     onAct: UIState.startFreehandCapture()
                                                 }
@@ -686,6 +641,7 @@ Scope {
                                         id: recordPanel
                                         Layout.fillWidth: true
                                         visible: UIState.recordDialog
+                                        onVisibleChanged: if (visible) scroll.reveal(this)
                                         implicitHeight: recBody.implicitHeight + 20
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
@@ -753,22 +709,22 @@ Scope {
                                                 columnSpacing: 8
                                                 rowSpacing: 8
 
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰍹"; label: "Pantalla"; ink: Theme.foam
                                                     onAct: UIState.startRecording("screen")
                                                 }
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰆿"; label: "Región"; ink: Theme.accent
                                                     onAct: UIState.startRecording("region")
                                                 }
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
                                                     Layout.columnSpan: 2
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰖲"; label: "Ventana (PipeWire)"; ink: Theme.foam
                                                     onAct: UIState.startRecording("portal")
                                                 }
@@ -885,6 +841,7 @@ Scope {
                                     Rectangle {
                                         Layout.fillWidth: true
                                         visible: root.sessionOpen
+                                        onVisibleChanged: if (visible) scroll.reveal(this)
                                         implicitHeight: sessionBody.implicitHeight + 20
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
@@ -907,9 +864,9 @@ Scope {
                                                 columnSpacing: 8
                                                 rowSpacing: 8
 
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰌾"; label: "Bloquear"; ink: Theme.foam
                                                     onAct: {
                                                         root.sessionOpen = false
@@ -917,9 +874,9 @@ Scope {
                                                         LockState.show()
                                                     }
                                                 }
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰍃"; label: "Cerrar sesión"; ink: Theme.accent
                                                     onAct: {
                                                         root.sessionOpen = false
@@ -927,9 +884,9 @@ Scope {
                                                         UIState.logout()
                                                     }
                                                 }
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰜉"; label: "Reiniciar"; ink: Theme.gold
                                                     onAct: {
                                                         root.sessionOpen = false
@@ -937,9 +894,9 @@ Scope {
                                                         root.run("systemctl reboot 2>/dev/null || loginctl reboot 2>/dev/null")
                                                     }
                                                 }
-                                                SquareBtn {
+                                                MiniBtn {
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: 62
+                                                    Layout.preferredHeight: 40
                                                     icon: "󰐥"; label: "Apagar"; ink: Theme.rose
                                                     onAct: {
                                                         root.sessionOpen = false

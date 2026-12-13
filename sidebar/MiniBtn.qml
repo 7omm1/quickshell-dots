@@ -10,11 +10,12 @@ Rectangle {
     id: root
     property string icon: ""
     property string label: ""
+    property string detail: ""
     property color ink: Theme.foam
     property bool active: false
     signal act
 
-    implicitHeight: 30
+    implicitHeight: 40
     implicitWidth: row.implicitWidth + 20
 
     transform: Scale {
@@ -24,7 +25,7 @@ Rectangle {
         yScale: root.jellyY
     }
 
-    radius: 15
+    radius: 8
     opacity: root.enabled ? 1 : 0.45
     color: !root.enabled
         ? Theme.bgInput
@@ -46,14 +47,22 @@ Rectangle {
             text: root.icon
             color: root.active ? root.ink : Theme.fgMute
             font.family: Theme.font
-            font.pixelSize: 13
+            font.pixelSize: 15
         }
         Text {
             visible: root.label !== ""
             text: root.label
             color: root.active ? Theme.fg : Theme.fgDim
             font.family: Theme.font
-            font.pixelSize: 10
+            font.pixelSize: 11
+            font.bold: true
+        }
+        Text {
+            visible: root.detail !== ""
+            text: root.detail
+            color: root.active ? root.ink : Theme.fgMute
+            font.family: Theme.font
+            font.pixelSize: 9
             font.bold: true
         }
     }

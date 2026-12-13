@@ -29,6 +29,12 @@ SAVEHIST=10000
 setopt HIST_IGNORE_ALL_DUPS HIST_VERIFY SHARE_HISTORY
 bindkey -e 2>/dev/null || true
 
+# Oh My Zsh
+export ZSH="$HOME/.oh-my-zsh"
+ZSH_THEME="robbyrussell"
+plugins=(git)
+[ -f "$ZSH/oh-my-zsh.sh" ] && source "$ZSH/oh-my-zsh.sh"
+
 # Prompt básico si no hay framework (oh-my-zsh, starship, etc.)
 if [ -z "$ZSH_THEME" ] && ! command -v starship >/dev/null 2>&1; then
     PROMPT='%F{blue}%n%f@%F{green}%m%f %F{cyan}%~%f %# '

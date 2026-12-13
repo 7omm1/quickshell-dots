@@ -110,14 +110,7 @@ ColumnLayout {
                 font.bold: true
                 wrapMode: Text.WordWrap
             }
-            Text {
-                Layout.fillWidth: true
-                text: "Se instalarán CUPS, utilidades y controladores básicos. Necesita tu contraseña."
-                color: Theme.fgMute
-                font.family: Theme.font
-                font.pixelSize: 9
-                wrapMode: Text.WordWrap
-            }
+
             MiniBtn {
                 Layout.fillWidth: true
                 icon: "󰐪"

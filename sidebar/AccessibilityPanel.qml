@@ -261,7 +261,7 @@ ColumnLayout {
         }
     }
 
-    PillBtn {
+    MiniBtn {
         Layout.fillWidth: true
         icon: "󰙎"
         label: "Lupa"
@@ -271,7 +271,7 @@ ColumnLayout {
         onAct: root.toggleMagnifier()
     }
 
-    PillBtn {
+    MiniBtn {
         Layout.fillWidth: true
         icon: "󰍬"
         label: "Interacción por voz"
@@ -282,7 +282,7 @@ ColumnLayout {
         onAct: root.toggleVoice()
     }
 
-    PillBtn {
+    MiniBtn {
         Layout.fillWidth: true
         icon: "󰌌"
         label: "Teclado virtual"
@@ -293,15 +293,7 @@ ColumnLayout {
         onAct: root.toggleKeyboard()
     }
 
-    Text {
-        visible: root.magnifierOn
-        Layout.fillWidth: true
-        text: "Rueda del ratón: acercar / alejar · Pellizco de dos dedos en el touchpad"
-        color: Theme.fgMute
-        font.family: Theme.font
-        font.pixelSize: 9
-        wrapMode: Text.WordWrap
-    }
+
 
     GridLayout {
         Layout.fillWidth: true

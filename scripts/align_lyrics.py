@@ -220,8 +220,11 @@ def plain_lines(text, duration):
     # tomados como segundos) comprimiría toda la letra en unos segundos.
     if total < len(lines) * 0.9:
         total = len(lines) * 3.2
-    start = min(4.0, total * 0.06)
-    usable = max(1.0, total - 2 * start)
+    # Los videos de YouTube suelen tener intro/outro; un arranque fijo de 4 s
+    # adelantaba toda la letra plana. Se estima un margen más realista.
+    start = min(20.0, max(5.0, total * 0.06))
+    outro = min(20.0, max(5.0, total * 0.05))
+    usable = max(1.0, total - start - outro)
     weights = [max(8, len(l)) for l in lines]
     acc = 0.0
     out = []
@@ -352,6 +355,55 @@ def estimate_offset(lines, trans_words):
     return shift, matched, eligible
 
 
+def anchor_estimated_lines(lines, trans_words):
+    """Ubica versos aproximados en la transcripción, respetando su orden.
+
+    Exige coincidencias de texto, no solo actividad vocal: una voz hablada o
+    los instrumentos de la introducción no deben activar el karaoke.
+    """
+    tokens = [w["token"] for w in trans_words]
+    anchors = []
+    cursor = 0
+    eligible = 0
+    for i, line in enumerate(lines):
+        wanted = [norm_token(w) for w in line["text"].split()]
+        wanted = [w for w in wanted if w]
+        if len(wanted) < 2:
+            continue
+        eligible += 1
+        best = None
+        for j in range(cursor, len(tokens)):
+            for size in range(max(2, len(wanted) - 1), len(wanted) + 2):
+                if j + size > len(tokens):
+                    continue
+                score = difflib.SequenceMatcher(None, wanted, tokens[j:j + size], autojunk=False).ratio()
+                if score >= 0.8 and (best is None or score > best[0]):
+                    best = (score, j, size)
+            if best and best[0] >= 0.99:
+                break
+        if best:
+            _, j, size = best
+            anchors.append((i, float(trans_words[j]["start"])))
+            cursor = j + size
+    if len(anchors) < 2 or len(anchors) < eligible * 0.35 or anchors[0][0] != 0:
+        return False
+    original = [float(line["time"]) for line in lines]
+    for k, (index, start) in enumerate(anchors):
+        lines[index]["time"] = start
+        if k + 1 >= len(anchors):
+            continue
+        next_index, end = anchors[k + 1]
+        span = original[next_index] - original[index]
+        for i in range(index + 1, next_index):
+            fraction = ((original[i] - original[index]) / span if span > 0
+                        else (i - index) / (next_index - index))
+            lines[i]["time"] = start + (end - start) * fraction
+    last_index, last_start = anchors[-1]
+    for i in range(last_index + 1, len(lines)):
+        lines[i]["time"] = last_start + max(0.0, original[i] - original[last_index])
+    return True
+
+
 def char_offsets(text, words):
     low = text.lower().replace("’", "'")
     pos = 0
@@ -442,6 +494,7 @@ def main():
     ap.add_argument("--lrc-text", default="")
     ap.add_argument("--model", default="small")
     ap.add_argument("--force", action="store_true")
+    ap.add_argument("--estimated", action="store_true")
     ap.add_argument("--transcribe-only", action="store_true")
     ap.add_argument("--out", default="")
     args = ap.parse_args()
@@ -456,8 +509,8 @@ def main():
             json.dump({"language": language, "words": words}, f)
         return
 
-    key_src = "|".join(["v3", args.title, args.artist, str(int(args.duration)),
-                        args.url, args.audio, args.model])
+    key_src = "|".join(["v4", args.title, args.artist, str(int(args.duration)),
+                        args.url, args.audio, args.model, str(args.estimated), args.lrc_text])
     key = hashlib.sha1(key_src.encode("utf-8")).hexdigest()[:16]
     cache_path = os.path.join(CACHE_DIR, key + ".json")
     if os.path.exists(cache_path) and not args.force:
@@ -465,7 +518,10 @@ def main():
         sys.stdout.write("__ALIGN_JSON__" + open(cache_path, encoding="utf-8").read())
         return
 
-    if args.lyrics:
+    if args.estimated and args.lrc_text:
+        lines = parse_lrc(args.lrc_text)
+        source = "karaoke"
+    elif args.lyrics:
         src = open(os.path.expanduser(args.lyrics), encoding="utf-8").read()
         lines = parse_lrc(src) or plain_lines(src, args.duration)
         source = "archivo"
@@ -508,7 +564,13 @@ def main():
             fail("La letra encontrada no coincide con la voz de esta pista "
                  "(%d%% de coincidencia)." % round(coverage * 100))
 
-        offset, matched_lines, eligible_lines = estimate_offset(lines, trans_words)
+        if args.estimated or source == "lrclib-plain":
+            if not anchor_estimated_lines(lines, trans_words):
+                fail("No se pudo identificar con seguridad el comienzo de la letra en la voz.")
+            offset, matched_lines, eligible_lines = 0.0, 2, 0
+            log("Inicio de la letra identificado en la voz.")
+        else:
+            offset, matched_lines, eligible_lines = estimate_offset(lines, trans_words)
         # Solo se rechaza cuando hay bastantes versos para comparar y ninguno
         # coincide con la voz: indica letra de otra canción.
         if eligible_lines >= 6 and matched_lines < 2:

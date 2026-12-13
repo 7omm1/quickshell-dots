@@ -39,17 +39,56 @@ Item {
         return Math.max(0, Math.min(1, currentTime / maxTime))
     }
 
-    // Separa "Artista - Canción" cuando el reproductor no da artista
-    readonly property var trackInfo: {
-        let t = root.trackTitle
-        let a = root.trackArtist
-        if ((a === "" || a === "—") && t.indexOf(" - ") !== -1) {
-            const parts = t.split(" - ")
-            a = parts[0].trim()
-            t = parts.slice(1).join(" - ").trim()
+    // URL real de la pista (YouTube y la mayoría de reproductores la exponen)
+    readonly property string trackUrl: {
+        const md = (root.player && root.player.metadata) ? root.player.metadata : ({})
+        let u = md["xesam:url"] || ""
+        if (Array.isArray(u)) u = u[0] || ""
+        return String(u || "")
+    }
+
+    // YouTube suele dar el canal como artista ("... - Topic", "...VEVO",
+    // "YouTube Music") y "Artista - Canción" dentro del título. Detectarlo
+    // permite buscar la letra con el artista y el título correctos.
+    function looksLikeChannel(name) {
+        const s = (name || "").toLowerCase().trim()
+        if (s === "" || s === "—" || s === "youtube" || s === "youtube music"
+                || s === "various artists" || s === "topic")
+            return true
+        if (/\s-\s*topic$/.test(s) || /vevo$/.test(s))
+            return true
+        return false
+    }
+
+    function splitTrackInfo(rawTitle, rawArtist) {
+        let t = (rawTitle || "").trim()
+        let a = (rawArtist || "").trim()
+        const hasA = a !== "" && a !== "—"
+        const parts = t.split(/\s+[-–—]\s+/)
+        if (parts.length >= 2) {
+            const first = parts[0].trim()
+            const rest = parts.slice(1).join(" - ").trim()
+            // "Canción - Artista" (canales que invierten el orden).
+            if (hasA && root.textMatches(a, rest) && !root.textMatches(a, first)
+                    && first.length >= 2) {
+                t = first
+            // "Artista - Canción" también cuando el canal coincide con el artista.
+            } else if (hasA && root.textMatches(a, first) && rest.length >= 2) {
+                t = rest
+            // Canal de YouTube sin artista útil: el título trae "Artista - Canción".
+            } else if (!hasA || root.looksLikeChannel(a)) {
+                if (first.length >= 2 && first.length <= 60) {
+                    a = first
+                    t = rest
+                }
+            }
         }
+        // Sufijos de canal que no forman parte del nombre del artista.
+        a = a.replace(/\s*-\s*topic$/i, "").replace(/vevo$/i, "").trim()
         return { title: t, artist: a }
     }
+
+    readonly property var trackInfo: root.splitTrackInfo(root.trackTitle, root.trackArtist)
     readonly property string displayTitle:  trackInfo.title !== "" ? trackInfo.title : "Sin reproducción"
     readonly property string displayArtist: (trackInfo.artist !== "" && trackInfo.artist !== "—") ? trackInfo.artist : "—"
 
@@ -73,6 +112,12 @@ Item {
     property string plainLyrics:      ""
     property int    currentLineIndex: -1
     property real   karaokeProgress:  0    // 0..1 dentro del verso activo
+    property var    lineDurations:    []    // duración de relleno por verso (LRC sin "end")
+    property int    instrumentalIndex: -2  // -1: intro; >= 0: pausa tras ese verso
+    property real   instrumentalProgress: 0
+    readonly property bool hasInstrumentalIntro: syncedLines.length > 0
+        && syncedLines[0].time + lyricDelay >= 2
+    readonly property var instrumentalPauses: root.findInstrumentalPauses(root.syncedLines, root.lineDurations, root.length)
     // Desfase manual (s) por canción. Positivo = la letra va más tarde.
     property real   lyricDelay:       0
     property var    lyricDelays:      ({})
@@ -91,9 +136,10 @@ Item {
 
     implicitHeight: body.implicitHeight
 
-    // MPRIS no actualiza "position" solo: hay que pedirlo mientras suena
+    // MPRIS interpola position, pero hay que notificar para actualizar la vista.
+    // El karaoke necesita más cuadros que la barra de progreso normal.
     Timer {
-        interval: 200
+        interval: root.showLyrics ? 33 : 200
         running: root.isPlaying
         repeat: true
         onTriggered: root.player?.positionChanged()
@@ -154,19 +200,118 @@ Item {
     }
 
     onPositionChanged: updateKaraokeLine()
+    onSyncedLinesChanged: root.lineDurations = root.computeLineDurations(root.syncedLines, root.length)
+    onLengthChanged: if (root.syncedLines.length > 0)
+        root.lineDurations = root.computeLineDurations(root.syncedLines, root.length)
+
+    function medianOf(arr) {
+        if (!arr || arr.length === 0) return 0
+        const a = arr.slice().sort((x, y) => x - y)
+        return a[Math.floor(a.length / 2)]
+    }
+
+    // Duración con la que se "pinta" cada verso cuando la letra solo trae el
+    // instante de inicio de cada línea (LRC clásico). Se precalcula una vez por
+    // canción para no repetir el cálculo en cada fotograma.
+    //
+    // En un tramo continuo el verso se canta hasta que empieza el siguiente,
+    // así que se rellena durante casi todo el hueco: nunca termina antes de
+    // tiempo (efecto "se apresura"). Cuando el hueco es mucho mayor de lo
+    // normal (fin de estrofa, interludio instrumental) el verso se canta a
+    // ritmo normal y el resto del hueco queda como pausa visible entre
+    // párrafos, en vez de estirar el texto lentamente por todo el silencio.
+    function computeLineDurations(lines, total) {
+        const n = lines.length
+        const durs = new Array(n)
+        if (n === 0) return durs
+        const gaps = new Array(n)
+        for (let i = 0; i < n; i++) {
+            const s = lines[i].time
+            const nx = i + 1 < n
+                ? lines[i + 1].time
+                : (total > s ? total : s + Math.max(3, (lines[i].text || "").length * 0.25))
+            let gap = nx - s
+            if (!(gap > 0.2)) gap = Math.max(0.6, (lines[i].text || "").length * 0.2)
+            gaps[i] = gap
+        }
+        // El tiempo hasta el final del audio no es la duración del último verso:
+        // puede incluir un outro largo. No lo usamos para calcular el ritmo.
+        const referenceGaps = n > 1 ? gaps.slice(0, n - 1) : []
+        const mg = root.medianOf(referenceGaps) || 3
+        // Hueco "normal" = el de un verso continuo. Los claramente mayores
+        // corresponden a pausas entre estrofas o interludios.
+        const breakGap = Math.max(mg * 1.6, mg + 1.5)
+        const denseRates = []
+        for (let i = 0; i < n - 1; i++) {
+            const len = (lines[i].text || "").length
+            if (len > 0 && gaps[i] <= breakGap)
+                denseRates.push(len / gaps[i])
+        }
+        const rate = root.medianOf(denseRates)   // caracteres/segundo al cantar
+        for (let i = 0; i < n; i++) {
+            const len = (lines[i].text || "").length
+            if (len === 0) { durs[i] = 0; continue }
+            if (i === n - 1) {
+                // Para el último verso estima su duración con el ritmo anterior,
+                // no con la duración del outro.
+                const natural = rate > 0 ? len / rate : Math.max(1, len * 0.15)
+                durs[i] = Math.min(gaps[i] * 0.94, Math.max(0.4, natural))
+            } else if (gaps[i] <= breakGap) {
+                durs[i] = gaps[i] * 0.94
+            } else {
+                const natural = rate > 0 ? len / rate : gaps[i] * 0.6
+                durs[i] = Math.min(gaps[i] * 0.94, Math.max(0.4, natural))
+            }
+        }
+        return durs
+    }
+
+    // Identifica pausas largas a partir del final del verso o de su duración
+    // estimada. Con LRC por línea son aproximaciones, no detección de voz.
+    function findInstrumentalPauses(lines, durations, total) {
+        const pauses = []
+        for (let i = 0; i < lines.length; i++) {
+            const line = lines[i]
+            const next = i + 1 < lines.length ? lines[i + 1].time : total
+            if (!isFinite(next) || next <= line.time) { pauses.push(null); continue }
+            let end = Number(line.end)
+            const words = line.words || []
+            if (!(end > line.time) && words.length > 0) {
+                const last = words[words.length - 1]
+                end = Number(last.end)
+                if (!(end > last.time)) end = Math.max(Number(last.time) + 0.3,
+                    line.time + (durations[i] || 0))
+            }
+            if (!(end > line.time)) end = line.time + (durations[i] || 0)
+            pauses.push(isFinite(end) && end > line.time && next - end >= 3.5
+                ? { start: end, end: next } : null)
+        }
+        return pauses
+    }
 
     function updateKaraokeLine() {
         if (!root.showLyrics || root.syncedLines.length === 0) {
             root.currentLineIndex = -1
             root.karaokeProgress = 0
+            root.instrumentalIndex = -2
             return
         }
         const pos = root.position - root.lyricDelay
         let idx = -1
         for (let i = 0; i < root.syncedLines.length; i++) {
-            if (pos + 0.25 >= root.syncedLines[i].time) idx = i
+            if (pos >= root.syncedLines[i].time) idx = i
             else break
         }
+        const pause = idx >= 0 ? root.instrumentalPauses[idx] : null
+        const instrumental = idx < 0 && root.hasInstrumentalIntro ? -1
+            : (pause && pos >= pause.start && pos < pause.end ? idx : -2)
+        if (instrumental !== root.instrumentalIndex) {
+            root.instrumentalIndex = instrumental
+            if (instrumental >= 0) root.scrollToLine(instrumental)
+        }
+        root.instrumentalProgress = instrumental === -1
+            ? Math.max(0, Math.min(1, root.position / Math.max(0.001, root.syncedLines[0].time + root.lyricDelay)))
+            : (instrumental >= 0 ? Math.max(0, Math.min(1, (pos - pause.start) / (pause.end - pause.start))) : 0)
         if (idx !== root.currentLineIndex) {
             root.currentLineIndex = idx
             root.scrollToLine(idx)
@@ -180,29 +325,41 @@ Item {
             const next = idx + 1 < root.syncedLines.length ? root.syncedLines[idx + 1].time : 0
             const gap = next > start ? next - start : (root.length > start ? root.length - start : 4)
             const ws = line.words
-            if (ws && ws.length > 1) {
-                // LRC enriquecido: avance exacto por palabra.
+            if (ws && ws.length > 0) {
+                // Usa el final de cada palabra para no pintar durante las pausas.
                 let i = 0
                 while (i + 1 < ws.length && pos >= ws[i + 1].time) i++
                 const t0 = ws[i].time
-                const t1 = i + 1 < ws.length
-                    ? ws[i + 1].time
-                    : Math.max(t0 + 0.3, (ws[i].end || (start + gap)))
+                const nextTime = i + 1 < ws.length ? ws[i + 1].time : start + gap
+                const wordEnd = Number(ws[i].end)
+                const estimatedEnd = start + (root.lineDurations[idx] || gap * 0.94)
+                const fallbackEnd = i + 1 < ws.length ? nextTime
+                    : (line.end > t0 ? line.end : Math.max(t0 + 0.3, estimatedEnd))
+                const t1 = Math.min(nextTime, isFinite(wordEnd) && wordEnd > t0 ? wordEnd : fallbackEnd)
                 const c0 = ws[i].offset
-                const total = Math.max(1, (line.text || "").length)
-                const c1 = i + 1 < ws.length ? ws[i + 1].offset : total
-                const frac = Math.max(0, Math.min(1, (pos - t0) / Math.max(0.12, t1 - t0)))
+                const text = line.text || ""
+                const total = Math.max(1, text.length)
+                let c1 = i + 1 < ws.length ? ws[i + 1].offset : total
+                while (c1 > c0 && /\s/.test(text.charAt(c1 - 1))) c1--
+                const frac = Math.max(0, Math.min(1, (pos - t0) / Math.max(0.001, t1 - t0)))
                 root.karaokeProgress = Math.max(0, Math.min(1,
                     (c0 + frac * Math.max(0, c1 - c0)) / total))
             } else {
-                // Sin tiempos por palabra: no estires el relleno durante un
-                // silencio instrumental. Se estima la duración cantada por
-                // longitud del verso y se limita al hueco real hasta la
-                // siguiente línea (nunca dos líneas a la vez).
-                const txtLen = (line.text || "").length
-                const est = Math.min(gap, Math.max(1.4, txtLen * 0.12))
+                let est = 0
+                // lyricsfile incluye start/end de cada verso: se rellena en el
+                // tiempo exacto en que se canta esa línea.
+                if (isFinite(line.end) && line.end > start) {
+                    est = line.end - start
+                } else {
+                    // LRC normal: duración precalculada teniendo en cuenta las
+                    // pausas entre estrofas (ver computeLineDurations).
+                    const d = root.lineDurations[idx]
+                    est = (d && d > 0) ? d : gap * 0.94
+                }
+                // El verso nunca dura más que el hueco hasta la línea siguiente.
+                const dur = Math.min(gap * 0.98, Math.max(0.35, est))
                 root.karaokeProgress = Math.max(0, Math.min(1,
-                    (pos - start) / Math.max(0.35, est)))
+                    (pos - start) / Math.max(0.3, dur)))
             }
         } else {
             root.karaokeProgress = 0
@@ -239,9 +396,7 @@ Item {
     // para detectar el desfase y ajusta palabra por palabra la letra conocida.
     function startAlignment() {
         if (root.alignRunning || root.syncedLines.length === 0) return
-        const md = (root.player && root.player.metadata) ? root.player.metadata : ({})
-        let url = md["xesam:url"] || ""
-        if (Array.isArray(url)) url = url[0] || ""
+        const url = root.trackUrl
         if (url === "") {
             root.alignStatus = "Esta pista no expone una URL de audio (¿Spotify?)"
             alignMsgTimer.restart()
@@ -254,19 +409,38 @@ Item {
         root.alignError = ""
         root.alignStatus = "Preparando alineación…"
         alignProc.targetKey = root.lyricKey
-        alignProc.command = [py, script,
+        const command = [py, script,
             "--title", root.trackInfo.title,
             "--artist", (root.trackInfo.artist === "—" ? "" : root.trackInfo.artist),
             "--duration", String(Math.round(root.length || 0)),
             "--url", url,
             "--lrc-text", root.currentLrcText(),
             "--model", "base"]
+        if (root.lyricsEstimated) command.push("--estimated")
+        alignProc.command = command
         alignProc.running = true
+    }
+
+    // Solo se intenta automáticamente con letras sin tiempos reales y si el
+    // entorno opcional ya está instalado; las letras sincronizadas no cambian.
+    Process {
+        id: autoAlignProbe
+        property string targetKey: ""
+        command: ["test", "-x", (Quickshell.env("HOME") || "") + "/.local/share/quickshell-lyrics/profile/bin/python"]
+        onExited: (exitCode, exitStatus) => {
+            if (exitCode === 0 && targetKey === root.lyricKey && root.lyricsEstimated
+                    && !root.alignRunning && root.syncedLines.length > 0)
+                root.startAlignment()
+        }
     }
 
     // Mantiene el verso activo a ~35 % desde la parte superior de la pantalla
     function scrollToLine(idx) {
-        if (idx < 0) return
+        if (idx < 0) {
+            lyricsScrollAnim.stop()
+            karaokeList.positionViewAtBeginning()
+            return
+        }
         Qt.callLater(function() {
             if (!karaokeList || idx >= karaokeList.count) return
             const kids = karaokeList.contentItem ? karaokeList.contentItem.children : []
@@ -280,7 +454,9 @@ Item {
                 return
             }
             const maxY = Math.max(0, karaokeList.contentHeight - karaokeList.height)
-            const target = Math.max(0, Math.min(maxY, item.y + item.height / 2 - karaokeList.height * 0.35))
+            const focusY = root.instrumentalIndex === idx && item.pauseCenter !== undefined
+                ? item.pauseCenter : item.height / 2
+            const target = Math.max(0, Math.min(maxY, item.y + focusY - karaokeList.height * 0.35))
             lyricsScrollAnim.stop()
             lyricsScrollAnim.to = target
             lyricsScrollAnim.start()
@@ -302,14 +478,22 @@ Item {
         onTriggered: root.scrollToLine(root.currentLineIndex)
     }
 
-    // Limpia títulos sucios de YouTube para que lrclib encuentre la canción
+    // Limpia títulos sucios de YouTube para que lrclib encuentre la canción.
+    // Los videos suelen añadir "(Official Music Video)", "Video Oficial",
+    // "Lyric Video", "En Vivo", "HD", etc. que no forman parte del título.
     function cleanQuery(str) {
         return (str || "")
-            .replace(/\(.*?(official|video|audio|lyrics|letra|hd|4k|visualizer|remastered).*?\)/gi, "")
-            .replace(/\[.*?(official|video|audio|lyrics|letra|hd|4k|visualizer|remastered).*?\]/gi, "")
-            .replace(/ft\.|feat\./gi, "")
-            .replace(/[-|]/g, " ")
+            .replace(/[\(\[][^\)\]]*(official|oficial|video|audio|lyrics?|letra|hd|4k|8k|visuali[sz]er|remaster(?:ed)?|subtitulad[oa]|color coded|audio only|music video|videoclip|con letra)[^\)\]]*[\)\]]/gi, " ")
+            .replace(/\b(official\s+(?:music\s+)?video|official\s+audio|oficial\s+(?:music\s+)?video|video\s+oficial|audio\s+oficial|lyric\s+video|lyrics?\s+video|con\s+letra|letra\s+oficial|music\s+video|videoclip|visuali[sz]er|remaster(?:ed)?|audio\s+only|color\s+coded|subtitulad[oa]|full\s+video)\b/gi, " ")
+            .replace(/\s*[|]\s*/g, " ")
+            .replace(/\s+-\s+/g, " ")
+            .replace(/\b(?:official|oficial)\b/gi, " ")
+            .replace(/\b(?:feat|ft)\.?\s+/gi, " ")
+            .replace(/^[\s\-–—:]+|[\s\-–—:]+$/g, "")
             .replace(/\s+/g, " ")
+            .trim()
+            // Algunos navegadores solo exponen el nombre de la app.
+            .replace(/^(youtube|youtube music|music|video|audio|unknown)$/i, "")
             .trim()
     }
 
@@ -377,16 +561,23 @@ Item {
     function estimateTimings(plain, duration) {
         const raw = (plain || "").split(/\r?\n/)
         const lines = []
+        const breaks = []      // 1 si el verso abre una estrofa nueva
+        let pendingBreak = false
         const artist = (root.trackInfo.artist || "").toLowerCase().trim()
         for (let i = 0; i < raw.length; i++) {
             const s = raw[i].trim()
-            if (s === "" || /^\[.*\]$/.test(s)) continue
+            if (s === "" || /^\[.*\]$/.test(s)) {
+                pendingBreak = true
+                continue
+            }
             if (lines.length === 0 && artist !== "") {
                 const low = s.toLowerCase()
                 // lyrics.ovh suele anteponer el nombre del artista (a veces truncado)
                 if (low === artist || (low.length >= 4 && artist.indexOf(low + " ") === 0)) continue
             }
             lines.push(s)
+            breaks.push(pendingBreak && lines.length > 1 ? 1 : 0)
+            pendingBreak = false
         }
         if (lines.length === 0) return []
 
@@ -395,8 +586,13 @@ Item {
         // (p. ej. milisegundos leídos como segundos), usa la estimación por
         // longitud de frase en vez de comprimir toda la letra en segundos.
         if (total < lines.length * 0.9) total = lines.length * 3.2
-        const start = Math.min(4, total * 0.06)
-        const end = Math.max(start + 1, total - Math.min(4, total * 0.06))
+        // La voz casi nunca empieza en el segundo 4: los videos de YouTube
+        // suelen tener una intro. Estimar un arranque corto hacía que toda la
+        // letra plana se adelantara (efecto "se apresura").
+        const intro = Math.max(5, Math.min(20, total * 0.06))
+        const outro = Math.max(5, Math.min(20, total * 0.05))
+        const start = Math.min(intro, total * 0.15)
+        const end = Math.max(start + 1, total - Math.min(outro, total * 0.10))
         const usable = end - start
 
         const weights = []
@@ -406,12 +602,21 @@ Item {
             weights.push(w)
             sum += w
         }
+        // Pausa entre estrofas: un silencio aproximado del tamaño de una frase
+        // media, para que no se salte de párrafo en párrafo sin respiro.
+        const avg = sum / lines.length
+        const breakPause = avg * 0.8
+        let breakCount = 0
+        for (let i = 0; i < breaks.length; i++) if (breaks[i]) breakCount++
+        const totalWeight = sum + breakPause * breakCount
 
         const out = []
         let t = start
+        let unit = usable / totalWeight
         for (let i = 0; i < lines.length; i++) {
+            if (breaks[i]) t += breakPause * unit
             out.push({ time: t, text: lines[i] })
-            t += usable * (weights[i] / sum)
+            t += weights[i] * unit
         }
         return out
     }
@@ -436,39 +641,54 @@ Item {
         root.lyricGen++
 
         const cleanT = cleanQuery(root.trackInfo.title)
-        const cleanA = cleanQuery(root.trackInfo.artist === "—" ? "" : root.trackInfo.artist)
+        let cleanA = cleanQuery(root.trackInfo.artist === "—" ? "" : root.trackInfo.artist)
+        if (root.looksLikeChannel(cleanA)) cleanA = ""
         const base = "https://lrclib.net/api"
         const dur = Math.round(root.length || 0)
         const reqs = []
+        const seen = ({})
+
+        function addReq(r) {
+            if (!r || !r.url || seen[r.url]) return
+            seen[r.url] = true
+            reqs.push(r)
+        }
 
         // Coincidencia exacta en lrclib: lo más rápido y preciso cuando hay duración
         if (cleanT !== "" && cleanA !== "" && dur > 30)
-            reqs.push({ prio: 0, kind: "lrclib",
-                        url: base + "/get?artist_name=" + encodeURIComponent(cleanA)
-                             + "&track_name=" + encodeURIComponent(cleanT)
-                             + "&album_name=&duration=" + dur })
+            addReq({ prio: 0, kind: "lrclib",
+                     url: base + "/get?artist_name=" + encodeURIComponent(cleanA)
+                          + "&track_name=" + encodeURIComponent(cleanT)
+                          + "&album_name=&duration=" + dur })
 
         if (cleanT !== "") {
-            reqs.push({ prio: 1, kind: "lrclib", url: base + "/search?track_name=" + encodeURIComponent(cleanT)
-                        + (cleanA !== "" ? "&artist_name=" + encodeURIComponent(cleanA) : "") })
-            reqs.push({ prio: 2, kind: "lrclib", url: base + "/search?q="
-                        + encodeURIComponent((cleanT + " " + cleanA).trim()) })
+            if (cleanA !== "")
+                addReq({ prio: 1, kind: "lrclib", url: base + "/search?track_name=" + encodeURIComponent(cleanT)
+                         + "&artist_name=" + encodeURIComponent(cleanA) })
+            addReq({ prio: 2, kind: "lrclib", url: base + "/search?q="
+                     + encodeURIComponent((cleanT + " " + cleanA).trim()) })
+            // Sin artista: imprescindible cuando YouTube solo da el canal y el
+            // artista real viene dentro del título.
+            addReq({ prio: 3, kind: "lrclib", url: base + "/search?track_name="
+                     + encodeURIComponent(cleanT) })
+            addReq({ prio: 4, kind: "lrclib", url: base + "/search?q="
+                     + encodeURIComponent(cleanT) })
             // Variante sin paréntesis/corchetes (feat., oficial, etc.) para títulos sucios
             const bareT = cleanT.replace(/\s*[\(\[].*?[\)\]]/g, "").replace(/\s+/g, " ").trim()
             if (bareT !== "" && bareT !== cleanT)
-                reqs.push({ prio: 3, kind: "lrclib", url: base + "/search?q="
-                            + encodeURIComponent((bareT + " " + cleanA).trim()) })
+                addReq({ prio: 5, kind: "lrclib", url: base + "/search?q="
+                         + encodeURIComponent((bareT + " " + cleanA).trim()) })
         }
 
         // QQ Music suele tener LRC sincronizado aunque lrclib no tenga la canción
         if (cleanT !== "")
-            reqs.push({ prio: 5, kind: "qq-search", url: "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w="
-                        + encodeURIComponent((cleanT + " " + cleanA).trim()) + "&format=json&n=5" })
+            addReq({ prio: 6, kind: "qq-search", url: "https://c.y.qq.com/soso/fcgi-bin/client_search_cp?w="
+                     + encodeURIComponent((cleanT + " " + cleanA).trim()) + "&format=json&n=5" })
 
         // Último recurso: letra plana (sin sincronizar)
         if (cleanT !== "" && cleanA !== "")
-            reqs.push({ prio: 9, kind: "lyricsovh", url: "https://api.lyrics.ovh/v1/"
-                        + encodeURIComponent(cleanA) + "/" + encodeURIComponent(cleanT) })
+            addReq({ prio: 9, kind: "lyricsovh", url: "https://api.lyrics.ovh/v1/"
+                     + encodeURIComponent(cleanA) + "/" + encodeURIComponent(cleanT) })
 
         root.lyricKey = root.displayTitle + "__" + root.displayArtist
         root.lastFetchedKey = root.lyricKey
@@ -476,6 +696,7 @@ Item {
         root.lyricDelay = root.lyricDelays[root.lyricKey] || 0
         root.isLoadingLrc = true
         for (let i = 0; i < reqs.length; i++) root.launchLyricReq(reqs[i])
+        if (reqs.length === 0) root.finalizeLyrics()
     }
 
     // Quita la línea de cabecera tipo "Canción - Artista" que ponen algunos LRC
@@ -507,7 +728,7 @@ Item {
     // consulta ya no retrasan a las demás.
     Instantiator {
         id: lyricPool
-        model: 7
+        model: 10
         delegate: Process {
             id: poolProc
             property string purl:  ""
@@ -536,7 +757,9 @@ Item {
         slot.pprio = req.prio
         slot.pkey  = root.lyricKey
         slot.pgen  = root.lyricGen
-        slot.command = ["curl", "-s", "--connect-timeout", "3", "--max-time", "6",
+        // --compressed: las respuestas de LRCLIB incluyen la letra con tiempos
+        // por palabra (lyricsfile) y sin gzip pesan varios MB por búsqueda.
+        slot.command = ["curl", "-s", "--compressed", "--connect-timeout", "3", "--max-time", "10",
                         "-H", "Referer: https://y.qq.com/",
                         "-A", "quickshell-media-widget", req.url]
         root.lyricPending++
@@ -550,20 +773,143 @@ Item {
         }
     }
 
-    // Elige, entre los resultados de lrclib, el mejor candidato sincronizado
-    // (con duración más cercana a la de la pista actual). /api/get responde con
-    // un objeto único y /api/search con un array: se normaliza primero.
+    // Normaliza texto para comparar títulos/artistas sin acentos ni signos.
+    function normText(str) {
+        let v = String(str || "").toLowerCase()
+        try { v = v.normalize("NFD").replace(/[\u0300-\u036f]/g, "") } catch (e) {}
+        return v.replace(/\b(feat|ft|featuring)\b.*$/, "")
+                .replace(/[^a-z0-9]+/g, " ")
+                .trim()
+    }
+
+    function textMatches(want, have) {
+        const a = root.normText(want)
+        const b = root.normText(have)
+        if (a === "" || b === "") return true
+        if (a === b || b.indexOf(a) !== -1 || a.indexOf(b) !== -1) return true
+        const at = a.split(" "), bt = b.split(" ")
+        let hits = 0
+        for (let i = 0; i < at.length; i++)
+            if (bt.indexOf(at[i]) !== -1) hits++
+        return hits / Math.max(1, at.length) >= 0.6
+    }
+
+    // Convierte un escalar YAML sencillo (texto entre comillas o plano).
+    function yamlScalar(value) {
+        let s = String(value || "").trim()
+        if (s.length >= 2 && s.charAt(0) === "'" && s.charAt(s.length - 1) === "'")
+            return s.substring(1, s.length - 1).replace(/''/g, "'")
+        if (s.length >= 2 && s.charAt(0) === '"' && s.charAt(s.length - 1) === '"')
+            return s.substring(1, s.length - 1)
+                    .replace(/\\n/g, "\n").replace(/\\"/g, "\"")
+                    .replace(/\\\\/g, "\\")
+        return s
+    }
+
+    // Calcula el desplazamiento de cada palabra dentro del texto del verso.
+    function wordOffsets(text, words) {
+        const low = String(text || "").toLowerCase()
+        let pos = 0
+        for (let i = 0; i < words.length; i++) {
+            const key = String(words[i].text || "").trim()
+            if (key === "") {
+                words[i].offset = Math.min(pos, Math.max(0, low.length - 1))
+                continue
+            }
+            const k = key.toLowerCase()
+            let idx = low.indexOf(k, pos)
+            if (idx < 0) idx = low.indexOf(k)
+            if (idx < 0) idx = Math.min(pos, Math.max(0, low.length - 1))
+            words[i].offset = idx
+            pos = Math.max(pos, idx + key.length)
+        }
+    }
+
+    // LRCLIB entrega "lyricsfile": la letra con tiempo de inicio de CADA
+    // palabra. Al usarla, el relleno del karaoke sigue exactamente el ritmo
+    // real de la canción (rápido o lento según cada palabra), sin estimar.
+    function parseLyricsFile(src) {
+        const rows = String(src || "").split(/\r?\n/)
+        const entries = []
+        let cur = null
+        let word = null
+        let lineIndent = -1
+        for (let i = 0; i < rows.length; i++) {
+            const raw = rows[i]
+            const t = raw.trim()
+            if (t === "" || t.charAt(0) === "#") continue
+            const indent = raw.length - raw.replace(/^\s+/, "").length
+            let m = raw.match(/^\s*-\s+text:\s*(.*)$/)
+            if (m) {
+                if (lineIndent < 0) lineIndent = indent
+                if (indent <= lineIndent) {
+                    if (cur) entries.push(cur)
+                    cur = { time: 0, text: root.yamlScalar(m[1]), words: [] }
+                    word = null
+                } else if (cur) {
+                    word = { text: root.yamlScalar(m[1]), offset: 0, time: 0 }
+                    cur.words.push(word)
+                }
+                continue
+            }
+            m = raw.match(/^\s+(start|end)_ms:\s*(-?[0-9.]+)/)
+            if (m && cur) {
+                const sec = (parseFloat(m[2]) || 0) / 1000
+                if (word) {
+                    if (m[1] === "start") word.time = sec
+                    else word.end = sec
+                } else if (m[1] === "start") {
+                    cur.time = sec
+                } else {
+                    cur.end = sec
+                }
+            }
+        }
+        if (cur) entries.push(cur)
+        const out = []
+        for (let i = 0; i < entries.length; i++) {
+            const l = entries[i]
+            if (!l.text || !isFinite(l.time) || l.time < 0) continue
+            if (/^[>|][+-]?$/.test(l.text)) continue   // escalar YAML plegado
+            if (/^[℗©]/.test(l.text)) continue
+            if (/^(lyrics|composed|produced|arranged|written|mixed|mastered|recorded|performed|vocals|music|words|op|sp)\s*(by)?\s*[:：]/i.test(l.text)) continue
+            let ws = null
+            if (l.words.length > 0) {
+                ws = l.words.filter(function(w) {
+                    return String(w.text || "").trim() !== "" && isFinite(w.time)
+                })
+                if (ws.length > 0) root.wordOffsets(l.text, ws)
+                else ws = null
+            }
+            const entry = { time: l.time, text: l.text }
+            if (isFinite(l.end) && l.end > l.time) entry.end = l.end
+            if (ws) entry.words = ws
+            out.push(entry)
+        }
+        return out
+    }
+
+    // Elige, entre los resultados de lrclib, el mejor candidato sincronizado:
+    // primero por título/artista y después por duración. Evita coger la letra
+    // de otra canción solo porque dura algo parecido. /api/get responde con un
+    // objeto único y /api/search con un array: se normaliza primero.
     function bestLrcFrom(arr) {
         if (!arr) return []
         if (!Array.isArray(arr)) arr = [arr]
         const cands = []
-        for (let i = 0; i < arr.length; i++)
-            if (arr[i] && arr[i].syncedLyrics && arr[i].syncedLyrics.trim() !== "") cands.push(arr[i])
+        for (let i = 0; i < arr.length; i++) {
+            const c = arr[i]
+            if (!c) continue
+            const hasLrc = c.syncedLyrics && c.syncedLyrics.trim() !== ""
+            const hasFile = c.lyricsfile && String(c.lyricsfile).indexOf("lines:") !== -1
+            if (hasLrc || hasFile) cands.push(c)
+        }
         if (cands.length === 0) return []
         const dur = root.length || 0
-        const tol = Math.max(5, dur * 0.03)
-        // Descarta versiones distintas (directo, remix, video con intro…):
-        // una letra con otra duración casi nunca cuadra con la voz.
+        // Un video de YouTube puede incluir una intro más larga que el audio de
+        // estudio; damos más margen solo en ese caso.
+        const isYt = /youtu\.?be/i.test(root.trackUrl)
+        const tol = isYt ? Math.max(20, dur * 0.08) : Math.max(6, dur * 0.04)
         let pool = cands
         if (dur > 0) {
             pool = cands.filter(function(c) {
@@ -571,22 +917,54 @@ Item {
             })
             if (pool.length === 0) return []
         }
+        // Si hay candidatos con el mismo título, no dejamos que uno de otra
+        // canción gane solo por tener una duración más cercana.
+        const named = pool.filter(function(c) {
+            return root.textMatches(root.trackInfo.title, c.trackName)
+        })
+        if (named.length > 0) pool = named
+        const artist = root.trackInfo.artist === "—" ? "" : root.trackInfo.artist
+        if (artist !== "") {
+            const byArtist = pool.filter(function(c) {
+                return root.textMatches(artist, c.artistName)
+            })
+            if (byArtist.length > 0) pool = byArtist
+        }
+        const wantT = root.normText(root.trackInfo.title)
         let best = pool[0], bestScore = 1e9
         for (let i = 0; i < pool.length; i++) {
             const d = pool[i].duration || 0
-            const score = (dur > 0 && d > 0) ? Math.abs(d - dur) : 0
+            let score = (dur > 0 && d > 0) ? Math.abs(d - dur) : 0
+            if (wantT !== "" && root.normText(pool[i].trackName) === wantT) score -= 3
+            // La letra con tiempos por palabra se rellena exactamente igual
+            // que se canta; vale la pena preferirla si hay varias.
+            const lf = String(pool[i].lyricsfile || "")
+            if (lf.indexOf("words:") !== -1) score -= 2
             if (score < bestScore) { bestScore = score; best = pool[i] }
         }
-        return root.dropHeaderLines(root.parseLrc(best.syncedLyrics))
+        // lyricsfile trae el inicio/fin de cada verso y, cuando existe, el
+        // tiempo de cada palabra. Si no se puede usar, recurrimos al LRC
+        // tradicional (solo tiempos de línea).
+        const lf = String(best.lyricsfile || "")
+        let parsed = []
+        if (lf.indexOf("lines:") !== -1)
+            parsed = root.dropHeaderLines(root.parseLyricsFile(lf))
+        if (parsed.length === 0 && best.syncedLyrics)
+            parsed = root.dropHeaderLines(root.parseLrc(best.syncedLyrics))
+        return parsed
     }
 
     function plainFromLrclib(arr) {
         if (!arr) return ""
         if (!Array.isArray(arr)) arr = [arr]
-        for (let i = 0; i < arr.length; i++)
-            if (arr[i] && arr[i].plainLyrics && arr[i].plainLyrics.trim() !== "")
-                return arr[i].plainLyrics.trim()
-        return ""
+        let fallback = ""
+        for (let i = 0; i < arr.length; i++) {
+            if (!arr[i] || !arr[i].plainLyrics || arr[i].plainLyrics.trim() === "") continue
+            const plain = arr[i].plainLyrics.trim()
+            if (fallback === "") fallback = plain
+            if (root.textMatches(root.trackInfo.title, arr[i].trackName)) return plain
+        }
+        return fallback
     }
 
     // Un LRC es utilizable si sus tiempos caben en la canción. Uno que
@@ -617,26 +995,45 @@ Item {
     }
 
     function acceptSynced(parsed, prio) {
-        if (parsed.length === 0 || root.lyricsDone) return
+        if (parsed.length === 0 || root.lyricsDone) return false
         // LRC de otra versión o truncado: se ignora y se deja que respondan
         // las demás fuentes (o la letra plana como último recurso).
-        if (!root.lrcPlausible(parsed)) return
-        // Si ya se aceptó un LRC mejor colocado no hay nada que mejorar
-        if (prio >= root.acceptedPrio) { root.lyricsDone = true; root.stopAllLyricReqs(); return }
+        if (!root.lrcPlausible(parsed)) return false
+        // Se muestra el primero que llega, pero si luego responde una fuente
+        // con mejor prioridad (p. ej. la coincidencia exacta de lrclib) se
+        // sustituye. Antes ganaba la primera respuesta y QQ Music podía pisar
+        // la letra buena con otra versión.
+        if (prio >= root.acceptedPrio) return false
         root.acceptedPrio = prio
         root.syncedLines      = parsed
         root.plainLyrics      = ""
         root.lyricsEstimated  = false
+        root.lyricsAligned    = false
         root.isLoadingLrc     = false
         root.currentLineIndex = -1
-        root.lyricsDone       = true
-        root.stopAllLyricReqs()
         root.updateKaraokeLine()
+        return true
+    }
+
+    // Cierra la búsqueda cuando ya no queda ninguna respuesta pendiente.
+    function finalizeLyrics() {
+        if (root.lyricPending > 0 || root.lyricsDone) return
+        if (root.syncedLines.length > 0) {
+            root.lyricsDone   = true
+            root.isLoadingLrc = false
+            return
+        }
+        root.finishWithoutSynced()
     }
 
     function finishWithoutSynced() {
         root.isLoadingLrc = false
         root.lyricsDone = true
+        if (root.cleanQuery(root.trackInfo.title) === "") {
+            root.syncedLines = []
+            root.plainLyrics = "No se pudo identificar la canción de este reproductor."
+            return
+        }
         // Si no hubo LRC real, usa la letra plana con tiempos aproximados
         if (root.plainFallback !== "") {
             const estimated = root.estimateTimings(root.plainFallback, root.length)
@@ -646,6 +1043,10 @@ Item {
                 root.lyricsEstimated  = true
                 root.currentLineIndex = -1
                 root.updateKaraokeLine()
+                if (root.trackUrl !== "" && !/^spotify:|open\.spotify\.com/i.test(root.trackUrl)) {
+                    autoAlignProbe.targetKey = root.lyricKey
+                    autoAlignProbe.running = true
+                }
                 return
             }
             root.syncedLines = []
@@ -660,8 +1061,8 @@ Item {
 
     function onLyricReply(purl, pkind, pprio, pkey, pgen, text) {
         if (pgen !== root.lyricGen) return   // respuesta de una búsqueda anterior
-        if (root.lyricsDone) return
         root.lyricPending = Math.max(0, root.lyricPending - 1)
+        if (root.lyricsDone) return
 
         let data = null
         try { data = JSON.parse(text) } catch (e) { data = null }
@@ -669,8 +1070,8 @@ Item {
         if (pkind === "lrclib") {
             root.gotLyricsResponse = true
             const parsed = root.bestLrcFrom(data)
-            if (parsed.length > 0) { root.acceptSynced(parsed, pprio); return }
-            if (root.plainFallback === "") {
+            if (parsed.length > 0) root.acceptSynced(parsed, pprio)
+            else if (root.plainFallback === "") {
                 const plain = root.plainFromLrclib(data)
                 if (plain !== "") root.plainFallback = plain
             }
@@ -697,14 +1098,14 @@ Item {
                 }
             } catch (e) { mid = "" }
             if (mid !== "" && !root.lyricsDone)
-                root.launchLyricReq({ prio: 6, kind: "qq-lyric",
+                root.launchLyricReq({ prio: 7, kind: "qq-lyric",
                     url: "https://c.y.qq.com/lyric/fcgi-bin/fcg_query_lyric_new.fcg?songmid="
                          + encodeURIComponent(mid) + "&format=json&nobase64=1" })
         } else if (pkind === "qq-lyric") {
             root.gotLyricsResponse = true
             const lrc = (data && typeof data.lyric === "string") ? data.lyric : ""
             const parsed = lrc !== "" ? root.dropHeaderLines(root.parseLrc(root.decodeEntities(lrc))) : []
-            if (parsed.length > 0) { root.acceptSynced(parsed, pprio); return }
+            if (parsed.length > 0) root.acceptSynced(parsed, pprio)
         } else if (pkind === "lyricsovh") {
             if (data && data.lyrics && data.lyrics.trim() !== "") {
                 root.gotLyricsResponse = true
@@ -712,8 +1113,9 @@ Item {
             }
         }
 
-        // Sin resultados: decide el fallback cuando ya no queda nada en vuelo
-        if (root.lyricPending === 0 && !root.lyricsDone) root.finishWithoutSynced()
+        // Cuando ya no queda nada en vuelo: si hubo LRC se conserva el mejor;
+        // si no, se usa la letra plana como último recurso.
+        if (root.lyricPending === 0) root.finalizeLyrics()
     }
 
     Process {
@@ -812,14 +1214,9 @@ Item {
         id: body
         anchors.fill: parent
         spacing: 14
-        // El reproductor queda detrás del karaoke como fondo desenfocado
-        // (cristal esmerilado). Se desactiva para no capturar clics.
+        // La caja exterior ya proporciona el fondo del karaoke.
         enabled: !root.showLyrics
-        layer.enabled: root.showLyrics
-        layer.effect: FastBlur {
-            radius: 56
-            transparentBorder: true
-        }
+        visible: !root.showLyrics
 
         // ── 1. CARÁTULA + TÍTULO + ARTISTA + BARRA + CONTROLES (vertical) ──
         ColumnLayout {
@@ -1042,6 +1439,28 @@ Item {
 
     }
 
+    component InstrumentalDots: Row {
+        id: dotRow
+        property real progress: 0
+        spacing: 8
+        Repeater {
+            model: 3
+            delegate: Rectangle {
+                required property int index
+                width: 10; height: 10; radius: 5
+                color: Qt.rgba(1, 1, 1, 0.25)
+                Item {
+                    width: parent.width * Math.max(0, Math.min(1,
+                        dotRow.progress * 3 - parent.index))
+                    height: parent.height
+                    clip: true
+                    Behavior on width { NumberAnimation { duration: 80; easing.type: Easing.Linear } }
+                    Rectangle { width: 10; height: 10; radius: 5; color: "white" }
+                }
+            }
+        }
+    }
+
     // ── 2. VISOR KARAOKE: se superpone sobre todo el reproductor (estilo Apple Music) ──
     Rectangle {
         id: karaokeOverlay
@@ -1052,8 +1471,7 @@ Item {
         Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         scale: root.showLyrics ? 1.0 : 0.96
         Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        // Velo neutro mínimo sobre el fondo desenfocado para legibilidad
-        color: Qt.rgba(0, 0, 0, 0.18)
+        color: "transparent"
         clip: true
 
         ListView {
@@ -1089,7 +1507,16 @@ Item {
             // siempre al 35 % de la altura, incluso en la primera/última línea.
             header: Item {
                 width: karaokeList.width
-                height: karaokeList.height * 0.35
+                height: karaokeList.height * 0.35 + (root.hasInstrumentalIntro ? 42 : 0)
+
+                InstrumentalDots {
+                    id: waitingDots
+                    y: karaokeList.height * 0.35 - height / 2
+                    progress: root.instrumentalIndex === -1 ? root.instrumentalProgress : 1
+                    opacity: root.hasInstrumentalIntro && root.instrumentalIndex === -1 ? 1 : 0
+                    visible: opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 250 } }
+                }
             }
             footer: Item {
                 width: karaokeList.width
@@ -1101,23 +1528,33 @@ Item {
                 required property var modelData
                 required property int index
                 readonly property bool isCurrent: index === root.currentLineIndex
+                readonly property bool hasPause: !!root.instrumentalPauses[index]
+                readonly property real pauseCenter: lineBody.height + 24 + 5
                 // clamp(1.75rem, 4.5vw, 2.4rem) ≈ 28px … 38px
                 readonly property real fontSize: Math.max(28, Math.min(38, karaokeList.width * 0.045))
                 readonly property real rowHeight: Math.ceil(metrics.height * 1.25)
                 // Envolvemos el texto manualmente para poder revelar el relleno
                 // fila visual por fila (y no dos renglones a la vez).
                 readonly property var wrappedLines: lineRoot.wrapText(lineRoot.modelData.text)
-                readonly property var lineWidths: {
-                    const fh = metrics.height // dependencia del tamaño de fuente
-                    const lines = lineRoot.wrappedLines
-                    const widths = []
-                    let total = 0
-                    for (let i = 0; i < lines.length; i++) {
-                        const w = Math.max(1, metrics.advanceWidth(lines[i]))
-                        widths.push(w)
-                        total += w
+                readonly property var rowOffsets: {
+                    const text = String(lineRoot.modelData.text || "")
+                    const offsets = []
+                    let pos = 0
+                    for (let i = 0; i < lineRoot.wrappedLines.length; i++) {
+                        const row = lineRoot.wrappedLines[i]
+                        while (pos < text.length && /\s/.test(text.charAt(pos))) pos++
+                        const chars = [pos]
+                        for (let j = 0; j < row.length; j++) {
+                            if (/\s/.test(row.charAt(j))) {
+                                while (pos < text.length && /\s/.test(text.charAt(pos))) pos++
+                            } else {
+                                pos = Math.min(text.length, pos + 1)
+                            }
+                            chars.push(pos)
+                        }
+                        offsets.push(chars)
                     }
-                    return { widths: widths, total: Math.max(1, total) }
+                    return offsets
                 }
 
                 FontMetrics {
@@ -1128,7 +1565,9 @@ Item {
                 }
 
                 function wrapText(raw) {
-                    const maxW = Math.max(1, lineRoot.width)
+                    // Reserva espacio para el crecimiento de la línea activa y
+                    // los trazos que sobresalen del ancho de avance de la fuente.
+                    const maxW = Math.max(1, lineRoot.width / 1.03 - 12)
                     const fh = metrics.height // dependencia del tamaño de fuente
                     const words = String(raw || "").split(/\s+/).filter(w => w.length > 0)
                     if (words.length === 0) return [""]
@@ -1167,20 +1606,22 @@ Item {
                     return out.length > 0 ? out : [""]
                 }
 
-                // Reparte el progreso entre las filas visuales según su ancho,
-                // de modo que primero se completa la fila de arriba y luego la
-                // de abajo, siguiendo el orden de lectura.
-                function revealFraction(row) {
-                    const widths = lineRoot.lineWidths.widths
-                    let before = 0
-                    for (let i = 0; i < row; i++) before += widths[i]
-                    const w = Math.max(1, widths[row] || 1)
-                    const revealed = root.karaokeProgress * lineRoot.lineWidths.total
-                    return Math.max(0, Math.min(1, (revealed - before) / w))
+                // Convierte la posición en caracteres al ancho real de la fuente.
+                function revealWidth(row) {
+                    const text = lineRoot.wrappedLines[row] || ""
+                    const offsets = lineRoot.rowOffsets[row] || [0]
+                    const progress = root.karaokeProgress * String(lineRoot.modelData.text || "").length
+                    let whole = 0
+                    while (whole < text.length && progress >= offsets[whole + 1]) whole++
+                    const left = metrics.advanceWidth(text.substring(0, whole))
+                    if (whole >= text.length || progress <= offsets[whole]) return left
+                    const right = metrics.advanceWidth(text.substring(0, whole + 1))
+                    const fraction = (progress - offsets[whole]) / Math.max(1, offsets[whole + 1] - offsets[whole])
+                    return left + (right - left) * fraction
                 }
 
                 width: karaokeList.width
-                height: lineBody.height + 28   // separación vertical generosa entre versos
+                height: lineBody.height + 28 + (hasPause ? 42 : 0)
 
                 Behavior on height { NumberAnimation { duration: 320; easing.type: Easing.OutCubic } }
 
@@ -1202,7 +1643,8 @@ Item {
 
                     Column {
                         id: rowsColumn
-                        width: parent.width
+                        x: 3
+                        width: Math.max(1, parent.width / 1.03 - 6)
                         spacing: 0
 
                         Repeater {
@@ -1213,8 +1655,7 @@ Item {
                                 required property string modelData
                                 required property int index
                                 readonly property real rowReveal: lineRoot.isCurrent
-                                    ? lineRoot.revealFraction(index) * (lineRoot.lineWidths.widths[index] || 0)
-                                    : 0
+                                    ? lineRoot.revealWidth(index) : 0
 
                                 width: rowsColumn.width
                                 height: lineRoot.rowHeight
@@ -1243,12 +1684,11 @@ Item {
                                 // Relleno karaoke de esta fila visual
                                 Item {
                                     id: sungRow
-                                    width: Math.min(parent.width, Math.max(0, visRow.rowReveal))
+                                    width: Math.min(parent.width, Math.max(0, visRow.rowReveal + (root.karaokeProgress >= 1 ? 3 : 0)))
                                     height: parent.height
                                     clip: true
                                     opacity: lineRoot.isCurrent ? 1.0 : 0.0
                                     visible: opacity > 0.01
-                                    Behavior on width { NumberAnimation { duration: 240; easing.type: Easing.Linear } }
                                     Behavior on opacity { NumberAnimation { duration: 350; easing.type: Easing.OutCubic } }
 
                                     Text {
@@ -1282,6 +1722,14 @@ Item {
                     }
                 }
 
+                InstrumentalDots {
+                    y: lineBody.height + 24
+                    progress: root.instrumentalIndex === lineRoot.index ? root.instrumentalProgress : 0
+                    opacity: root.instrumentalIndex === lineRoot.index ? 1 : 0
+                    visible: lineRoot.hasPause && opacity > 0
+                    Behavior on opacity { NumberAnimation { duration: 250 } }
+                }
+
                 MouseArea {
                     anchors.fill: parent
                     cursorShape: Qt.PointingHandCursor
@@ -1289,37 +1737,6 @@ Item {
                         if (root.player && root.player.canSeek)
                             root.player.position = modelData.time
                     }
-                }
-            }
-        }
-
-        // Indicador de espera: aparece cuando la música ya suena pero la
-        // primera línea de la letra todavía no ha empezado.
-        Item {
-            id: waitingDots
-            z: 5
-            visible: root.showLyrics && root.syncedLines.length > 0 && root.currentLineIndex < 0
-            anchors.left: parent.left
-            anchors.leftMargin: 32
-            anchors.top: parent.top
-            anchors.topMargin: Math.max(0, parent.height * 0.35 - height / 2)
-            width: dotsText.implicitWidth
-            height: dotsText.implicitHeight
-
-            Text {
-                id: dotsText
-                text: "•••"
-                color: Qt.rgba(1, 1, 1, 0.55)
-                font.family: "Inter"
-                font.weight: Font.Bold
-                font.pixelSize: 30
-                font.letterSpacing: 5
-
-                SequentialAnimation on opacity {
-                    running: waitingDots.visible
-                    loops: Animation.Infinite
-                    NumberAnimation { from: 0.25; to: 1.0; duration: 750; easing.type: Easing.InOutSine }
-                    NumberAnimation { from: 1.0; to: 0.25; duration: 750; easing.type: Easing.InOutSine }
                 }
             }
         }
@@ -1344,134 +1761,6 @@ Item {
                 lineHeight: 1.25
                 lineHeightMode: Text.ProportionalHeight
             }
-        }
-
-        // Estado de la alineación automática
-        Text {
-            visible: root.alignStatus !== ""
-            anchors { left: parent.left; bottom: parent.bottom; leftMargin: 12; bottomMargin: 40 }
-            width: parent.width - 24
-            text: root.alignStatus
-            color: "#B3FFFFFF"
-            font.family: "Inter"
-            font.pixelSize: 9
-            wrapMode: Text.WordWrap
-        }
-
-        // Ajuste fino del desfase de la letra (positivo = letra más tarde).
-        // Sirve para intros instrumentales o versiones con duración distinta.
-        Row {
-            id: delayRow
-            visible: root.syncedLines.length > 0
-            anchors { left: parent.left; bottom: parent.bottom; margins: 10 }
-            spacing: 2
-            opacity: 0.85
-
-            Rectangle {
-                width: 24; height: 24; radius: 12
-                color: Qt.rgba(1, 1, 1, 0.10)
-                Text {
-                    anchors.centerIn: parent
-                    text: "−"
-                    color: "#D9FFFFFF"
-                    font.family: "Inter"
-                    font.pixelSize: 15
-                    font.bold: true
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.nudgeLyricDelay(-1.0)
-                }
-            }
-
-            Rectangle {
-                width: delayTxt.implicitWidth + 14
-                height: 24
-                radius: 12
-                color: Qt.rgba(1, 1, 1, 0.06)
-
-                Text {
-                    id: delayTxt
-                    anchors.centerIn: parent
-                    text: (root.lyricDelay > 0 ? "+" : "") + root.lyricDelay.toFixed(1) + " s"
-                    color: "#B3FFFFFF"
-                    font.family: "Inter"
-                    font.pixelSize: 10
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    acceptedButtons: Qt.NoButton
-                    onWheel: (wheel) => root.nudgeLyricDelay(wheel.angleDelta.y > 0 ? 0.5 : -0.5)
-                }
-            }
-
-            Rectangle {
-                width: 24; height: 24; radius: 12
-                color: Qt.rgba(1, 1, 1, 0.10)
-                Text {
-                    anchors.centerIn: parent
-                    text: "+"
-                    color: "#D9FFFFFF"
-                    font.family: "Inter"
-                    font.pixelSize: 15
-                    font.bold: true
-                }
-                MouseArea {
-                    anchors.fill: parent
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: root.nudgeLyricDelay(1.0)
-                }
-            }
-
-            Item { width: 6; height: 1 }
-
-            // Alineación real con WhisperX
-            Rectangle {
-                width: alignLabel.implicitWidth + 16
-                height: 24
-                radius: 12
-                color: root.alignRunning ? Qt.rgba(1, 1, 1, 0.04) : Qt.rgba(1, 1, 1, 0.10)
-
-                Text {
-                    id: alignLabel
-                    anchors.centerIn: parent
-                    text: root.alignRunning ? "Alineando…" : "Alinear"
-                    color: root.alignRunning ? "#80FFFFFF" : "#D9FFFFFF"
-                    font.family: "Inter"
-                    font.pixelSize: 10
-                }
-
-                MouseArea {
-                    anchors.fill: parent
-                    enabled: !root.alignRunning
-                    cursorShape: enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
-                    onClicked: root.startAlignment()
-                }
-            }
-        }
-
-        // Aviso: la letra es plana y los tiempos se repartieron por duración
-        Text {
-            visible: root.lyricsEstimated && !root.lyricsAligned && root.syncedLines.length > 0
-            anchors { bottom: parent.bottom; right: parent.right; margins: 10 }
-            text: "Sincronía aproximada"
-            color: Theme.fgMute
-            font.family: Theme.font
-            font.pixelSize: 9
-            opacity: 0.7
-        }
-
-        // Sello de letra alineada con la voz
-        Text {
-            visible: root.lyricsAligned && root.syncedLines.length > 0
-            anchors { bottom: parent.bottom; right: parent.right; margins: 10 }
-            text: "Alineada con la voz"
-            color: Theme.fgMute
-            font.family: Theme.font
-            font.pixelSize: 9
-            opacity: 0.7
         }
 
         // Botón para cerrar el karaoke y volver a la carátula

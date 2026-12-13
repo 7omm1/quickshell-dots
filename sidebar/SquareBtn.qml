@@ -10,6 +10,8 @@ Item {
     property color ink: Theme.foam
     property bool active: false
     property real size: 78
+    Accessible.role: Accessible.Button
+    Accessible.name: label
     signal act
 
     implicitWidth: size
