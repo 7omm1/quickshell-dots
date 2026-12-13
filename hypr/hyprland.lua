@@ -10,7 +10,7 @@
 -- Variables Locales
 -- ==========================================================
 local terminal = [[sh -c 'helper="$HOME/.config/quickshell/scripts/settings-desktop.py"; if [ -f "$helper" ]; then exec python3 "$helper" terminal "$@"; elif [ "$#" -gt 0 ]; then exec kitty -e "$@"; else exec kitty; fi' terminal]]
-local fileManager = [[sh -c 'if command -v yazi >/dev/null; then exec kitty -e yazi; else exec kitty; fi']]
+local fileManager = [[sh -c 'if command -v yazi >/dev/null; then exec kitty -e yazi; else exec xdg-open "$HOME"; fi']]
 -- Wofi con el plugin de selección por ratón; si no está instalado,
 -- cae al lanzador propio del shell. La hoja de estilos la genera
 -- scripts/sync-theme-external.sh con la paleta activa del shell; si aún
