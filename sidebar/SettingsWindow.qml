@@ -9,34 +9,52 @@ Window {
     id: win
     signal closeRequested
     property int currentTab: 0
-    readonly property bool compact: width < 680
+    readonly property bool compact: width < 680 || height < 480
     readonly property var sections: [
         {
             name: "Apariencia",
             shortName: "Temas",
-            icon: "󰏘"
+            icon: "󰏘",
+            key: "appearance"
         },
         {
-            name: "Accesibilidad",
-            shortName: "Acceso",
-            icon: ""
+            name: "Red e Internet",
+            shortName: "Red",
+            icon: "󰖩",
+            key: "network"
         },
         {
-            name: "Audio",
-            shortName: "Audio",
-            icon: "󰕾"
+            name: "Pantallas",
+            shortName: "Pantallas",
+            icon: "󰍹",
+            key: "displays"
         },
         {
-            name: "Notificaciones",
-            shortName: "Avisos",
-            icon: "󰂚"
+            name: "Aplicaciones e inicio",
+            shortName: "Apps",
+            icon: "󰀻",
+            key: "apps"
+        },
+        {
+            name: "Fecha, hora e idioma",
+            shortName: "Región",
+            icon: "󰥔",
+            key: "region"
+        },
+        {
+            name: "Usuarios y cuentas",
+            shortName: "Usuarios",
+            icon: "󰀄",
+            key: "users"
         },
         {
             name: "Sistema",
             shortName: "Sistema",
-            icon: "󰌢"
+            icon: "󰌢",
+            key: "system"
         }
     ]
+    readonly property string sectionKey: sections[currentTab].key
 
     onVisibleChanged: {
         if (visible)
@@ -126,10 +144,14 @@ Window {
                 }
             }
 
-            RowLayout {
+            GridLayout {
                 visible: win.compact
                 Layout.fillWidth: true
-                spacing: 4
+                columns: 4
+                uniformCellWidths: true
+                uniformCellHeights: true
+                columnSpacing: 7
+                rowSpacing: 6
 
                 Repeater {
                     model: win.sections
@@ -153,7 +175,7 @@ Window {
 
                 Rectangle {
                     visible: !win.compact
-                    Layout.preferredWidth: 192
+                    Layout.preferredWidth: 214
                     Layout.fillHeight: true
                     radius: Theme.radiusLg
                     color: Theme.tint
@@ -161,8 +183,8 @@ Window {
 
                     ColumnLayout {
                         anchors.fill: parent
-                        anchors.margins: 8
-                        spacing: 8
+                        anchors.margins: 10
+                        spacing: 9
                         uniformCellSizes: true
 
                         Repeater {
@@ -224,7 +246,8 @@ Window {
                             }
 
                             width: scroll.width
-                            spacing: 12
+                            height: Math.max(scroll.height, implicitHeight)
+                            spacing: 14
 
                             Text {
                                 Layout.fillWidth: true
@@ -236,7 +259,7 @@ Window {
                             }
 
                             ColumnLayout {
-                                visible: win.currentTab === 0
+                                visible: win.sectionKey === "appearance"
                                 Layout.fillWidth: true
                                 spacing: 12
 
@@ -257,73 +280,13 @@ Window {
                                     }
                                 }
                             }
-                            Rectangle {
-                                visible: win.currentTab === 1
-                                Layout.fillWidth: true
-                                implicitHeight: access.implicitHeight + 28
-                                radius: Theme.radiusMd
-                                color: Theme.tint
-                                border.color: Theme.borderCard
-
-                                AccessibilityPanel {
-                                    id: access
-                                    anchors.fill: parent
-                                    anchors.margins: 14
-                                    panelActive: win.currentTab === 1 && win.visible
-                                }
-                            }
-                            ColumnLayout {
-                                visible: win.currentTab === 2
-                                Layout.fillWidth: true
-                                spacing: 10
-                                SettingsDevicePicker {
-                                    label: "Dispositivo de salida"
-                                    devices: Audio.outputs
-                                    currentDevice: Audio.output
-                                    fallbackName: Audio.outputName
-                                    onDeviceSelected: node => Audio.setDefaultOutput(node)
-                                }
-                                SettingsSettingSlider {
-                                    enabled: Audio.hasOutput
-                                    label: "Volumen de salida"
-                                    level: System.volume
-                                    onChanged: level => System.setVolume(level)
-                                }
-                                SettingRow {
-                                    icon: "󰖁"
-                                    enabled: Audio.hasOutput
-                                    available: enabled
-                                    title: "Silenciar salida"
-                                    on: System.muted
-                                    onToggled: System.toggleMute()
-                                }
-                                SettingsDevicePicker {
-                                    label: "Dispositivo de entrada"
-                                    devices: Audio.inputs
-                                    currentDevice: Audio.input
-                                    fallbackName: Audio.inputName
-                                    onDeviceSelected: node => Audio.setDefaultInput(node)
-                                }
-                                SettingsSettingSlider {
-                                    label: "Volumen del micrófono"
-                                    level: Audio.inputVolume
-                                    enabled: Audio.input !== null
-                                    onChanged: level => System.setMicVolume(level)
-                                }
-                                SettingRow {
-                                    icon: "󰍭"
-                                    available: enabled
-                                    title: "Silenciar micrófono"
-                                    on: Audio.inputMuted
-                                    enabled: Audio.input !== null
-                                    onToggled: System.toggleMicMute()
-                                }
-                            }
-                            SettingsNotifications {
-                                visible: win.currentTab === 3
+                            SettingsDesktopPage {
+                                kind: win.sectionKey === "appearance" || win.sectionKey === "system" ? "" : win.sectionKey
+                                visible: kind !== ""
+                                active: visible && win.visible
                             }
                             SettingsSystemPage {
-                                visible: win.currentTab === 4
+                                visible: win.sectionKey === "system"
                                 active: visible && win.visible
                                 Layout.fillWidth: true
                             }

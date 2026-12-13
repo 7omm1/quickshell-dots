@@ -623,7 +623,7 @@ Singleton {
     Process {
         id: p_distro
         running: true
-        command: ["bash", "-c", ". /etc/os-release 2>/dev/null; echo ${NAME:-Linux}; echo ${ID:-linux}; for f in \"$HOME/.face\" \"$HOME/.config/quickshell/avatar.gif\" \"$HOME/.config/quickshell/avatar.png\"; do [ -f \"$f\" ] && { echo \"$f\"; break; }; done"]
+        command: ["sh", "-c", '. /etc/os-release 2>/dev/null; printf "%s\\n" "${NAME:-Linux}" "${ID:-linux}"; avatar=$(cat "${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/avatar-path" 2>/dev/null); for f in "$avatar" "$HOME/.face" "$HOME/.config/quickshell/avatar.gif" "$HOME/.config/quickshell/avatar.png"; do if [ -f "$f" ]; then printf "%s\\n" "$f"; break; fi; done']
         stdout: StdioCollector {
             onStreamFinished: {
                 const l = this.text.trim().split("\n")

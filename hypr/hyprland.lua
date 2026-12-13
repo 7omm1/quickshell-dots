@@ -9,7 +9,7 @@
 -- ==========================================================
 -- Variables Locales
 -- ==========================================================
-local terminal = "kitty"
+local terminal = [[sh -c 'helper="$HOME/.config/quickshell/scripts/settings-desktop.py"; if [ -f "$helper" ]; then exec python3 "$helper" terminal "$@"; elif [ "$#" -gt 0 ]; then exec kitty -e "$@"; else exec kitty; fi' terminal]]
 local fileManager = [[sh -c 'if command -v yazi >/dev/null; then exec kitty -e yazi; else exec kitty; fi']]
 -- Wofi con el plugin de selección por ratón; si no está instalado,
 -- cae al lanzador propio del shell. La hoja de estilos la genera
@@ -157,6 +157,9 @@ hl.config({
 hl.on("hyprland.start", function()
 	-- El shell (barra, paneles, bloqueo, notificaciones...)
 	hl.exec_cmd("qs")
+	-- Lanza las entradas XDG también en sesiones Hyprland sin UWSM.
+	hl.exec_cmd([[sh -c 'systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE && systemctl --user start xdg-desktop-autostart.target']])
+
 	-- Aplica los bordes del último tema guardado y genera el CSS de Wofi
 	-- (el shell volverá a sincronizarlo cuando cargue su paleta).
 	hl.exec_cmd([[sh -c '"$HOME/.config/quickshell/scripts/sync-theme-external.sh" >/dev/null 2>&1 || true']])
@@ -180,7 +183,7 @@ hl.bind("SUPER + E", hl.dsp.exec_cmd(fileManager))
 -- SUPER + ALT + L y `qs ipc call shell lock` también lo activan.
 hl.bind("SUPER + M", hl.dsp.exec_cmd("qs ipc call shell lock"))
 hl.bind("SUPER + ALT + L", hl.dsp.exec_cmd("qs ipc call shell lock"))
-hl.bind("SUPER + N", hl.dsp.exec_cmd(terminal .. " -e nvim"))
+hl.bind("SUPER + N", hl.dsp.exec_cmd(terminal .. " nvim"))
 hl.bind("SUPER + SHIFT + V", hl.dsp.window.float({ action = "toggle" }))
 hl.bind("SUPER + SPACE", hl.dsp.exec_cmd(menu))
 hl.bind("SUPER + F", hl.dsp.window.fullscreen())
@@ -304,3 +307,8 @@ local host_loaded = pcall(require, "quickshell-host")
 if not host_loaded then
 	pcall(dofile, (os.getenv("HOME") or "") .. "/.config/hypr/quickshell-host.lua")
 end
+
+
+-- Las reglas confirmadas en Ajustes se aplican después de las reglas del equipo.
+local config_dir = os.getenv("XDG_CONFIG_HOME") or ((os.getenv("HOME") or "") .. "/.config")
+pcall(dofile, config_dir .. "/hypr/quickshell-monitors.lua")
