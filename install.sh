@@ -826,7 +826,7 @@ update_git_clone() {
 
 copy_config_tree() {
     # Copia el shell (no el repo completo) a CONFIG_DIR.
-    local entries=(shell.qml bar launcher notifications osd services sidebar wallpapers scripts LICENSE)
+    local entries=(shell.qml bar clipboard launcher notifications osd services sidebar wallpapers scripts LICENSE)
     mkdir -p "$CONFIG_DIR"
     local e
     for e in "${entries[@]}"; do
@@ -842,7 +842,7 @@ install_config() {
     # Caso 1: el repo ya vive en la carpeta de configuración.
     if [ "$SCRIPT_DIR" = "$CONFIG_DIR" ]; then
         if is_git_repo "$CONFIG_DIR" && [ "$UPDATE_ONLY" = "1" ]; then
-            update_git_clone "$CONFIG_DIR" || true
+            : # The checkout was updated before installation.
             restart_shell
         fi
         success repo_at "$CONFIG_DIR"
@@ -854,7 +854,7 @@ install_config() {
         if [ "$(readlink -f "$CONFIG_DIR")" = "$SCRIPT_DIR" ]; then
             success already_points "$CONFIG_DIR"
             if [ "$UPDATE_ONLY" = "1" ] && is_git_repo "$SCRIPT_DIR"; then
-                update_git_clone "$SCRIPT_DIR" || true
+                : # The checkout was updated before installation.
             fi
             restart_shell
             return 0
@@ -864,7 +864,7 @@ install_config() {
         ln -s "$SCRIPT_DIR" "$CONFIG_DIR"
         success linked "$CONFIG_DIR" "$SCRIPT_DIR"
         if [ "$UPDATE_ONLY" = "1" ] && is_git_repo "$SCRIPT_DIR"; then
-            update_git_clone "$SCRIPT_DIR" || true
+            : # The checkout was updated before installation.
         fi
         restart_shell
         return 0
@@ -892,7 +892,7 @@ install_config() {
         copy_config_tree
     fi
     if [ "$UPDATE_ONLY" = "1" ] && is_git_repo "$SCRIPT_DIR"; then
-        update_git_clone "$SCRIPT_DIR" || true
+        : # The checkout was updated before installation.
     fi
     restart_shell
 }
@@ -1225,11 +1225,10 @@ main() {
     # Self-update: en modo --update trae la última versión del instalador
     # antes de continuar.
     if [ "$UPDATE_ONLY" = "1" ] && [ "${QS_DOTS_SELF_UPDATED:-0}" != "1" ] \
-       && is_git_repo "$SCRIPT_DIR" && [ -z "$(git -C "$SCRIPT_DIR" status --porcelain)" ]; then
-        if git -C "$SCRIPT_DIR" pull --ff-only >/dev/null 2>&1; then
-            export QS_DOTS_SELF_UPDATED=1
-            exec "$SCRIPT_DIR/install.sh" "$@"
-        fi
+       && is_git_repo "$SCRIPT_DIR"; then
+        update_git_clone "$SCRIPT_DIR" || exit 1
+        export QS_DOTS_SELF_UPDATED=1
+        exec "$SCRIPT_DIR/install.sh" "$@"
     fi
 
     if [ "$UPDATE_ONLY" = "1" ] && [ "$SCRIPT_DIR" != "$CONFIG_DIR" ] \
