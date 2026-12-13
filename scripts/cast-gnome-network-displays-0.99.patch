@@ -1,0 +1,226 @@
+--- a/src/wfd/wfd-client.c
++++ b/src/wfd/wfd-client.c
+@@ -138,36 +138,45 @@
+   else
+     g_warning ("No codec/resolution could be found, falling back to defaults!");
+
+-#if 0
+-  /* The native resolution reported by some devices is just useless */
+-  if (codec->native)
+-    self->params->selected_resolution = wfd_resolution_copy (codec->native);
+-  else
++  if (codec && g_strcmp0 (g_getenv ("QUICKSHELL_CAST_FPS"), "60") == 0)
+     {
+-      /* Find a good resolution. */
+-      g_autoptr(GList) resolutions = NULL;
+-      GList *last;
+-
+-      resolutions = wfd_video_codec_get_resolutions (codec);
+-      resolutions = g_list_sort (resolutions, compare_resolutions);
+-      last = g_list_last (resolutions);
+-      if (last)
+-        self->params->selected_resolution = wfd_resolution_copy ((WfdResolution *) last->data);
+-      else
++      g_autoptr(GList) resolutions = wfd_video_codec_get_resolutions (codec);
++      WfdResolution *best = NULL;
++      WfdResolution *tv_mode = NULL;
++
++      for (GList *item = resolutions; item; item = item->next)
+         {
+-#endif
+-  /* Create a standard full HD resolution if everything fails. */
+-  g_warning ("WfdClient: No resolution found, falling back to standard FullHD resolution.");
+-  self->params->selected_resolution = wfd_resolution_new ();
+-  self->params->selected_resolution->width = 1920;
+-  self->params->selected_resolution->height = 1080;
+-  self->params->selected_resolution->refresh_rate = 30;
+-  self->params->selected_resolution->interlaced = FALSE;
+-#if 0
+-}
+-}
+-#endif
+-  g_debug ("selected resolution %i, %i @%i", self->params->selected_resolution->width, self->params->selected_resolution->height, self->params->selected_resolution->refresh_rate);
++          WfdResolution *mode = item->data;
++
++          if (mode->interlaced || mode->refresh_rate < 60 ||
++              mode->width > 1920 || mode->height > 1080)
++            continue;
++
++          if (!best || compare_resolutions (mode, best) > 0)
++            best = mode;
++
++          if (((mode->width == 1920 && mode->height == 1080) ||
++               (mode->width == 1280 && mode->height == 720)) &&
++              (!tv_mode || compare_resolutions (mode, tv_mode) > 0))
++            tv_mode = mode;
++        }
++
++      if (tv_mode || best)
++        self->params->selected_resolution = wfd_resolution_copy (tv_mode ? tv_mode : best);
++    }
++
++  if (!self->params->selected_resolution)
++    {
++      self->params->selected_resolution = wfd_resolution_new ();
++      self->params->selected_resolution->width = 1920;
++      self->params->selected_resolution->height = 1080;
++      self->params->selected_resolution->refresh_rate = 30;
++      self->params->selected_resolution->interlaced = FALSE;
++    }
++  g_message ("Miracast: %dx%d @ %d FPS",
++             self->params->selected_resolution->width,
++             self->params->selected_resolution->height,
++             self->params->selected_resolution->refresh_rate);
+
+   /* We currently only support AAC with two channels  */
+   for (i = 0; i < self->params->audio_codecs->len; i++)
+--- a/src/nd-pulseaudio.c
++++ b/src/nd-pulseaudio.c
+@@ -264,16 +264,18 @@
+       break;
+
+     case PA_CONTEXT_READY:
+-      if (!self->init_task)
+-        return;
+-
+-      g_debug ("NdPulseaudio: Querying sink info by name");
+-      g_autofree gchar *sink_name = g_strdup_printf (ND_PA_SINK "_%.8s", self->uuid);
+-      self->operation = pa_context_get_sink_info_by_name (self->context,
+-                                                          sink_name,
+-                                                          on_pa_nd_sink_got_info,
+-                                                          self);
+-      break;
++      {
++        if (!self->init_task)
++          return;
++
++        g_debug ("NdPulseaudio: Querying sink info by name");
++        g_autofree gchar *sink_name = g_strdup_printf (ND_PA_SINK "_%.8s", self->uuid);
++        self->operation = pa_context_get_sink_info_by_name (self->context,
++                                                            sink_name,
++                                                            on_pa_nd_sink_got_info,
++                                                            self);
++        break;
++      }
+
+     case PA_CONTEXT_FAILED:
+     case PA_CONTEXT_TERMINATED:
+@@ -317,6 +319,7 @@
+   pa_proplist_sets (proplist, PA_PROP_APPLICATION_ID, app_id);
+   /* pa_proplist_sets (proplist, PA_PROP_APPLICATION_ICON_NAME, ); */
+
++  pa_threaded_mainloop_lock (self->mainloop);
+   self->context = pa_context_new_with_proplist (self->mainloop_api, NULL, proplist);
+
+   /* Create our task; we currently don't handle cancellation internally */
+@@ -339,9 +342,12 @@
+                                    pa_strerror (pa_context_errno (self->context)));
+         }
+       g_clear_object (&self->init_task);
++      pa_threaded_mainloop_unlock (self->mainloop);
+       return;
+     }
+
++  pa_threaded_mainloop_unlock (self->mainloop);
++
+   /* Wait for us to be connected. */
+ }
+
+@@ -368,6 +374,11 @@
+ {
+   NdPulseaudio *self = (NdPulseaudio *) object;
+
++  if (self->mainloop)
++    pa_threaded_mainloop_stop (self->mainloop);
++  if (self->context)
++    pa_context_set_state_callback (self->context, NULL, NULL);
++
+   if (self->init_task)
+     {
+       g_task_return_new_error (self->init_task,
+@@ -384,7 +395,6 @@
+     pa_context_disconnect (self->context);
+   g_clear_pointer (&self->context, pa_context_unref);
+   self->mainloop_api = NULL;
+-  pa_threaded_mainloop_stop (self->mainloop);
+   g_clear_pointer (&self->mainloop, pa_threaded_mainloop_free);
+   g_clear_pointer (&self->name, g_free);
+   g_clear_pointer (&self->uuid, g_free);
+--- a/src/wfd/wfd-media-factory.c
++++ b/src/wfd/wfd-media-factory.c
+@@ -127,6 +127,7 @@
+   QOSData *qos_data;
+
+   GstElement *scale;
++  GstElement *rate;
+   GstElement *sinkfilter;
+   GstElement *convert;
+   GstElement *queue_pre_encoder;
+@@ -150,8 +151,14 @@
+                 NULL);
+   success &= gst_bin_add (bin, scale);
+
++  rate = gst_element_factory_make ("videorate", "wfd-videorate");
++  success &= gst_bin_add (bin, rate);
++
++  /* Fixate the live source before preroll, then let videorate adapt to the
++   * negotiated output rate when the RTSP client configures the stream. */
++  gint initial_rate = g_strcmp0 (g_getenv ("QUICKSHELL_CAST_FPS"), "60") == 0 ? 60 : 30;
+   caps = gst_caps_new_simple ("video/x-raw",
+-                              "framerate", GST_TYPE_FRACTION, 30, 1,
++                              "framerate", GST_TYPE_FRACTION, initial_rate, 1,
+                               "width", G_TYPE_INT, 1920,
+                               "height", G_TYPE_INT, 1080,
+                               NULL);
+@@ -312,6 +319,7 @@
+
+   success &= gst_element_link_many (source,
+                                     scale,
++                                    rate,
+                                     sinkfilter,
+                                     convert,
+                                     queue_pre_encoder,
+@@ -550,7 +558,8 @@
+   /* Decrease the number of keyframes if the device is able to request
+    * IDRs by itself.
+    * Note that VAAPI H264 appears to run into an assertion error in version 1.14.4 */
+-  if (params->idr_request_capability && !(quirks & WFD_QUIRK_NO_IDR))
++  if (resolution->refresh_rate < 60 &&
++      params->idr_request_capability && !(quirks & WFD_QUIRK_NO_IDR))
+     gop_size = 10 * resolution->refresh_rate;
+
+   srcfilter = gst_bin_get_by_name (bin, "srcfilter");
+@@ -612,7 +621,7 @@
+                     "tune", 0x4, /* zero latency */
+                     "speed-preset", 1, /* ultrafast */
+                     "rc-lookahead", 1,
+-                    "threads", 1,
++                    "threads", resolution->refresh_rate >= 60 ? 2 : 1,
+                     "vbv-buf-capacity", 50,
+                     "dct8x8", FALSE,
+                     "ref", 1,
+@@ -689,7 +698,10 @@
+           gst_element_set_locked_state (GST_ELEMENT (audio_pipeline), FALSE);
+
+           /* Hook up the audio channel */
+-          gst_element_link_pads (audio_pipeline, "src", mpegmux, "sink_4352");
++          if (gst_element_link_pads (audio_pipeline, "src", mpegmux, "sink_4352"))
++            gst_element_sync_state_with_parent (audio_pipeline);
++          else
++            g_warning ("Could not link the Miracast audio stream");
+         }
+       else
+         {
+@@ -778,6 +790,12 @@
+   if (found_elements[element] != 0)
+     return found_elements[element] == 1;
+
++  /* Prefer the software encoder for the 60 FPS profile when available. */
++  if ((element == ELEMENT_VAH264 || element == ELEMENT_VAAPIH264 || element == ELEMENT_OPENH264) &&
++      g_strcmp0 (g_getenv ("QUICKSHELL_CAST_FPS"), "60") == 0 &&
++      wfd_gst_element_present (ELEMENT_X264))
++    return FALSE;
++
+   encoder_factory = gst_element_factory_find (wfd_gst_elements[element]);
+
+   if (encoder_factory != NULL)

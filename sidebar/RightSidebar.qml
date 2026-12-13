@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import Quickshell.Hyprland
+import QtCore
 import QtQuick
 import QtQuick.Layouts
 import "../services"
@@ -10,6 +11,102 @@ Scope {
     id: root
     property bool isOpen: RightSidebarState.visible
     property bool sessionOpen: false
+
+    readonly property string castHelper: Quickshell.shellDir + "/scripts/cast-helper.sh"
+
+    Settings {
+        id: castSettings
+        location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/quickshell-cast.ini"
+        property bool audioOnTv: true
+        property bool prefer60Fps: true
+    }
+
+    Process {
+        id: castLauncher
+        command: ["bash", root.castHelper, "start",
+            castSettings.prefer60Fps ? "60" : "30", castSettings.audioOnTv ? "tv" : "local"]
+        stdout: StdioCollector { id: castOutput }
+
+        onExited: function(code) {
+            if (code !== 0) {
+                Quickshell.execDetached(["notify-send", "Transmitir",
+                    castOutput.text.trim() || "No se pudo abrir el selector."])
+            }
+        }
+    }
+
+    Component {
+        id: projectionPanel
+        ProjectionPanel {}
+    }
+
+    Component {
+        id: castPanel
+
+        ColumnLayout {
+            id: castPanelContent
+            spacing: 6
+            property bool settingsOpen: false
+
+            RowLayout {
+                MiniBtn {
+                    Layout.fillWidth: true
+                    icon: "󰑮"
+                    label: "Transmitir"
+                    enabled: !castLauncher.running
+                    onAct: {
+                        RightSidebarState.hide()
+                        castLauncher.running = true
+                    }
+                }
+                MiniBtn {
+                    icon: "󰒓"
+                    label: "Ajustes"
+                    active: castPanelContent.settingsOpen
+                    onAct: castPanelContent.settingsOpen = !castPanelContent.settingsOpen
+                }
+            }
+            ColumnLayout {
+                visible: castPanelContent.settingsOpen
+                Layout.fillWidth: true
+                spacing: 6
+
+                MiniBtn {
+                    Layout.fillWidth: true
+                    icon: "󰕾"
+                    label: castSettings.audioOnTv ? "Sonido en la TV" : "Sonido en el equipo"
+                    active: castSettings.audioOnTv
+                    onAct: {
+                        castSettings.audioOnTv = !castSettings.audioOnTv
+                        Quickshell.execDetached(["bash", root.castHelper, "audio",
+                            castSettings.audioOnTv ? "tv" : "local"])
+                    }
+                }
+                MiniBtn {
+                    Layout.fillWidth: true
+                    icon: "󰓅"
+                    label: castSettings.prefer60Fps ? "Preferir 60 FPS" : "Compatibilidad · 30 FPS"
+                    active: castSettings.prefer60Fps
+                    onAct: castSettings.prefer60Fps = !castSettings.prefer60Fps
+                }
+                Text {
+                    Layout.fillWidth: true
+                    text: "Para aplicar la fluidez, detén la transmisión y vuelve a abrir el selector."
+                    color: Theme.fgMute
+                    font.family: Theme.font
+                    font.pixelSize: 10
+                    wrapMode: Text.WordWrap
+                }
+                MiniBtn {
+                    Layout.fillWidth: true
+                    icon: "󰓛"
+                    label: "Detener transmisión"
+                    ink: Theme.rose
+                    onAct: Quickshell.execDetached(["bash", root.castHelper, "stop"])
+                }
+            }
+        }
+    }
 
     Variants {
         model: UIState.realScreens
@@ -394,7 +491,7 @@ Scope {
                                         }
                                     }
 
-                                    // Módulo de la fila 2 (debajo de Proyección/Transmitir)
+                                    // Módulo de proyección o ajustes de transmisión
                                     Rectangle {
                                         id: bottomToolBox
                                         Layout.fillWidth: true
@@ -415,12 +512,14 @@ Scope {
                                             bottomHeightOpen.restart()
                                         }
 
-                                        property string liveSource: ""
-                                        readonly property string wantedSource:
-                                            UIState.toolDialog === "projection" ? "ProjectionPanel.qml"
-                                            : (UIState.toolDialog === "cast"
-                                                ? "CastPanel.qml" : "")
-                                        onWantedSourceChanged: if (wantedSource !== "") liveSource = wantedSource
+                                        property bool showCastPanel: false
+                                        Connections {
+                                            target: UIState
+                                            function onToolDialogChanged() {
+                                                if (toolsGroup.bottomOpen)
+                                                    bottomToolBox.showCastPanel = UIState.toolDialog === "cast"
+                                            }
+                                        }
 
                                         // Efecto goma: se aplasta un poco y rebota
                                         // al abrir o al cambiar de módulo.
@@ -441,7 +540,7 @@ Scope {
                                                 bottomHeightClose.restart()
                                             }
                                         }
-                                        onLiveSourceChanged: {
+                                        onShowCastPanelChanged: {
                                             if (open) {
                                                 bottomCloseAnim.stop()
                                                 bottomPopAnim.restart()
@@ -502,7 +601,7 @@ Scope {
                                         Loader {
                                             id: bottomToolLoader
                                             active: toolsGroup.bottomOpen || bottomToolBox.slotH > 0.5
-                                            source: bottomToolBox.liveSource
+                                            sourceComponent: bottomToolBox.showCastPanel ? castPanel : projectionPanel
                                             height: item ? item.implicitHeight : 0
                                             anchors {
                                                 top: parent.top
