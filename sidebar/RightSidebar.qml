@@ -89,14 +89,6 @@ Scope {
                     active: castSettings.prefer60Fps
                     onAct: castSettings.prefer60Fps = !castSettings.prefer60Fps
                 }
-                Text {
-                    Layout.fillWidth: true
-                    text: "Para aplicar la fluidez, detén la transmisión y vuelve a abrir el selector."
-                    color: Theme.fgMute
-                    font.family: Theme.font
-                    font.pixelSize: 10
-                    wrapMode: Text.WordWrap
-                }
                 MiniBtn {
                     Layout.fillWidth: true
                     icon: "󰓛"
