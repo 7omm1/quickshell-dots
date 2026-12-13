@@ -9,6 +9,8 @@ ColumnLayout {
     Layout.fillWidth: true
     spacing: 6
 
+    property bool panelActive: UIState.toolDialog === "accessibility"
+
     property bool magnifierOn: false
     property bool voiceOn: false
     property bool voiceAvailable: false
@@ -21,7 +23,7 @@ ColumnLayout {
     property string language: "latam"
 
     readonly property string home: Quickshell.env("HOME")
-    readonly property string scriptsDir: home + "/.config/quickshell/scripts"
+    readonly property string scriptsDir: Quickshell.shellDir + "/scripts"
 
     function notify(title, body) {
         Quickshell.execDetached(["notify-send", title, body])
@@ -39,8 +41,7 @@ ColumnLayout {
     // ── Lupa: rueda del ratón + pellizco de dos dedos ──
     function toggleMagnifier() {
         magnifierOn = !magnifierOn
-        Quickshell.execDetached(["bash", "-c",
-            "bash " + scriptsDir + "/magnifier.sh " + (magnifierOn ? "on" : "off")])
+        Quickshell.execDetached(["bash", scriptsDir + "/magnifier.sh", magnifierOn ? "on" : "off"])
         if (magnifierOn)
             notify("Lupa activada", "Rueda del ratón para acercar o alejar. En el touchpad, pellizca con dos dedos.")
         else
@@ -117,13 +118,14 @@ ColumnLayout {
         Qt.callLater(function() { queryLayout.running = true })
     }
 
-    Component.onCompleted: refreshAll()
+    Component.onCompleted: {
+        if (panelActive)
+            refreshAll()
+    }
 
-    Connections {
-        target: UIState
-        function onToolDialogChanged() {
-            if (UIState.toolDialog === "accessibility") root.refreshAll()
-        }
+    onPanelActiveChanged: {
+        if (panelActive)
+            refreshAll()
     }
 
     Timer {
@@ -166,7 +168,7 @@ ColumnLayout {
     Timer {
         interval: 2500
         repeat: true
-        running: UIState.toolDialog === "accessibility"
+        running: root.panelActive
         triggeredOnStart: true
         onTriggered: {
             queryZoom.running = true

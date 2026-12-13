@@ -11,6 +11,12 @@ Scope {
     id: root
     property bool isOpen: RightSidebarState.visible
     property bool sessionOpen: false
+    property bool settingsOpen: false
+
+    SettingsWindow {
+        visible: root.settingsOpen
+        onCloseRequested: root.settingsOpen = false
+    }
 
     readonly property string castHelper: Quickshell.shellDir + "/scripts/cast-helper.sh"
 
@@ -253,7 +259,13 @@ Scope {
                                 spacing: 10
 
                                 // ── Cabecera de perfil (avatar GIF + anillo giratorio) ──
-                                ProfileCard { Layout.fillWidth: true }
+                                ProfileCard {
+                                    Layout.fillWidth: true
+                                    onClicked: {
+                                        RightSidebarState.hide()
+                                        root.settingsOpen = true
+                                    }
+                                }
 
                                 // ── Anillos: CPU / RAM / GPU / DISCO ──
                                 Item {

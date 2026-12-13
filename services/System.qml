@@ -11,7 +11,7 @@ Singleton {
     property int    gpu:       0
     property int    disk:      0
     property int    cpuTemp:   0
-    property bool   hasGpu:    true
+    property bool   hasGpu:    false
     property string netSpeed:  "0 KB/s"
     property string netType:   "offline"
     property string netSsid:   "Desconectado"
@@ -391,7 +391,7 @@ Singleton {
             "export LC_ALL=C; " +
             "CPU=$(LC_ALL=C top -bn1 | awk '/Cpu\\(s\\)/{printf \"%.0f\", $2+$4}'); " +
             "RAM=$(free | awk '/Mem/{printf \"%.0f\", $3/$2*100}'); " +
-            "GPU=$({ nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null || cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null || echo 1; } | head -n1); " +
+            "GPU=$({ nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null || cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null; } | head -n1); " +
             "TMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1 || echo 0); " +
             "RX=$(cat /sys/class/net/[ew]*/statistics/rx_bytes 2>/dev/null | awk '{s+=$1}END{print s+0}'); " +
             "NET=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -1 || echo ''); " +
@@ -410,7 +410,8 @@ Singleton {
                 root.cpu = Math.min(100, parseInt(p[0]) || 0)
                 root.ram = Math.min(100, parseInt(p[1]) || 0)
                 const g = parseInt(p[2])
-                root.gpu = (!isNaN(g) && g >= 0) ? g : 0
+                root.hasGpu = !isNaN(g) && g >= 0
+                root.gpu = root.hasGpu ? Math.min(100, g) : 0
                 root.cpuTemp = Math.round((parseInt(p[3]) || 0) / 1000)
                 root.disk = Math.min(100, parseInt(p[8]) || 0)
 

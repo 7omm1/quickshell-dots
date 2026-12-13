@@ -12,6 +12,7 @@ Rectangle {
     implicitHeight: headCol.implicitHeight + 4
     color: "transparent"
     border.width: 0
+    signal clicked
 
     function hex6(c) {
         const p = v => {
@@ -138,6 +139,12 @@ Rectangle {
                 color: Theme.accent
                 font.family: Theme.font
                 font.pixelSize: 24
+            }
+
+            MouseArea {
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: root.clicked()
             }
         }
 

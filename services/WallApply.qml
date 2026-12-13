@@ -12,6 +12,8 @@ Singleton {
     // Ruta del wallpaper aplicado actualmente (vacío = desconocido)
     property string applied: ""
     property bool applying: false
+    readonly property string libraryPath: Quickshell.env("HOME") + "/Pictures/Wallpapers"
+    signal libraryChanged()
     property var onDone: null   // callback opcional tras aplicar
 
     // ── Aplica un wallpaper (imagen o video) ──
