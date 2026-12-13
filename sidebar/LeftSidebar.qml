@@ -728,7 +728,7 @@ Scope {
                             Rectangle {
                                 visible: panel.activeTab === 0
                                 Layout.fillWidth: true
-                                implicitHeight: mp.implicitHeight + 28
+                                implicitHeight: mp.implicitHeight + 88
                                 color: mpHover.hovered ? Theme.bgCardHover : Theme.bgCard
                                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
                                 radius: Theme.radiusLg
@@ -740,7 +740,7 @@ Scope {
 
                                 MediaPlayerFull {
                                     id: mp
-                                    anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14 }
+                                    anchors { verticalCenter: parent.verticalCenter; left: parent.left; right: parent.right; margins: 14 }
                                 }
                             }
 
