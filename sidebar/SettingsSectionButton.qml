@@ -1,5 +1,5 @@
 import QtQuick
-import QtQuick.Layouts
+import QtQuick.Shapes
 import QtQuick.Controls as Controls
 import "../services"
 
@@ -10,14 +10,15 @@ Controls.Button {
     property bool compact
     Accessible.role: Accessible.PageTab
     Accessible.selected: selected
-    implicitHeight: tab.compact ? 66 : 52
+    implicitHeight: tab.compact ? 50 : 60
     text: tab.compact ? section.shortName : section.name
-    padding: tab.compact ? 4 : 12
+    padding: tab.compact ? 4 : 8
+    hoverEnabled: true
 
     background: Rectangle {
         radius: Theme.radiusMd
-        color: tab.selected ? Theme.accentMedium : tab.hovered ? Theme.tintHover : Theme.tint
-        border.color: tab.visualFocus || tab.selected ? Theme.accentLine : Theme.borderCard
+        color: tab.selected ? Theme.accentMedium : tab.hovered ? Theme.tintHover : "transparent"
+        border.color: tab.visualFocus || tab.selected ? Theme.accentLine : "transparent"
         scale: tab.down ? 0.95 : 1
         Behavior on scale {
             NumberAnimation {
@@ -36,34 +37,53 @@ Controls.Button {
             }
         }
 
-        Rectangle {
-            anchors.left: parent.left
-            anchors.leftMargin: tab.compact ? 9 : 1
-            anchors.verticalCenter: tab.compact ? undefined : parent.verticalCenter
-            anchors.bottom: tab.compact ? parent.bottom : undefined
-            width: tab.compact ? parent.width - 18 : 4
-            height: tab.compact ? 3 : (tab.selected ? 26 : 12)
-            radius: 2
-            color: Theme.accent
+        Shape {
+            anchors.fill: parent
             opacity: tab.selected ? 1 : 0
             Behavior on opacity {
                 NumberAnimation {
-                    duration: 180
+                    duration: 160
                 }
             }
-            Behavior on height {
-                NumberAnimation {
-                    duration: 260
-                    easing.type: Easing.OutBack
+
+            ShapePath {
+                strokeWidth: -1
+                fillColor: Theme.accent
+                startX: Theme.radiusMd
+                startY: 0
+                PathQuad {
+                    x: 0
+                    y: Theme.radiusMd
+                    controlX: 0
+                    controlY: 0
+                }
+                PathLine {
+                    x: 0
+                    y: tab.height - Theme.radiusMd
+                }
+                PathQuad {
+                    x: Theme.radiusMd
+                    y: tab.height
+                    controlX: 0
+                    controlY: tab.height
+                }
+                PathLine {
+                    x: 5
+                    y: tab.height - 4
+                }
+                PathLine {
+                    x: 5
+                    y: 4
+                }
+                PathLine {
+                    x: Theme.radiusMd
+                    y: 0
                 }
             }
         }
     }
 
-    contentItem: GridLayout {
-        columns: 1
-        columnSpacing: 10
-        rowSpacing: 5
+    contentItem: Item {
         opacity: tab.selected || tab.hovered || tab.visualFocus ? 1 : 0.68
         Behavior on opacity {
             NumberAnimation {
@@ -71,22 +91,28 @@ Controls.Button {
             }
         }
 
-        Text {
-            Layout.alignment: Qt.AlignHCenter | Qt.AlignBottom
-            text: tab.section.icon
-            color: Theme.fg
-            font.family: Theme.font
-            font.pixelSize: tab.compact ? 21 : 30
-        }
-        Text {
-            Layout.fillWidth: true
-            Layout.alignment: Qt.AlignTop
-            text: tab.text
-            horizontalAlignment: Text.AlignHCenter
-            color: Theme.fg
-            font.family: Theme.font
-            font.pixelSize: tab.compact ? 10 : 13
-            font.bold: tab.selected
+        Column {
+            anchors.centerIn: parent
+            width: parent.width
+            spacing: tab.compact ? 2 : 4
+
+            Text {
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: tab.section.icon
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: tab.compact ? 18 : Math.max(22, Math.min(35, tab.height - 36))
+            }
+            Text {
+                width: parent.width
+                text: tab.text
+                horizontalAlignment: Text.AlignHCenter
+                color: Theme.fg
+                font.family: Theme.font
+                font.pixelSize: tab.compact ? 10 : 13
+                elide: Text.ElideRight
+                font.bold: tab.selected
+            }
         }
     }
 }

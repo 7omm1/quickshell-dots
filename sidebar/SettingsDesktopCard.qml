@@ -1,6 +1,5 @@
 import QtQuick
 import QtQuick.Layouts
-import QtQuick.Controls as Controls
 import "../services"
 
 Rectangle {
@@ -86,7 +85,7 @@ Rectangle {
                         font.pixelSize: 13
                     }
 
-                    Controls.ComboBox {
+                    SettingsSelect {
                         id: combo
                         visible: row.modelData.choices !== null
                         Layout.fillWidth: true
@@ -98,7 +97,7 @@ Rectangle {
                         Accessible.name: row.modelData.label
                     }
 
-                    Controls.TextField {
+                    SettingsTextField {
                         id: input
                         visible: row.modelData.choices === null
                         Layout.fillWidth: true

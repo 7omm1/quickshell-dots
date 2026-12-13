@@ -3,7 +3,6 @@ import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Dialogs
-import QtQuick.Controls as Controls
 import "../services"
 
 Rectangle {
@@ -125,7 +124,7 @@ Rectangle {
             text: card.result
         }
 
-        Controls.ComboBox {
+        SettingsSelect {
             id: importedChoice
             Layout.fillWidth: true
             visible: count > 0
