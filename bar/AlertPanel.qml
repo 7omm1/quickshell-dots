@@ -268,7 +268,16 @@ Scope {
                         Flickable {
                             id: listFlick
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(alertsCol.implicitHeight, 380)
+                            Layout.preferredHeight: Math.min(alertsCol.implicitHeight,
+                                listFlick.firstThreeHeight, Math.max(0, win.modelData.height - Theme.barH - 110))
+                            readonly property real firstThreeHeight: {
+                                let height = 0
+                                for (let i = 0; i < Math.min(3, cards.count); i++) {
+                                    const card = cards.itemAt(i)
+                                    if (card) height += card.height
+                                }
+                                return height + Math.max(0, Math.min(3, cards.count) - 1) * alertsCol.spacing
+                            }
                             contentHeight: alertsCol.implicitHeight
                             contentWidth: width
                             clip: true
@@ -281,6 +290,7 @@ Scope {
                                 spacing: 8
 
                                 Repeater {
+                                    id: cards
                                     model: sc.filteredAlerts
 
                                     delegate: Rectangle {
@@ -370,6 +380,15 @@ Scope {
                                                     font.pixelSize: 12
                                                     font.bold: true
                                                     elide: Text.ElideRight
+                                                }
+
+                                                Text {
+                                                    visible: modelData.repetitions > 1
+                                                    text: "×" + modelData.repetitions
+                                                    color: card.sev
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 10
+                                                    font.bold: true
                                                 }
 
                                                 Text {

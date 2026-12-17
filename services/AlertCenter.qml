@@ -44,7 +44,7 @@ Singleton {
         const text = ((n.summary || "") + " " + (n.body || "")).toLowerCase()
         if (!/bater[íi]|battery|upower/.test(text)) return ""
         const m = text.match(/(\d{1,3})\s*%/)
-        if (m && parseInt(m[1], 10) < 20) return "battery"
+        if (m && parseInt(m[1], 10) <= 20) return "battery"
         if (/bater[íi]a baja|low battery|critically low|conecta (el|tu) cargador|plug (in|your)/.test(text))
             return "battery"
         return ""
@@ -52,17 +52,17 @@ Singleton {
 
     // Clasificación por contenido: solo son importantes ("critical") las
     // notificaciones que informan errores o revisión de logs, o batería por
-    // debajo del 20 %. Todo lo demás es "normal" (general, desechable).
+    // al 20 % o menos. Todo lo demás es "normal" (general, desechable).
     function classify(n) {
         // freedesktop: urgency 2 = crítica explícita
         if (n.urgency === 2) return "critical"
 
         const text = ((n.summary || "") + " " + (n.body || "")).toLowerCase()
 
-        // Batería: importante si queda menos del 20 %
+        // Batería: importante si queda 20 % o menos
         if (/bater[íi]|battery|upower/.test(text)) {
             const m = text.match(/(\d{1,3})\s*%/)
-            if (m && parseInt(m[1], 10) < 20) return "critical"
+            if (m && parseInt(m[1], 10) <= 20) return "critical"
             if (/bater[íi]a baja|low battery|critically low|conecta (el|tu) cargador|plug (in|your)/.test(text))
                 return "critical"
         }
@@ -121,25 +121,30 @@ Singleton {
                 ? Quickshell.iconPath(appIcon) : "",
             title: n.summary || "Notificación",
             body: n.body || "",
+            appIcon: appIcon,
+            urgency: n.urgency,
+            repetitions: 1,
             time: Qt.formatDateTime(new Date(), "HH:mm"),
             stamp: Date.now(),
             read: open
         }
 
-        // Una nueva alerta del mismo origen sustituye a la anterior
-        // (p. ej. varios avisos de batería baja no se acumulan).
-        let copy
-        if (source !== "") {
-            // La alerta anterior del mismo origen se sustituye; descuenta su
-            // posible estado sin leer para no inflar el contador.
-            const unreadRemoved = alerts.filter(a => a.source === source && !a.read).length
-            unread = Math.max(0, unread - unreadRemoved)
-            copy = alerts.filter(a => a.source !== source)
-        } else {
-            copy = alerts.slice(0)
+        // Agrupa solo mensajes con el mismo origen y contenido completo.
+        const previous = alerts.find(a => a.appName === item.appName
+            && a.appIcon === item.appIcon && a.title === item.title
+            && a.body === item.body && a.urgency === item.urgency)
+        let copy = alerts.slice(0)
+        if (previous) {
+            item.id = previous.id
+            item.repetitions = (previous.repetitions || 1) + 1
+            if (!previous.read) unread = Math.max(0, unread - 1)
+            copy = copy.filter(a => a.id !== previous.id)
         }
         copy.unshift(item)
-        if (copy.length > 50) copy = copy.slice(0, 50)
+        if (copy.length > 50) {
+            unread = Math.max(0, unread - copy.slice(50).filter(a => !a.read).length)
+            copy = copy.slice(0, 50)
+        }
         alerts = copy
 
         // Si la alerta expandida ya no existe (p. ej. se recortó el historial)

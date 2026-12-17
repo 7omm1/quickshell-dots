@@ -45,6 +45,7 @@ ShellRoot {
     RecordWindow {}
     CalendarPopup {}
     OSD {}
+    BatteryWarning {}
     NotificationPopups {}
     Launcher {}
     ClipboardPanel {}

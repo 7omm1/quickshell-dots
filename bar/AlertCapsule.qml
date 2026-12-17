@@ -235,6 +235,16 @@ Item {
 
         Text {
             Layout.alignment: Qt.AlignVCenter
+            visible: root.current && root.current.repetitions > 1
+            text: root.current ? "×" + root.current.repetitions : ""
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 10
+            font.bold: true
+        }
+
+        Text {
+            Layout.alignment: Qt.AlignVCenter
             text: AlertCenter.open ? "󰅃" : "󰅀"
             color: Theme.fgMute
             font.family: Theme.font

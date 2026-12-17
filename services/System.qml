@@ -31,6 +31,7 @@ Singleton {
     property int    batPercent: 100
     property bool   batCharging: false
     property bool   batLowNotified: false
+    property bool   batWarningVisible: false
     property bool   _batChargingSeen: false
     property bool   _batChargingKnown: false
     property int    batMinutes: -1
@@ -93,6 +94,7 @@ Singleton {
     }
 
     function notifyLowBattery(percent) {
+        root.batWarningVisible = true
         root.playLowBatterySound()
         Quickshell.execDetached([
             "notify-send",
@@ -456,9 +458,11 @@ Singleton {
                     }
 
                     // La alerta de batería baja desaparece sola en cuanto la
-                    // batería vuelve al 20 % o se conecta el cargador.
-                    if (charging || bCap > 20)
+                    // batería supera el 20 % o se conecta el cargador.
+                    if (charging || bCap > 20) {
+                        root.batWarningVisible = false
                         AlertCenter.resolveSource("battery")
+                    }
 
                     // Autonomía estimada: energy_now / potencia (µWh / µW).
                     const eNow  = parseFloat(p[9]) || 0

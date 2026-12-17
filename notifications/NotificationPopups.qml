@@ -13,6 +13,15 @@ Scope {
         onNotification: (n) => {
             n.tracked = true
             AlertCenter.pushNotification(n)
+            // Mantiene solo la última ventana de una notificación idéntica.
+            const tracked = ns.trackedNotifications.values.slice()
+            for (let i = 0; i < tracked.length; i++) {
+                const old = tracked[i]
+                if (old !== n && old.appName === n.appName && old.appIcon === n.appIcon
+                        && old.summary === n.summary && old.body === n.body
+                        && old.urgency === n.urgency)
+                    old.dismiss()
+            }
         }
     }
 
@@ -72,6 +81,19 @@ Scope {
                                     font.pixelSize: 11
                                     font.bold: true
                                     Layout.fillWidth: true
+                                }
+                                Text {
+                                    readonly property var alert: AlertCenter.alerts.find(a =>
+                                        a.appName === (n.appName || "Sistema")
+                                        && a.appIcon === (n.appIcon || "")
+                                        && a.title === (n.summary || "Notificación")
+                                        && a.body === (n.body || "") && a.urgency === n.urgency)
+                                    visible: alert && alert.repetitions > 1
+                                    text: alert ? "×" + alert.repetitions : ""
+                                    color: Theme.accent
+                                    font.family: Theme.font
+                                    font.pixelSize: 10
+                                    font.bold: true
                                 }
                                 Rectangle {
                                     width: 22; height: 22; radius: 11
