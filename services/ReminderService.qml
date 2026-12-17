@@ -6,12 +6,23 @@ import QtQuick
 // Calendar reminders: JSON persistence, recurrence expansion and
 // one-shot alarm notifications. Items are { id, title, note,
 // date ("yyyy-mm-dd"), time ("HH:mm"|""), allday, alarm,
-// repeat ("none"|"daily"|"weekly"|"monthly"|"yearly"), color (Theme key) }.
+// repeat ("none"|"daily"|"weekly"|"monthly"|"yearly"), color (palette key) }.
 Singleton {
     id: root
 
     property var items: []
     property var _fired: ({})
+    readonly property var colorKeys: ["accent", "gold", "rose", "pine", "foam", "iris"]
+    readonly property var colors: ({
+        accent: "#3b82f6",
+        gold: "#eab308",
+        rose: "#f43f5e",
+        pine: "#22c55e",
+        foam: "#06b6d4",
+        iris: "#a855f7"
+    })
+
+    function reminderColor(key) { return colors[key] || colors.accent }
 
     function pad(n) { return (n < 10 ? "0" : "") + n }
     function dateKey(y, m, d) { return y + "-" + pad(m + 1) + "-" + pad(d) }

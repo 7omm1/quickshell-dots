@@ -12,7 +12,7 @@ Item {
     readonly property var dayRems: ReminderService.forDate(dateStr)
     readonly property string weekdayLabel: Qt.locale("es_ES").dayName(selDate.getDay(), Locale.ShortFormat).toUpperCase()
     readonly property string dateLabel: selDate.getDate() + " de " + Qt.locale("es_ES").monthName(selDate.getMonth(), Locale.LongFormat)
-    readonly property var colorKeys: ["accent", "gold", "rose", "pine", "foam", "iris"]
+    readonly property var colorKeys: ReminderService.colorKeys
 
     // View state and editor draft
     property string view: "list"        // "list" | "edit"
@@ -307,7 +307,7 @@ Item {
                                     Layout.preferredWidth: 4
                                     Layout.fillHeight: true
                                     radius: 2
-                                    color: Theme[modelData.color || "accent"]
+                                    color: ReminderService.reminderColor(modelData.color)
                                 }
 
                                 ColumnLayout {
@@ -668,7 +668,7 @@ Item {
                                     width: 20
                                     height: 20
                                     radius: 10
-                                    color: Theme[modelData]
+                                    color: ReminderService.reminderColor(modelData)
                                     border.width: 2
                                     border.color: root.colorV === modelData ? Theme.fg : Theme.shadow
                                     Behavior on border.color { ColorAnimation { duration: 120 } }

@@ -171,7 +171,7 @@ Item {
                             model: cell.dayDots
                             Rectangle {
                                 width: 3; height: 3; radius: 1.5
-                                color: cell.isToday ? Theme.onAccent : Theme[modelData || "accent"]
+                                color: ReminderService.reminderColor(modelData)
                             }
                         }
                     }
