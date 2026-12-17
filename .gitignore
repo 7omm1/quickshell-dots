@@ -1,6 +1,7 @@
 *.log
 *.tmp
 .DS_Store
+__pycache__/
 
 # Compilado por install.sh (no versionar)
 dotfiles/config/wofi/libwofi-hover.so
