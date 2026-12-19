@@ -181,7 +181,7 @@ end)
 -- Atajos de teclado
 -- ==========================================================
 -- Básicos
-hl.bind("SUPER + RETURN", hl.dsp.exec_cmd(terminal))
+hl.bind("SUPER + RETURN", hl.dsp.exec_cmd("kitty --single-instance"))
 hl.bind("SUPER + C", hl.dsp.window.close())
 hl.bind("SUPER + E", hl.dsp.exec_cmd(fileManager))
 -- Quickshell solicita el bloqueo de sesión Wayland al compositor.

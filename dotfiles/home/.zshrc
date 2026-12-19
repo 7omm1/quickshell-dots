@@ -41,4 +41,6 @@ if [ -z "$ZSH_THEME" ] && ! command -v starship >/dev/null 2>&1; then
 fi
 
 # Carga extras opcionales
-[ -f "$HOME/.zshrc.local" ] && source "$HOME/.zshrc.local"
+if [ -f "$HOME/.zshrc.local" ]; then
+    source "$HOME/.zshrc.local"
+fi
