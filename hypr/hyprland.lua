@@ -282,6 +282,16 @@ hl.window_rule({
 -- claro. Al subir el umbral, solo se difumina el interior opaco
 -- y el borde queda limpio sin perder el efecto cristal.
 -- ==========================================================
+-- Estos paneles ya animan su contenido en QML. Evitar una segunda animación
+-- del compositor, también en las superficies transparentes de clic exterior.
+for _, namespace in ipairs({
+	"qs-panel-catcher", "qs-tray-catcher", "qs-leftsidebar", "qs-rightsidebar",
+	"qs-calendar", "qs-battery-panel", "qs-alert-panel", "qs-wifi-panel",
+	"qs-bluetooth-panel", "qs-volume-panel", "qs-clipboard", "qs-launcher",
+}) do
+	hl.layer_rule({ match = { namespace = "^" .. namespace .. "$" }, no_anim = true })
+end
+
 hl.layer_rule({ match = { namespace = "qs-bar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-leftsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-rightsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
