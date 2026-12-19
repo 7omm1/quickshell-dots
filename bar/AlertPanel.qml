@@ -300,6 +300,10 @@ Scope {
                                         required property var modelData
                                         readonly property bool expanded: AlertCenter.expandedId === modelData.id
                                         readonly property color sev: sc.sevColor(modelData.severity)
+                                        // Algunas aplicaciones envían todo el mensaje como resumen.
+                                        readonly property bool summaryIsBody: modelData.body.trim() === ""
+                                        readonly property bool longSummary: modelData.title.length > 60
+                                            || modelData.title.indexOf("\n") !== -1
 
                                         width: alertsCol.width
                                         implicitHeight: cardCol.implicitHeight + 22
@@ -374,7 +378,7 @@ Scope {
 
                                                 Text {
                                                     Layout.fillWidth: true
-                                                    text: modelData.title
+                                                    text: card.summaryIsBody && card.longSummary ? modelData.appName : modelData.title
                                                     color: modelData.severity === "critical" ? Theme.rose : Theme.fg
                                                     font.family: Theme.font
                                                     font.pixelSize: 12
@@ -413,14 +417,23 @@ Scope {
 
                                                 Text {
                                                     Layout.fillWidth: true
-                                                    visible: modelData.body !== ""
-                                                    text: modelData.body
+                                                    visible: !card.summaryIsBody
+                                                    text: modelData.title
+                                                    color: Theme.fg
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 11
+                                                    font.bold: true
+                                                    wrapMode: Text.Wrap
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    visible: card.summaryIsBody || modelData.body !== ""
+                                                    text: card.summaryIsBody ? modelData.title : modelData.body
                                                     color: Theme.fgDim
                                                     font.family: Theme.font
                                                     font.pixelSize: 11
-                                                    wrapMode: Text.WordWrap
-                                                    maximumLineCount: 6
-                                                    elide: Text.ElideRight
+                                                    wrapMode: Text.Wrap
                                                 }
 
                                                 RowLayout {
