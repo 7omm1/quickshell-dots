@@ -95,12 +95,11 @@ Singleton {
     }
 
     function save() {
-        Quickshell.execDetached(["bash", "-c",
-            'f="${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/calendar_reminders.json"; mkdir -p "$(dirname "$f")"; printf "%s" "$1" > "$f"',
-            "bash", JSON.stringify(root.items)])
+        storage.save(root.items)
     }
 
     function addReminder(ev) {
+        if (!storage.canEdit()) return
         const now = Date.now()
         const copy = root.items.slice()
         copy.push({
@@ -119,6 +118,7 @@ Singleton {
     }
 
     function updateReminder(id, patch) {
+        if (!storage.canEdit()) return
         const copy = root.items.slice()
         for (let i = 0; i < copy.length; i++) {
             if (copy[i].id === id) {
@@ -131,6 +131,7 @@ Singleton {
     }
 
     function removeReminder(id) {
+        if (!storage.canEdit()) return
         root.items = root.items.filter(ev => ev.id !== id)
         save()
     }
@@ -174,25 +175,10 @@ Singleton {
                                  "Recordatorio", body])
     }
 
-    Process {
-        id: loadProc
-        command: ["bash", "-c", 'cat "${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/calendar_reminders.json" 2>/dev/null']
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const raw = this.text.trim()
-                if (raw !== "") {
-                    try {
-                        const parsed = JSON.parse(raw)
-                        if (Array.isArray(parsed)) { root.items = parsed; return }
-                    } catch (e) {}
-                }
-                root.items = []
-                root.save()
-            }
-        }
+    PersistentList {
+        id: storage
+        filename: "calendar_reminders.json"
+        onLoaded: function(items) { root.items = items; root.loaded = true }
     }
     property bool loaded: false
-    onItemsChanged: root.loaded = true
-    Component.onCompleted: loadProc.running = true
 }
