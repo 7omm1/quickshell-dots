@@ -50,6 +50,59 @@ Scope {
                 id: trayMenu
             }
 
+            // Los identificadores de StatusNotifier y de Wayland no siempre
+            // coinciden exactamente (por ejemplo, un nombre D-Bus cualificado).
+            function appKeys(value) {
+                const raw = String(value || "").toLowerCase().replace(/\.desktop$/, "")
+                if (!raw) return []
+                const parts = raw.split(/[.\/]/)
+                const base = raw.replace(/[-_]client$/, "")
+                const keys = [raw.replace(/[^a-z0-9]/g, "")]
+                if (base !== raw) keys.push(base.replace(/[^a-z0-9]/g, ""))
+                if (parts.length > 1) keys.push(parts[parts.length - 1].replace(/[^a-z0-9]/g, ""))
+                return keys.filter(k => k.length >= 3)
+            }
+
+            function trayForGroup(group) {
+                const candidates = []
+                const appIds = [group.appId]
+                for (let i = 0; i < group.windows.length; i++) {
+                    const ipc = group.windows[i].lastIpcObject
+                    if (ipc) appIds.push(ipc.class, ipc.initialClass)
+                }
+                let keys = []
+                for (let i = 0; i < appIds.length; i++)
+                    keys = keys.concat(appKeys(appIds[i]))
+                const items = SystemTray.items.values
+                for (let i = 0; i < items.length; i++) {
+                    const itemKeys = appKeys(items[i].id)
+                    if (itemKeys.some(k => keys.indexOf(k) !== -1)) candidates.push(items[i])
+                }
+                // No asociar aplicaciones diferentes si el identificador es ambiguo.
+                return candidates.length === 1 ? candidates[0] : null
+            }
+
+            function groupForTray(item) {
+                const matches = win.groupedWindows.filter(group => win.trayForGroup(group) === item)
+                return matches.length === 1 ? matches[0] : null
+            }
+
+            // Captura los clics en el escritorio mientras el menú está abierto.
+            PanelWindow {
+                screen: win.screen
+                visible: trayMenu.visible
+                color: "transparent"
+                WlrLayershell.namespace: "qs-tray-catcher"
+                WlrLayershell.layer: WlrLayer.Top
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+                MouseArea {
+                    anchors.fill: parent
+                    onPressed: trayMenu.closeAll()
+                }
+            }
+
             property var groupedWindows: {
                 const list = Hyprland.toplevels.values
                 const order = []
@@ -132,6 +185,11 @@ Scope {
 
             Item {
                 anchors.fill: parent
+
+                TapHandler {
+                    acceptedButtons: Qt.LeftButton
+                    onTapped: if (trayMenu.visible) trayMenu.closeAll()
+                }
 
                 // Body: rounded top corners; straight bottom edge where panels attach
                 Rectangle {
@@ -536,79 +594,6 @@ Scope {
                                 }
                             }
 
-                            // System tray: justo al lado de los workspaces
-                            Rectangle {
-                                id: trayPill
-                                visible: SystemTray.items.values.length > 0
-                                implicitWidth: trayRow.implicitWidth + 16
-                                implicitHeight: 34
-                                radius: 17
-                                color: Theme.bgCard
-                                border.width: 1
-                                border.color: Theme.borderCard
-                                Layout.alignment: Qt.AlignVCenter
-
-                                RowLayout {
-                                    id: trayRow
-                                    anchors.centerIn: parent
-                                    spacing: 6
-
-                                    Repeater {
-                                        model: SystemTray.items
-                                        Rectangle {
-                                            property real jellyX: 1
-                                            property real jellyY: 1
-                                            id: trayItem
-                                            required property SystemTrayItem modelData
-                                            required property int index
-
-                                            // Hide duplicates (same id as an earlier item) and iconless items
-                                            readonly property bool isDuplicate: {
-                                                const items = SystemTray.items.values
-                                                for (let i = 0; i < index; i++) {
-                                                    if (items[i].id === modelData.id) return true
-                                                }
-                                                return false
-                                            }
-
-                                            visible: !isDuplicate && modelData.icon !== ""
-                                            width: 24; height: 24; radius: 12
-                                            color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
-
-                                            transform: Scale {
-                                                origin.x: trayItem.width / 2
-                                                origin.y: trayItem.height / 2
-                                                xScale: trayItem.jellyX
-                                                yScale: trayItem.jellyY
-                                            }
-
-                                            Image {
-                                                anchors.centerIn: parent
-                                                width: 18; height: 18
-                                                source: modelData.icon
-                                                smooth: true
-                                            }
-                                            GummyMouseArea {
-                                                id: trayMa
-                                                anchors.fill: parent
-                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                                onClicked: (mouse) => {
-                                                    if (mouse.button === Qt.LeftButton) {
-                                                        if (modelData.onlyMenu && modelData.hasMenu)
-                                                            trayMenu.openFor(modelData.menu, trayItem)
-                                                        else
-                                                            modelData.activate()
-                                                    } else if (mouse.button === Qt.MiddleButton) {
-                                                        modelData.secondaryActivate()
-                                                    } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
-                                                        trayMenu.openFor(modelData.menu, trayItem)
-                                                    }
-                                                }
-                                            }
-                                        }
-                                    }
-                                }
-                            }
 
                         }
 
@@ -695,9 +680,9 @@ Scope {
                             anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
                             spacing: 8
 
-                            // 1. Taskbar: open windows (app icons)
+                            // Aplicaciones abiertas y bandeja del sistema en una sola píldora
                             Rectangle {
-                                visible: win.groupedWindows.length > 0
+                                visible: win.groupedWindows.length > 0 || SystemTray.items.values.length > 0
                                 implicitWidth: taskRow.implicitWidth + 16
                                 implicitHeight: 34
                                 radius: 17
@@ -711,6 +696,62 @@ Scope {
                                     spacing: 6
 
                                     Repeater {
+                                        model: SystemTray.items
+                                        Rectangle {
+                                            property real jellyX: 1
+                                            property real jellyY: 1
+                                            id: trayItem
+                                            required property SystemTrayItem modelData
+                                            required property int index
+
+                                            // Hide duplicates (same id as an earlier item) and iconless items
+                                            readonly property bool isDuplicate: {
+                                                const items = SystemTray.items.values
+                                                for (let i = 0; i < index; i++) {
+                                                    if (items[i].id === modelData.id) return true
+                                                }
+                                                return false
+                                            }
+
+                                            visible: !isDuplicate && modelData.icon !== "" && !win.groupForTray(modelData)
+                                            width: 24; height: 24; radius: 12
+                                            color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
+
+                                            transform: Scale {
+                                                origin.x: trayItem.width / 2
+                                                origin.y: trayItem.height / 2
+                                                xScale: trayItem.jellyX
+                                                yScale: trayItem.jellyY
+                                            }
+
+                                            Image {
+                                                anchors.centerIn: parent
+                                                width: 18; height: 18
+                                                sourceSize.width: 36; sourceSize.height: 36
+                                                source: modelData.icon
+                                                smooth: true
+                                            }
+                                            GummyMouseArea {
+                                                id: trayMa
+                                                anchors.fill: parent
+                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                                onClicked: (mouse) => {
+                                                    if (mouse.button === Qt.LeftButton) {
+                                                        if (modelData.onlyMenu && modelData.hasMenu)
+                                                            trayMenu.openFor(modelData.menu, trayItem)
+                                                        else
+                                                            modelData.activate()
+                                                    } else if (mouse.button === Qt.MiddleButton) {
+                                                        modelData.secondaryActivate()
+                                                    } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
+                                                        trayMenu.openFor(modelData.menu, trayItem)
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+
+                                    Repeater {
                                         model: win.groupedWindows
                                         Rectangle {
                                             property real jellyX: 1
@@ -718,6 +759,11 @@ Scope {
                                             id: taskItem
                                             required property var modelData
                                             property var group: modelData
+                                            readonly property var tray: {
+                                                const item = win.trayForGroup(group)
+                                                const match = item ? win.groupForTray(item) : null
+                                                return match && match.appId === group.appId ? item : null
+                                            }
                                             property bool groupActive: {
                                                 const a = Hyprland.activeToplevel
                                                 if (!a) return false
@@ -752,7 +798,8 @@ Scope {
                                             Image {
                                                 visible: taskItem.iconName !== ""
                                                 anchors.centerIn: parent
-                                                width: 16; height: 16
+                                                width: 18; height: 18
+                                                sourceSize.width: 36; sourceSize.height: 36
                                                 source: taskItem.iconName !== ""
                                                     ? Quickshell.iconPath(taskItem.iconName)
                                                     : ""
@@ -807,7 +854,17 @@ Scope {
                                             GummyMouseArea {
                                                 id: taskMa
                                                 anchors.fill: parent
-                                                onClicked: {
+                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                                onClicked: (mouse) => {
+                                                    if (mouse.button === Qt.RightButton) {
+                                                        trayMenu.openFor(taskItem.tray && taskItem.tray.hasMenu
+                                                            ? taskItem.tray.menu : null, taskItem, group)
+                                                        return
+                                                    }
+                                                    if (mouse.button === Qt.MiddleButton) {
+                                                        if (taskItem.tray) taskItem.tray.secondaryActivate()
+                                                        return
+                                                    }
                                                     const wins = group.windows
                                                     if (wins.length === 0) return
                                                     let best = wins[0]

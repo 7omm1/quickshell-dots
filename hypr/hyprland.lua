@@ -88,6 +88,11 @@ hl.config({
 		},
 	},
 
+	-- Mantener el puntero en su lugar al enfocar una ventana desde la barra.
+	cursor = {
+		no_warps = true,
+	},
+
 	input = {
 		follow_mouse = 1,
 		mouse_refocus = false,

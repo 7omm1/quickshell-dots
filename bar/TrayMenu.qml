@@ -14,6 +14,7 @@ PopupWindow {
 
     // QsMenuHandle del SystemTrayItem (item.menu)
     property var menuModel: null
+    property var windowGroup: null
     // Item al que se ancla el menú (el icono del tray o una fila del submenú)
     property Item anchorItem: null
     property bool isSubmenu: false
@@ -25,7 +26,14 @@ PopupWindow {
 
     visible: false
     color: "transparent"
-    implicitWidth: 240
+    implicitWidth: {
+        let needed = windowGroup ? closeLabel.implicitWidth + 28 : 0
+        for (let i = 0; i < menuRepeater.count; i++) {
+            const row = menuRepeater.itemAt(i)
+            if (row) needed = Math.max(needed, row.preferredWidth + 12)
+        }
+        return Math.max(120, Math.min(280, needed))
+    }
     implicitHeight: contentColumn.implicitHeight + 12
     grabFocus: false
 
@@ -34,8 +42,8 @@ PopupWindow {
     anchor.gravity: Edges.Bottom | Edges.Right
     anchor.adjustment: PopupAdjustment.Slide | PopupAdjustment.Flip
 
-    function openFor(menuHandle, item) {
-        if (!menuHandle) return
+    function openFor(menuHandle, item, group) {
+        if (!menuHandle && !group) return
         // Segundo click en el mismo icono: cerrar en vez de reabrir.
         if (visible && menuModel === menuHandle && anchorItem === item) {
             closeAll()
@@ -43,6 +51,7 @@ PopupWindow {
         }
         closeAll()
         menuModel = menuHandle
+        windowGroup = group || null
         anchorItem = item
         visible = true
     }
@@ -111,6 +120,7 @@ PopupWindow {
             spacing: 2
 
             Repeater {
+                id: menuRepeater
                 model: opener.children
 
                 Item {
@@ -118,6 +128,11 @@ PopupWindow {
                     property real jellyY: 1
                     id: row
                     required property var modelData
+                    readonly property real preferredWidth: modelData.isSeparator ? 0
+                        : menuLabel.implicitWidth + 16
+                          + (modelData.buttonType !== QsMenuButtonType.None ? 22 : 0)
+                          + (modelData.icon !== "" ? 24 : 0)
+                          + (modelData.hasChildren ? 16 : 0)
                     width: contentColumn.width
                     height: modelData.isSeparator ? 9 : 30
 
@@ -175,6 +190,7 @@ PopupWindow {
                         }
 
                         Text {
+                            id: menuLabel
                             Layout.fillWidth: true
                             text: row.modelData.text
                             color: row.modelData.enabled ? Theme.fg : Theme.fgSubtle
@@ -218,6 +234,37 @@ PopupWindow {
                                 root.rootMenu.closeAll()
                             }
                         }
+                    }
+                }
+            }
+
+            Rectangle {
+                visible: !!root.windowGroup
+                width: contentColumn.width
+                height: visible ? 30 : 0
+                radius: 6
+                color: closeMa.containsMouse ? Qt.rgba(Theme.fg.r, Theme.fg.g, Theme.fg.b, 0.09) : "transparent"
+
+                Text {
+                    id: closeLabel
+                    anchors.verticalCenter: parent.verticalCenter
+                    anchors.left: parent.left
+                    anchors.leftMargin: 8
+                    text: root.windowGroup && root.windowGroup.windows.length > 1 ? "Cerrar ventanas" : "Cerrar ventana"
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                }
+
+                MouseArea {
+                    id: closeMa
+                    anchors.fill: parent
+                    hoverEnabled: true
+                    onClicked: {
+                        const windows = root.windowGroup.windows
+                        for (let i = 0; i < windows.length; i++)
+                            if (windows[i].wayland) windows[i].wayland.close()
+                        root.closeAll()
                     }
                 }
             }
