@@ -87,7 +87,6 @@ Scope {
             DropReveal {
                 target: panel
                 open: UIState.clipboardOpen
-                closeMs: 90
             }
 
             Item {

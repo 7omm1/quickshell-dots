@@ -194,7 +194,7 @@ Scope {
             id: panelWin
             required property var modelData
             screen: modelData
-            visible: false
+            visible: LeftSidebarState.visible || panel.progress > 0.001
             color: "transparent"
             WlrLayershell.namespace: "qs-leftsidebar"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -212,14 +212,7 @@ Scope {
             // tirones. La ventana solo se ajusta al ancho del panel.
             implicitHeight: panelWin.modelData.height - Theme.barH - 20
 
-            Timer { id: closeTimer; interval: 350; onTriggered: { if (!LeftSidebarState.visible) panelWin.visible = false } }
-            Connections {
-                target: LeftSidebarState
-                function onVisibleChanged() {
-                    if (LeftSidebarState.visible) { panelWin.visible = true; closeTimer.stop() }
-                    else { closeTimer.restart() }
-                }
-            }
+            DropReveal { target: panel; open: LeftSidebarState.visible }
 
             // Cerrar con ESC (la ventana recibe foco al interactuar con ella).
             Shortcut {
@@ -268,29 +261,12 @@ Scope {
                 Keys.onUpPressed: if (activeTab === 2) wallTab.navV(-1)
                 Keys.onDownPressed: if (activeTab === 2) wallTab.navV(1)
 
-                // Apertura: crece un poco de más y luego vuelve a su tamaño
-                SequentialAnimation {
-                    id: openAnim
-                    NumberAnimation { target: panel; property: "progress"; to: 1.06; duration: 260; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: panel; property: "progress"; to: 1.0;  duration: 180; easing.type: Easing.InOutQuad }
-                }
-
-                // Cierre: se recoge hacia la barra, sin rebote
-                NumberAnimation {
-                    id: closeAnim
-                    target: panel; property: "progress"
-                    to: 0; duration: 240; easing.type: Easing.InCubic
-                }
-
                 Connections {
                     target: LeftSidebarState
                     function onVisibleChanged() {
                         if (LeftSidebarState.visible) {
-                            closeAnim.stop(); openAnim.restart()
                             panel.forceActiveFocus()
                             if (panel.activeTab === 3) translatorTab.forceInput()
-                        } else {
-                            openAnim.stop(); closeAnim.restart()
                         }
                     }
                     function onTabRequested(index) { panel.activeTab = index }

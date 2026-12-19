@@ -42,7 +42,6 @@ Scope {
             DropReveal {
                 target: panel
                 open: BluetoothPanelState.open
-                closeMs: 90
             }
 
             Shortcut {

@@ -58,7 +58,6 @@ Scope {
             DropReveal {
                 target: panel
                 open: WifiPanelState.open
-                closeMs: 90
             }
 
             Shortcut {

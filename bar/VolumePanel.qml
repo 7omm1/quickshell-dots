@@ -36,7 +36,6 @@ Scope {
             DropReveal {
                 target: panel
                 open: VolumePanelState.open
-                closeMs: 90
             }
 
             Shortcut {

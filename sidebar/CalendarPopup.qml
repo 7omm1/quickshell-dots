@@ -30,22 +30,38 @@ Scope {
             // Al abrirse toma el foco para que ESC funcione de inmediato.
             onVisibleChanged: if (visible) Qt.callLater(function() { panel.forceActiveFocus() })
 
-            Timer {
-                id: closeTimer
-                interval: 350
-                onTriggered: { if (!CalendarState.visible) panelWin.visible = false }
-            }
             Connections {
                 target: CalendarState
                 function onVisibleChanged() {
-                    if (CalendarState.visible) { panelWin.visible = true; closeTimer.stop() }
-                    else { closeTimer.restart() }
+                    if (CalendarState.visible) {
+                        closeAnim.stop()
+                        panelWin.visible = true
+                        openAnim.restart()
+                    } else {
+                        openAnim.stop()
+                        closeAnim.restart()
+                    }
                 }
             }
 
-            DropReveal {
+            NumberAnimation {
+                id: openAnim
                 target: panel
-                open: CalendarState.visible
+                property: "progress"
+                to: 1
+                duration: 260
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
+            }
+            NumberAnimation {
+                id: closeAnim
+                target: panel
+                property: "progress"
+                to: 0
+                duration: 190
+                easing.type: Easing.BezierSpline
+                easing.bezierCurve: [0.4, 0, 0.8, 0.4, 1, 1]
+                onFinished: if (!CalendarState.visible) panelWin.visible = false
             }
 
             Shortcut {
@@ -70,7 +86,7 @@ Scope {
                 readonly property real fullH: Math.min(panelWin.modelData.height - Theme.barH - 20,
                                                          calLayout.implicitHeight + 36)
 
-                // progress: run by DropReveal; sideT: growth of the side tab
+                // progress drives the reveal; sideT controls the side tab.
                 property real progress: 0
                 property real sideT: 0
 

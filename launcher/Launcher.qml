@@ -48,7 +48,6 @@ Scope {
             DropReveal {
                 target: panel
                 open: UIState.launcherOpen
-                closeMs: 200
             }
 
             // Clic en la zona transparente bajo el panel = cerrar el buscador.

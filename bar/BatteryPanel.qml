@@ -32,7 +32,6 @@ Scope {
             DropReveal {
                 target: panel
                 open: BatteryPanelState.open
-                closeMs: 90
             }
 
             Shortcut {

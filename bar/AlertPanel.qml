@@ -47,7 +47,6 @@ Scope {
             DropReveal {
                 target: panel
                 open: AlertCenter.open
-                closeMs: 90
             }
 
             Shortcut {

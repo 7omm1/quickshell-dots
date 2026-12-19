@@ -112,7 +112,7 @@ Scope {
             id: panelWin
             required property var modelData
             screen: modelData
-            visible: false
+            visible: root.isOpen || panel.progress > 0.001
             color: "transparent"
             WlrLayershell.namespace: "qs-rightsidebar"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -127,23 +127,7 @@ Scope {
             // las animaciones y al abrir/cerrar los desplegables internos.
             implicitHeight: panelWin.modelData.height - Theme.barH - 20
 
-            Timer {
-                id: closeTimer
-                interval: 350
-                onTriggered: { if (!root.isOpen) panelWin.visible = false }
-            }
-
-            Connections {
-                target: root
-                function onIsOpenChanged() {
-                    if (root.isOpen) {
-                        panelWin.visible = true
-                        closeTimer.stop()
-                    } else {
-                        closeTimer.restart()
-                    }
-                }
-            }
+            DropReveal { target: panel; open: root.isOpen }
 
             // Cerrar con ESC.
             Shortcut {
@@ -170,26 +154,12 @@ Scope {
 
                 property real progress: 0
 
-                SequentialAnimation {
-                    id: openAnim
-                    NumberAnimation { target: panel; property: "progress"; to: 1.06; duration: 260; easing.type: Easing.OutCubic }
-                    NumberAnimation { target: panel; property: "progress"; to: 1.0;  duration: 180; easing.type: Easing.InOutQuad }
-                }
-
-                NumberAnimation {
-                    id: closeAnim
-                    target: panel; property: "progress"
-                    to: 0; duration: 240; easing.type: Easing.InCubic
-                }
-
                 Connections {
                     target: root
                     function onIsOpenChanged() {
                         if (root.isOpen) {
-                            closeAnim.stop(); openAnim.restart()
                             Qt.callLater(function() { panel.forceActiveFocus() })
                         } else {
-                            openAnim.stop(); closeAnim.restart()
                             // Los desplegables viven dentro del panel: al ocultarse se cierran
                             UIState.recordDialog = false
                             UIState.captureDialog = false
