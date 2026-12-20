@@ -595,91 +595,6 @@ Scope {
                             }
 
 
-                        }
-
-                        // ═══ Center zone: date + clock -> calendar ═══
-                        // Pill centrada en el centro EXACTO de la barra (independiente
-                        // del ancho de las zonas izquierda y derecha)
-                        Rectangle {
-                            property real jellyX: 1
-                            property real jellyY: 1
-                            id: clockPill
-                            implicitWidth: clockContent.implicitWidth + 28
-                            implicitHeight: 34
-                            radius: 0
-                            color: "transparent"
-                            border.width: 0
-                            anchors.centerIn: parent
-
-                            transform: Scale {
-                                origin.x: clockPill.width / 2
-                                origin.y: clockPill.height / 2
-                                xScale: clockPill.jellyX
-                                yScale: clockPill.jellyY
-                            }
-
-                            RowLayout {
-                                id: clockContent
-                                anchors.centerIn: parent
-                                spacing: 10
-
-                                Text {
-                                    text: Clock.dayShort
-                                    color: Theme.fgDim
-                                    font.family: Theme.font
-                                    font.pixelSize: 12
-                                }
-                                Rectangle { width: 1; height: 14; color: Theme.borderSep }
-                                Text {
-                                    text: Clock.time
-                                    color: Theme.fg
-                                    font.family: Theme.font
-                                    font.pixelSize: 14
-                                    font.bold: true
-                                }
-
-                                Rectangle {
-                                    visible: UIState.recording
-                                    width: 8; height: 8; radius: 4
-                                    color: Theme.rose
-                                    SequentialAnimation on opacity {
-                                        running: UIState.recording
-                                        loops: Animation.Infinite
-                                        NumberAnimation { to: 0.25; duration: 600 }
-                                        NumberAnimation { to: 1.0; duration: 600 }
-                                    }
-                                }
-                            }
-
-                            GummyMouseArea {
-                                id: clockMa
-                                anchors.fill: parent
-                                onClicked: CalendarState.toggle()
-                            }
-                        }
-
-                        // ── Carrusel de alertas: centrado en el hueco entre reloj y tray ──
-                        AlertCapsule {
-                            id: alertCapsule
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            readonly property real clockRight: clockPill.x + clockPill.width
-                            readonly property real gapW: Math.max(0, rightZone.x - clockRight)
-
-                            // Con alertas ocupa el hueco central; sin ellas queda
-                            // como un botón compacto siempre accesible.
-                            width: alertCapsule.total > 0
-                                ? Math.min(300, Math.max(0, gapW - 16))
-                                : alertCapsule.compactWidth
-                            x: clockRight + (gapW - width) / 2
-                        }
-
-                        // Right zone: tray + volume + battery + RightSidebar button (anclada a la derecha)
-                        RowLayout {
-                            id: rightZone
-                            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
-                            spacing: 8
-
                             // Aplicaciones abiertas y bandeja del sistema en una sola píldora
                             Rectangle {
                                 visible: win.groupedWindows.length > 0 || SystemTray.items.values.length > 0
@@ -881,6 +796,91 @@ Scope {
                                     }
                                 }
                             }
+
+                        }
+
+                        // ═══ Center zone: date + clock -> calendar ═══
+                        // Pill centrada en el centro EXACTO de la barra (independiente
+                        // del ancho de las zonas izquierda y derecha)
+                        Rectangle {
+                            property real jellyX: 1
+                            property real jellyY: 1
+                            id: clockPill
+                            implicitWidth: clockContent.implicitWidth + 28
+                            implicitHeight: 34
+                            radius: 0
+                            color: "transparent"
+                            border.width: 0
+                            anchors.centerIn: parent
+
+                            transform: Scale {
+                                origin.x: clockPill.width / 2
+                                origin.y: clockPill.height / 2
+                                xScale: clockPill.jellyX
+                                yScale: clockPill.jellyY
+                            }
+
+                            RowLayout {
+                                id: clockContent
+                                anchors.centerIn: parent
+                                spacing: 10
+
+                                Text {
+                                    text: Clock.dayShort
+                                    color: Theme.fgDim
+                                    font.family: Theme.font
+                                    font.pixelSize: 12
+                                }
+                                Rectangle { width: 1; height: 14; color: Theme.borderSep }
+                                Text {
+                                    text: Clock.time
+                                    color: Theme.fg
+                                    font.family: Theme.font
+                                    font.pixelSize: 14
+                                    font.bold: true
+                                }
+
+                                Rectangle {
+                                    visible: UIState.recording
+                                    width: 8; height: 8; radius: 4
+                                    color: Theme.rose
+                                    SequentialAnimation on opacity {
+                                        running: UIState.recording
+                                        loops: Animation.Infinite
+                                        NumberAnimation { to: 0.25; duration: 600 }
+                                        NumberAnimation { to: 1.0; duration: 600 }
+                                    }
+                                }
+                            }
+
+                            GummyMouseArea {
+                                id: clockMa
+                                anchors.fill: parent
+                                onClicked: CalendarState.toggle()
+                            }
+                        }
+
+                        // ── Carrusel de alertas: centrado en el hueco entre reloj y zona derecha ──
+                        AlertCapsule {
+                            id: alertCapsule
+                            anchors.verticalCenter: parent.verticalCenter
+
+                            readonly property real clockRight: clockPill.x + clockPill.width
+                            readonly property real gapW: Math.max(0, rightZone.x - clockRight)
+
+                            // Con alertas ocupa el hueco central; sin ellas queda
+                            // como un botón compacto siempre accesible.
+                            width: alertCapsule.total > 0
+                                ? Math.min(300, Math.max(0, gapW - 16))
+                                : alertCapsule.compactWidth
+                            x: clockRight + (gapW - width) / 2
+                        }
+
+                        // Right zone: volume + battery + RightSidebar button (anclada a la derecha)
+                        RowLayout {
+                            id: rightZone
+                            anchors { right: parent.right; rightMargin: 10; verticalCenter: parent.verticalCenter }
+                            spacing: 8
 
                             // 2. Módulos del sistema: cada uno en su propia píldora
                             //    para separar visualmente los paneles.
