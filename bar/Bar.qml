@@ -482,14 +482,23 @@ Scope {
                             // justo debajo, alineado con esta caja.
                             Rectangle {
                                 id: searchPill
-                                implicitWidth: 230
+                                readonly property bool expanded: searchHover.hovered || UIState.launcherOpen || launchInput.activeFocus
+                                implicitWidth: expanded ? 230 : 34
                                 implicitHeight: 34
                                 radius: 17
+                                clip: true
                                 color: Theme.bgCard
                                 border.width: 1
                                 border.color: (UIState.launcherOpen || launchInput.activeFocus)
                                     ? Theme.borderFocus : Theme.borderCard
                                 Layout.alignment: Qt.AlignVCenter
+                                Layout.minimumWidth: 34
+
+                                Behavior on implicitWidth {
+                                    NumberAnimation { duration: 360; easing.type: Easing.InOutCubic }
+                                }
+
+                                HoverHandler { id: searchHover }
 
                                 property real jellyX: 1
                                 property real jellyY: 1
@@ -536,11 +545,13 @@ Scope {
                                 }
 
                                 RowLayout {
-                                    anchors { fill: parent; leftMargin: 12; rightMargin: 10 }
+                                    anchors { fill: parent; leftMargin: 9; rightMargin: 10 }
                                     spacing: 8
 
                                     Text {
                                         text: "󰍉"
+                                        Layout.preferredWidth: 16
+                                        horizontalAlignment: Text.AlignHCenter
                                         color: (UIState.launcherOpen || launchInput.activeFocus)
                                             ? Theme.accent : Theme.fgDim
                                         font.family: Theme.font
@@ -550,6 +561,8 @@ Scope {
                                     Item {
                                         Layout.fillWidth: true
                                         Layout.fillHeight: true
+                                        opacity: Math.max(0, Math.min(1, (searchPill.width - 50) / 90))
+                                        enabled: searchPill.expanded
 
                                         TextInput {
                                             id: launchInput
