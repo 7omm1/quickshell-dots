@@ -47,17 +47,25 @@ Singleton {
         || launcherOpen || calendarOpen || clipboardOpen
         || WifiPanelState.open || BluetoothPanelState.open
         || VolumePanelState.open || BatteryPanelState.open
-        || AlertCenter.open
+        || AlertCenter.open || ReminderService.alarmPanelOpen
 
     // ═══ Pantallas reales (sin monitores virtuales HEADLESS) ═══
     // Todos los paneles UI deben usar este listado para que los popups
     // no aparezcan en el monitor virtual de grabación y queden grabados.
-    readonly property var realScreens: {
+    property var realScreens: []
+    function updateRealScreens() {
         const result = []
         for (const s of Quickshell.screens) {
             if (!s.name.startsWith("HEADLESS")) result.push(s)
         }
-        return result
+        if (result.length === realScreens.length
+                && result.every((screen, i) => screen === realScreens[i])) return
+        realScreens = result
+    }
+    Component.onCompleted: updateRealScreens()
+    Connections {
+        target: Quickshell
+        function onScreensChanged() { root.updateRealScreens() }
     }
 
     // ═══ Quick control states ═══
@@ -112,6 +120,7 @@ Singleton {
         BluetoothPanelState.hide()
         VolumePanelState.hide()
         AlertCenter.hide()
+        ReminderService.alarmPanelOpen = false
     }
 
     // ═══ Apertura independiente ═══
@@ -407,7 +416,7 @@ Singleton {
             windowRecOutput = data.headless
             windowRecToplevel = findToplevel(data.win || "")
             windowRecording = true
-            recording = true
+            if (!stopPending) recording = true
         } else if (windowRecording && windowRecOutput !== "") {
             // El script borró el archivo de estado: la sesión terminó.
             windowRecording = false
@@ -456,7 +465,7 @@ Singleton {
                 // Durante el handshake de una ventana aún no hay wf-recorder:
                 // no apagar el indicador ni permitir que el temporizador de
                 // cierre borre la superficie de captura en curso.
-                if (UIState.windowRecording && UIState.windowRecOutput === "") return
+                if (UIState.stopPending || (UIState.windowRecording && UIState.windowRecOutput === "")) return
                 const alive = (this.text || "").trim() === "yes"
                 if (alive !== UIState.recording) UIState.recording = alive
             }

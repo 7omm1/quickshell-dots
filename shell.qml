@@ -16,6 +16,7 @@ ShellRoot {
     Bar {}
     BatteryPanel {}
     AlertPanel {}
+    AlarmPanel {}
     WifiPanel {}
     BluetoothPanel {}
     VolumePanel {}
@@ -84,6 +85,9 @@ ShellRoot {
         function closeRecord(): void { UIState.recordDialog = false }
         function recordWindow(addr: string): void { UIState.startRecordingWindow(addr) }
         function stopRecord(): void { UIState.stopRecording() }
+        function testAlarm(): void {
+            ReminderService.ring({ title: "Prueba de alarma", note: "", allday: false }, Qt.formatTime(new Date(), "HH:mm"))
+        }
 
         function lock(): void { LockState.show() }
         function logout(): void { UIState.logout() }

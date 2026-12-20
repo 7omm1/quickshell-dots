@@ -12,6 +12,43 @@ Singleton {
 
     property var items: []
     property var _fired: ({})
+    property var activeAlarms: []
+    property var snoozedAlarms: []
+    property bool alarmPanelOpen: false
+    readonly property var currentAlarm: activeAlarms.length ? activeAlarms[0] : null
+
+    function ring(ev, time) {
+        activeAlarms = activeAlarms.concat([{ event: ev, time: time }])
+        alarmPanelOpen = true
+        notify(ev, time)
+        if (!alarmSound.running) alarmSound.running = true
+    }
+
+    function dismissAlarm() {
+        if (!currentAlarm) return
+        activeAlarms = activeAlarms.slice(1)
+        if (!currentAlarm) {
+            alarmPanelOpen = false
+            alarmSound.running = false
+        }
+    }
+
+    function snoozeAlarm() {
+        if (!currentAlarm) return
+        snoozedAlarms = snoozedAlarms.concat([{ alarm: currentAlarm, due: Date.now() + 10 * 60000 }])
+        dismissAlarm()
+    }
+
+    Process {
+        id: alarmSound
+        command: ["bash", "-c", 'for f in /run/current-system/sw/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga /usr/share/sounds/freedesktop/stereo/alarm-clock-elapsed.oga /usr/share/sounds/freedesktop/stereo/bell.oga; do if [ -f "$f" ]; then if command -v paplay >/dev/null; then exec paplay "$f"; else exec pw-play "$f"; fi; fi; done']
+    }
+    Timer {
+        interval: 3000
+        repeat: true
+        running: root.currentAlarm !== null
+        onTriggered: if (!alarmSound.running) alarmSound.running = true
+    }
     readonly property var colorKeys: ["accent", "gold", "rose", "pine", "foam", "iris"]
     readonly property var colors: ({
         accent: "#3b82f6",
@@ -146,6 +183,13 @@ Singleton {
 
     function checkAlarms() {
         const now = new Date()
+        const pending = []
+        for (let j = 0; j < snoozedAlarms.length; j++) {
+            const entry = snoozedAlarms[j]
+            if (entry.due <= now.getTime()) ring(entry.alarm.event, entry.alarm.time)
+            else pending.push(entry)
+        }
+        snoozedAlarms = pending
         const ds = dateKey(now.getFullYear(), now.getMonth(), now.getDate())
         for (let i = 0; i < root.items.length; i++) {
             const ev = root.items[i]
@@ -164,7 +208,7 @@ Singleton {
             const mark = {}
             mark[k] = true
             root._fired = Object.assign({}, root._fired, mark)
-            notify(ev, t)
+            ring(ev, t)
         }
     }
 

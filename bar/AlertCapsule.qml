@@ -95,8 +95,10 @@ Item {
 
     Rectangle {
         anchors.fill: parent
-        color: "transparent"
-        border.width: 0
+        radius: 17
+        color: Theme.bgCard
+        border.width: 1
+        border.color: Theme.borderCard
     }
 
     // ── Estado sin alertas: campana fija para abrir el centro ──

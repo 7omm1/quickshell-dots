@@ -28,6 +28,11 @@ Item {
 
     readonly property string timeStr: root.pad(hourV) + ":" + root.pad(minuteV)
     function pad(n) { return (n < 10 ? "0" : "") + n }
+    function stepMinute(delta) {
+        const total = (hourV * 60 + minuteV + delta + 1440) % 1440
+        hourV = Math.floor(total / 60)
+        minuteV = total % 60
+    }
 
     function repeatLabel(r) {
         switch (r) {
@@ -567,12 +572,23 @@ Item {
                                         glyph: "−"
                                         onActivated: root.hourV = (root.hourV + 23) % 24
                                     }
-                                    Text {
+                                    TextInput {
+                                        id: hourInput
+                                        Layout.preferredWidth: 30
+                                        horizontalAlignment: TextInput.AlignHCenter
                                         text: root.pad(root.hourV)
                                         color: Theme.fg
                                         font.family: Theme.font
                                         font.pixelSize: Theme.fontLg
                                         font.bold: true
+                                        selectByMouse: true
+                                        inputMethodHints: Qt.ImhDigitsOnly
+                                        validator: IntValidator { bottom: 0; top: 23 }
+                                        onTextEdited: if (text !== "") root.hourV = parseInt(text, 10)
+                                        onActiveFocusChanged: if (!activeFocus) text = root.pad(root.hourV)
+                                        Keys.onUpPressed: { root.hourV = (root.hourV + 1) % 24; text = root.pad(root.hourV); selectAll() }
+                                        Keys.onDownPressed: { root.hourV = (root.hourV + 23) % 24; text = root.pad(root.hourV); selectAll() }
+                                        Connections { target: root; function onHourVChanged() { if (!hourInput.activeFocus) hourInput.text = root.pad(root.hourV) } }
                                     }
                                     StepperBtn {
                                         glyph: "+"
@@ -589,18 +605,29 @@ Item {
                                     spacing: 6
                                     StepperBtn {
                                         glyph: "−"
-                                        onActivated: root.minuteV = (root.minuteV + 45) % 60
+                                        onActivated: root.stepMinute(-1)
                                     }
-                                    Text {
+                                    TextInput {
+                                        id: minuteInput
+                                        Layout.preferredWidth: 30
+                                        horizontalAlignment: TextInput.AlignHCenter
                                         text: root.pad(root.minuteV)
                                         color: Theme.fg
                                         font.family: Theme.font
                                         font.pixelSize: Theme.fontLg
                                         font.bold: true
+                                        selectByMouse: true
+                                        inputMethodHints: Qt.ImhDigitsOnly
+                                        validator: IntValidator { bottom: 0; top: 59 }
+                                        onTextEdited: if (text !== "") root.minuteV = parseInt(text, 10)
+                                        onActiveFocusChanged: if (!activeFocus) text = root.pad(root.minuteV)
+                                        Keys.onUpPressed: { root.stepMinute(1); text = root.pad(root.minuteV); selectAll() }
+                                        Keys.onDownPressed: { root.stepMinute(-1); text = root.pad(root.minuteV); selectAll() }
+                                        Connections { target: root; function onMinuteVChanged() { if (!minuteInput.activeFocus) minuteInput.text = root.pad(root.minuteV) } }
                                     }
                                     StepperBtn {
                                         glyph: "+"
-                                        onActivated: root.minuteV = (root.minuteV + 15) % 60
+                                        onActivated: root.stepMinute(1)
                                     }
                                 }
                             }

@@ -32,7 +32,10 @@ Scope {
                 const mon = Hyprland.monitorFor(modelData)
                 return !!(mon && mon.activeWorkspace && mon.activeWorkspace.hasFullscreen)
             }
-            visible: !monitorFullscreen || UIState.anyPanelOpen
+            // Al restaurar una ventana grabada, Hyprland puede informar
+            // fullscreen transitoriamente mientras retira el monitor virtual.
+            visible: !monitorFullscreen || UIState.anyPanelOpen || ReminderService.currentAlarm !== null
+                || UIState.recording || UIState.stopPending
 
             Connections {
                 target: Hyprland
@@ -821,10 +824,15 @@ Scope {
                             id: clockPill
                             implicitWidth: clockContent.implicitWidth + 28
                             implicitHeight: 34
-                            radius: 0
-                            color: "transparent"
-                            border.width: 0
+                            radius: 17
+                            color: Theme.bgCard
+                            border.width: 1
+                            border.color: Theme.borderCard
                             anchors.centerIn: parent
+                            clip: true
+                            Behavior on implicitWidth { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+
+                            GummyMouseArea { anchors.fill: parent; onClicked: CalendarState.toggle() }
 
                             transform: Scale {
                                 origin.x: clockPill.width / 2
@@ -852,25 +860,51 @@ Scope {
                                     font.pixelSize: 14
                                     font.bold: true
                                 }
-
-                                Rectangle {
-                                    visible: UIState.recording
-                                    width: 8; height: 8; radius: 4
-                                    color: Theme.rose
-                                    SequentialAnimation on opacity {
-                                        running: UIState.recording
-                                        loops: Animation.Infinite
-                                        NumberAnimation { to: 0.25; duration: 600 }
-                                        NumberAnimation { to: 1.0; duration: 600 }
+                                Item {
+                                    visible: ReminderService.currentAlarm !== null
+                                    Layout.preferredWidth: visible ? 24 : 0
+                                    Layout.preferredHeight: 28
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "󰂞"
+                                        color: Theme.accent
+                                        font.family: Theme.font
+                                        font.pixelSize: 22
+                                        transformOrigin: Item.Top
+                                        SequentialAnimation on rotation {
+                                            running: ReminderService.currentAlarm !== null
+                                            loops: Animation.Infinite
+                                            NumberAnimation { to: 18; duration: 120 }
+                                            NumberAnimation { to: -18; duration: 240 }
+                                            NumberAnimation { to: 0; duration: 120 }
+                                            PauseAnimation { duration: 350 }
+                                        }
                                     }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: ReminderService.alarmPanelOpen = !ReminderService.alarmPanelOpen
+                                    }
+                                }
+                                Item {
+                                    visible: UIState.recording
+                                    Layout.preferredWidth: visible ? 16 : 0
+                                    Layout.preferredHeight: 28
+                                    Rectangle {
+                                        anchors.centerIn: parent
+                                        width: 12; height: 12; radius: 6
+                                        color: Theme.rose
+                                        SequentialAnimation on opacity {
+                                            running: UIState.recording
+                                            loops: Animation.Infinite
+                                            NumberAnimation { to: 0.25; duration: 600 }
+                                            NumberAnimation { to: 1; duration: 600 }
+                                        }
+                                    }
+                                    MouseArea { anchors.fill: parent; cursorShape: Qt.PointingHandCursor; onClicked: UIState.stopRecording() }
                                 }
                             }
 
-                            GummyMouseArea {
-                                id: clockMa
-                                anchors.fill: parent
-                                onClicked: CalendarState.toggle()
-                            }
                         }
 
                         // ── Carrusel de alertas: centrado en el hueco entre reloj y zona derecha ──

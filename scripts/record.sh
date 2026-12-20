@@ -103,6 +103,23 @@ setup_record_format() {  # $1 = monitor (opcional), $2 = fps forzados (opcional)
 # ── utilidades Hyprland (0.56+: dispatch/keyword migraron a Lua) ──
 hl_dispatch() { hyprctl eval "hl.dispatch($1)" >/dev/null 2>&1; }
 
+# Hyprland puede recentrar el puntero al retirar un monitor HEADLESS, aunque
+# el cursor esté en un monitor real y no_warps esté activado. Solo restaurar
+# si la propia eliminación cambió su posición.
+remove_headless() {  # $1 = nombre del monitor virtual
+    local before after x y
+    before=$(hyprctl cursorpos 2>/dev/null)
+    hyprctl output remove "$1" >/dev/null 2>&1 || return 1
+    after=$(hyprctl cursorpos 2>/dev/null)
+    if [ -n "$before" ] && [ -n "$after" ] && [ "$before" != "$after" ]; then
+        x=${before%%,*}; y=${before#*,}
+        x=${x//[[:space:]]/}; y=${y//[[:space:]]/}
+        if [[ $x =~ ^-?[0-9]+$ && $y =~ ^-?[0-9]+$ ]]; then
+            hl_dispatch "hl.dsp.cursor.move({ x = $x, y = $y })"
+        fi
+    fi
+}
+
 state_get() { grep -m1 "^$1=" "$STATE" 2>/dev/null | cut -d= -f2-; }
 
 # Datos de un monitor desde `hyprctl -j monitors` (bloque JSON completo).
@@ -188,7 +205,7 @@ cleanup_headless_orphans() {
             f && /"focused": true/ { print "yes"; exit }
         ')
         [ "$focused" = "yes" ] && continue
-        hyprctl output remove "$h" >/dev/null 2>&1
+        remove_headless "$h"
     done
 }
 
@@ -375,7 +392,7 @@ cleanup_state() {
         local hn
         hn=$(state_get headless)
         restore_moved_window
-        [ -n "$hn" ] && hyprctl output remove "$hn" >/dev/null 2>&1
+        [ -n "$hn" ] && remove_headless "$hn"
         rm -f "$STATE" "$READY"
         return 0
     fi
@@ -405,7 +422,7 @@ cleanup_state() {
     if [ -n "$win" ] && [ -n "$ws" ]; then
         move_window_to_ws "$win" "$ws"
     fi
-    [ -n "$hn" ] && hyprctl output remove "$hn" >/dev/null 2>&1
+    [ -n "$hn" ] && remove_headless "$hn"
     rm -f "$STATE"
 }
 
@@ -515,7 +532,7 @@ window_headless() {  # $1 = dirección de la ventana, $2 = token de sesión (opc
     local hn
     hn=$(create_headless) || { notify-send "Grabar ventana" "No se pudo crear el monitor virtual"; return 1; }
     if ! configure_headless "$hn" "$w" "$h"; then
-        hyprctl output remove "$hn" >/dev/null 2>&1
+        remove_headless "$hn"
         notify-send "Grabar ventana" "No se pudo configurar el monitor virtual"
         return 1
     fi
