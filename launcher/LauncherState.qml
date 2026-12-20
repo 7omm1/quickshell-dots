@@ -1,5 +1,6 @@
 pragma Singleton
 import Quickshell
+import Quickshell.Io
 import QtQuick
 import "../services"
 
@@ -13,6 +14,31 @@ Singleton {
     property string query: ""
     property int selectedIndex: 0
     property var results: []
+    property var iconPaths: ({})
+
+    Process {
+        id: iconFinder
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    root.iconPaths = JSON.parse(this.text || "{}")
+                    root.refresh()
+                } catch (e) {
+                    console.warn("No se pudieron leer los iconos de aplicaciones:", e)
+                }
+            }
+        }
+    }
+
+    function findInstalledIcons() {
+        const entries = DesktopEntries.applications.values || DesktopEntries.applications
+        const icons = []
+        for (let i = 0; i < entries.length; i++) {
+            if (entries[i].icon) icons.push(entries[i].icon)
+        }
+        iconFinder.command = ["python3", Quickshell.shellDir + "/launcher/icon_paths.py", JSON.stringify(icons)]
+        iconFinder.running = true
+    }
 
     function toggle() {
         if (visible) hide()
@@ -108,7 +134,8 @@ Singleton {
             if (match) {
                 out.push({
                     name: e.name,
-                    icon: Quickshell.iconPath(e.icon, ""),
+                    icon: e.icon ? (Quickshell.iconPath(e.icon, true)
+                                   || (iconPaths[e.icon] ? Quickshell.iconPath(iconPaths[e.icon], true) : "")) : "",
                     glyph: "󰣆",
                     desc: e.genericName || e.comment || "",
                     launch: () => e.execute()
@@ -138,5 +165,8 @@ Singleton {
         }
     }
 
-    Component.onCompleted: refresh()
+    Component.onCompleted: {
+        refresh()
+        findInstalledIcons()
+    }
 }

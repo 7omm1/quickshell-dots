@@ -115,7 +115,7 @@ Scope {
                         ListView {
                             id: resultsList
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Math.min(contentHeight, 336)
+                            Layout.preferredHeight: Math.max(64, Math.min(contentHeight + topMargin + bottomMargin, 336))
                             // Margen vertical para que el rebote no se recorte
                             // contra el clip de la lista.
                             topMargin: 4
@@ -200,11 +200,16 @@ Scope {
                                             Image {
                                                 id: appIcon
                                                 anchors.centerIn: parent
-                                                width: 19
-                                                height: 19
+                                                // Alinear a píxeles enteros y pedir una
+                                                // imagen mayor evita ampliar iconos pequeños.
+                                                width: 20
+                                                height: 20
+                                                sourceSize.width: 64
+                                                sourceSize.height: 64
                                                 source: iconBox.iconSrc
-                                                visible: iconBox.iconSrc !== "" && status !== Image.Error
+                                                visible: iconBox.iconSrc !== "" && status === Image.Ready
                                                 smooth: true
+                                                mipmap: true
                                                 fillMode: Image.PreserveAspectFit
                                             }
 

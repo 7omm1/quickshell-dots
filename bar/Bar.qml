@@ -578,6 +578,13 @@ Scope {
                                             clip: true
                                             text: LauncherState.query
 
+                                            // El calendario puede tener el foco de teclado:
+                                            // abrir primero permite que la barra lo reciba.
+                                            TapHandler {
+                                                acceptedButtons: Qt.LeftButton
+                                                onPressedChanged: if (pressed) LauncherState.show()
+                                            }
+
                                             onTextEdited: LauncherState.query = text
 
                                             // La edición rompe el binding de `text`;

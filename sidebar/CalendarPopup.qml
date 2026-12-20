@@ -16,8 +16,10 @@ Scope {
             WlrLayershell.namespace: "qs-calendar"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
-            // OnDemand so the reminder editor can take keyboard input
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
+            // Ceder el teclado al buscador mientras esté abierto; al cerrarlo,
+            // el editor de recordatorios puede volver a solicitar el foco.
+            WlrLayershell.keyboardFocus: UIState.launcherOpen
+                ? WlrKeyboardFocus.None : WlrKeyboardFocus.OnDemand
             // Ventana ajustada al panel para no bloquear barra ni otros paneles.
             anchors.top: true; anchors.left: true
             margins.top: 60
@@ -28,7 +30,9 @@ Scope {
             implicitHeight: panelWin.modelData.height - Theme.barH - 20
 
             // Al abrirse toma el foco para que ESC funcione de inmediato.
-            onVisibleChanged: if (visible) Qt.callLater(function() { panel.forceActiveFocus() })
+            onVisibleChanged: if (visible) Qt.callLater(function() {
+                if (panelWin.visible && !UIState.launcherOpen) panel.forceActiveFocus()
+            })
 
             Connections {
                 target: CalendarState
