@@ -57,6 +57,7 @@ Singleton {
     property real   volume:     0.5
     property bool   muted:      false
     property real   brightness: 0.7
+    property int    _pendingBrightness: -1
 
     property bool   osdVisible: false
     property string osdIcon:    ""
@@ -195,10 +196,28 @@ Singleton {
         root.brightness = clamped
         const pct = Math.round(clamped * 100)
         triggerOsd("󰃠", clamped, pct + "%")
-        execCmd("brightnessctl set " + pct + "% -q")
+        root._pendingBrightness = pct
+        if (!brightnessSet.running) root.applyPendingBrightness()
     }
 
     function changeBrightness(delta) { setBrightness(root.brightness + delta) }
+
+    function applyPendingBrightness() {
+        if (root._pendingBrightness < 0) return
+        const pct = root._pendingBrightness
+        root._pendingBrightness = -1
+        brightnessSet.command = ["brightnessctl", "-q", "-c", "backlight", "set", pct + "%"]
+        brightnessSet.running = true
+    }
+
+    Process {
+        id: brightnessSet
+        onExited: function(exitCode) {
+            if (exitCode !== 0) console.warn("No se pudo ajustar el brillo (brightnessctl: " + exitCode + ")")
+            if (root._pendingBrightness >= 0) root.applyPendingBrightness()
+            else p_fast.running = true
+        }
+    }
 
     function scanWifi() {
         p_wifiScan.running = true
@@ -352,7 +371,7 @@ Singleton {
             "export LC_ALL=C; " +
             "VOL=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -Po '[0-9]+(?=%)' | head -1 || echo 50); " +
             "MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | grep -q 'yes' && echo 1 || echo 0); " +
-            "BRI=$(brightnessctl -m 2>/dev/null | grep -oE '[0-9]+%' | head -1 | tr -d '%' || echo 70); " +
+            "BRI=$(brightnessctl -c backlight -m 2>/dev/null | grep -oE '[0-9]+%' | head -1 | tr -d '%'); " +
             "echo \"$VOL|$MUTE|$BRI\""
         ]
         stdout: StdioCollector {
@@ -361,7 +380,8 @@ Singleton {
                 if (parts.length < 3) return
                 const newVol  = (parseFloat(parts[0]) || 0) / 100.0
                 const newMute = parts[1] === "1"
-                const newBri  = (parseFloat(parts[2]) || 70) / 100.0
+                const parsedBri = parseFloat(parts[2])
+                const newBri = isNaN(parsedBri) ? root.brightness : parsedBri / 100.0
 
                 if (root._initialized) {
                     if (newMute !== root.muted) {
@@ -371,7 +391,7 @@ Singleton {
                         root.volume = newVol
                         const pct = Math.round(newVol * 100)
                         root.triggerOsd(pct === 0 ? "󰝟" : (pct < 35 ? "󰕿" : (pct < 70 ? "󰖀" : "󰕾")), newVol, pct + "%")
-                    } else if (Math.abs(newBri - root.brightness) > 0.02) {
+                    } else if (!brightnessSet.running && root._pendingBrightness < 0 && Math.abs(newBri - root.brightness) > 0.02) {
                         root.brightness = newBri
                         root.triggerOsd("󰃠", newBri, Math.round(newBri * 100) + "%")
                     }
