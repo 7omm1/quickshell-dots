@@ -33,15 +33,13 @@ Scope {
         property bool cursor: true
         property bool desktopAudio: true
         property bool microphone: false
-        property int fps: 60
-        property string quality: "very_high"
         property string format: "mp4"
     }
 
     function startRecording(mode, screen) {
         UIState.startRecording(mode, screen, recordSettings.cursor,
                                recordSettings.desktopAudio, recordSettings.microphone,
-                               recordSettings.fps, recordSettings.quality, recordSettings.format)
+                               "auto", "ultra", recordSettings.format)
         RightSidebarState.hide()
     }
 

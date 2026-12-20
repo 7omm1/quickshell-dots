@@ -25,16 +25,16 @@ screen=${2:-}
 cursor=${3:-yes}
 desktop=${4:-yes}
 microphone=${5:-no}
-fps=${6:-60}
-quality=${7:-very_high}
+fps=${6:-auto}
+quality=${7:-ultra}
 format=${8:-mp4}
 token=${9:-}
 case "$mode" in screen|region|window) ;; *) exit 2 ;; esac
 case "$cursor" in yes|no) ;; *) exit 2 ;; esac
 case "$desktop" in yes|no) ;; *) exit 2 ;; esac
 case "$microphone" in yes|no) ;; *) exit 2 ;; esac
-case "$fps" in 30|60) ;; *) exit 2 ;; esac
-case "$quality" in high|very_high) ;; *) exit 2 ;; esac
+[[ "$fps" = auto || "$fps" =~ ^[1-9][0-9]{0,3}$ ]] || exit 2
+case "$quality" in high|very_high|ultra) ;; *) exit 2 ;; esac
 case "$format" in mp4|mkv) ;; *) exit 2 ;; esac
 
 exec >> "$log" 2>&1
@@ -83,6 +83,22 @@ case "$mode" in
 esac
 is_cancelled && exit 0
 
+if [ "$fps" = auto ]; then
+    # Usa la frecuencia activa del monitor desde el que se inició la captura.
+    # El portal puede seleccionar otra ventana; en ese caso es solo un límite.
+    fps=$(hyprctl monitors -j 2>/dev/null | python3 -c '
+import json, math, sys
+try:
+    monitors = json.load(sys.stdin)
+    monitor = next(m for m in monitors if m.get("name") == sys.argv[1])
+    hz = float(monitor["refreshRate"])
+    print(round(hz) if math.isfinite(hz) and 1 <= hz <= 1000 else 60)
+except (ValueError, TypeError, KeyError, StopIteration):
+    print(60)
+' "$screen") || fps=60
+fi
+printf 'fps=%s screen=%s\n' "$fps" "$screen"
+
 videos=$(xdg-user-dir VIDEOS 2>/dev/null || true)
 [ -n "$videos" ] || videos="$HOME/Videos"
 mkdir -p "$videos"
@@ -93,6 +109,7 @@ args=(-w "$source" -f "$fps" -k h264 -q "$quality" -cursor "$cursor" -o "$file")
 [ "$desktop" = yes ] && args+=(-a default_output)
 [ "$microphone" = yes ] && args+=(-a default_input)
 phase=recording
+printf 'backend=gpu-screen-recorder\n'
 gpu-screen-recorder "${args[@]}" & child=$!; publish
 if is_cancelled; then exit 0; fi
 wait "$child"; result=$?

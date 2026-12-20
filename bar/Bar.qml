@@ -26,16 +26,12 @@ Scope {
 
             // La barra vive en la capa Overlay, por encima de las ventanas.
             // Si en este monitor hay una ventana en pantalla completa se
-            // oculta para no tapar el vídeo; al salir vuelve sola. Se deja
-            // visible si hay un panel abierto para no perder su anclaje.
+            // oculta para no tapar el vídeo; al salir vuelve sola.
             readonly property bool monitorFullscreen: {
                 const mon = Hyprland.monitorFor(modelData)
                 return !!(mon && mon.activeWorkspace && mon.activeWorkspace.hasFullscreen)
             }
-            // Al restaurar una ventana grabada, Hyprland puede informar
-            // fullscreen transitoriamente mientras retira el monitor virtual.
-            visible: !monitorFullscreen || UIState.anyPanelOpen || ReminderService.currentAlarm !== null
-                || UIState.recording || UIState.stopPending
+            visible: !monitorFullscreen
 
             Connections {
                 target: Hyprland

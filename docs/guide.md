@@ -34,8 +34,9 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](../assets/de
   controls, screen recorder, capture tools, printers, accessibility,
   projection modes, Wi-Fi casting and a session menu
 - Built-in lock screen with PAM authentication (no hyprlock/swaylock needed)
-- Screen recorder at the monitor's native refresh rate (165 fps on a 165 Hz
-  panel) with NVENC hardware encoding; falls back to 60 fps/x264
+- Screen recorder targeting the selected monitor's active refresh rate (165 fps
+  on a 165 Hz panel); falls back to a 60 fps target if the refresh rate cannot
+  be detected
 - Full-screen launcher, notification history with severity colors, OSD
 - Clipboard history (`cliphist` + `wl-clipboard`): search, image previews and
   persistent pinned entries (`SUPER + V`)
@@ -60,8 +61,7 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](../assets/de
 | brightnessctl | Brightness |
 | NetworkManager (`nmcli`) | Wi-Fi |
 | bluez (`bluetoothctl`) | Bluetooth |
-| wf-recorder, slurp | Screen recording (native refresh; NVENC when available) |
-| gpu-screen-recorder | Browser-tab recording via portal (optional) |
+| gpu-screen-recorder, slurp | Screen, region and window recording |
 | grim + swappy | Screenshots (optional) |
 | hyprsunset | Night light (optional) |
 | CUPS (`lpstat`/`lp`/`cancel`) | Printers panel (optional) |
