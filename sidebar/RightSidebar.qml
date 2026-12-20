@@ -27,6 +27,24 @@ Scope {
         property bool prefer60Fps: true
     }
 
+    Settings {
+        id: recordSettings
+        location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/quickshell-record.ini"
+        property bool cursor: true
+        property bool desktopAudio: true
+        property bool microphone: false
+        property int fps: 60
+        property string quality: "very_high"
+        property string format: "mp4"
+    }
+
+    function startRecording(mode, screen) {
+        UIState.startRecording(mode, screen, recordSettings.cursor,
+                               recordSettings.desktopAudio, recordSettings.microphone,
+                               recordSettings.fps, recordSettings.quality, recordSettings.format)
+        RightSidebarState.hide()
+    }
+
     Process {
         id: castLauncher
         command: ["bash", root.castHelper, "start",
@@ -630,51 +648,6 @@ Scope {
                                         border.width: 1
                                         border.color: Theme.borderCard
 
-                                        property var recWins: []
-
-                                        Timer {
-                                            interval: 2000
-                                            running: recordPanel.visible
-                                            repeat: true
-                                            triggeredOnStart: true
-                                            onTriggered: winsFetch.running = true
-                                        }
-
-                                        Process {
-                                            id: winsFetch
-                                            command: ["bash", "-c", "hyprctl -j clients 2>/dev/null"]
-                                            stdout: StdioCollector {
-                                                onStreamFinished: {
-                                                    try {
-                                                        const arr = JSON.parse(this.text || "[]")
-                                                        const res = []
-                                                        for (let i = 0; i < arr.length; i++) {
-                                                            const m = arr[i]
-                                                            if (m.mapped === false) continue
-                                                            const cls = (m.class || m.initialClass || "").trim()
-                                                            if (cls === "") continue
-                                                            const ttl = (m.title || "").trim()
-                                                            res.push({
-                                                                addr: m.address || "",
-                                                                ws: (m.workspace && m.workspace.name)
-                                                                    ? m.workspace.name
-                                                                    : ((m.workspace && m.workspace.id !== undefined) ? String(m.workspace.id) : "?"),
-                                                                cls: cls,
-                                                                title: ttl !== "" ? ttl : (m.initialTitle || cls)
-                                                            })
-                                                        }
-                                                        res.sort(function(a, b) {
-                                                            if (a.ws !== b.ws) return a.ws < b.ws ? -1 : 1
-                                                            return a.title.toLowerCase() < b.title.toLowerCase() ? -1 : 1
-                                                        })
-                                                        recordPanel.recWins = res
-                                                    } catch (e) {
-                                                        // si hyprctl no respondió, conservamos la lista previa
-                                                    }
-                                                }
-                                            }
-                                        }
-
                                         ColumnLayout {
                                             id: recBody
                                             anchors {
@@ -695,114 +668,24 @@ Scope {
                                                     Layout.fillWidth: true
                                                     Layout.preferredHeight: 40
                                                     icon: "󰍹"; label: "Pantalla"; ink: Theme.foam
-                                                    onAct: UIState.startRecording("screen")
+                                                    onAct: root.startRecording("screen", panelWin.modelData.name)
                                                 }
                                                 MiniBtn {
                                                     Layout.fillWidth: true
                                                     Layout.preferredHeight: 40
                                                     icon: "󰆿"; label: "Región"; ink: Theme.accent
-                                                    onAct: UIState.startRecording("region")
+                                                    onAct: root.startRecording("region", panelWin.modelData.name)
                                                 }
                                                 MiniBtn {
                                                     Layout.fillWidth: true
                                                     Layout.columnSpan: 2
                                                     Layout.preferredHeight: 40
-                                                    icon: "󰖲"; label: "Ventana (PipeWire)"; ink: Theme.foam
-                                                    onAct: UIState.startRecording("portal")
+                                                    icon: "󰖲"; label: "Ventana"; ink: Theme.foam
+                                                    onAct: root.startRecording("window", panelWin.modelData.name)
                                                 }
                                             }
 
-                                            ListView {
-                                                id: winList
-                                                visible: recordPanel.recWins.length > 0
-                                                Layout.fillWidth: true
-                                                Layout.preferredHeight: Math.min(contentHeight, 220)
-                                                clip: true
-                                                interactive: true
-                                                boundsBehavior: Flickable.StopAtBounds
-                                                spacing: 4
 
-                                                model: recordPanel.recWins
-
-                                                delegate: Rectangle {
-                                                    id: winRow
-                                                    required property var modelData
-
-                                                    readonly property bool isActive: {
-                                                        const a = String(Hyprland.activeToplevel?.address || "").toLowerCase()
-                                                        const b = String(modelData.addr || "").replace(/^0x/i, "").toLowerCase()
-                                                        return a !== "" && a === b
-                                                    }
-
-                                                    width: winList.width
-                                                    height: 36
-                                                    radius: Theme.radiusSm
-                                                    color: winHover.hovered ? Theme.bgCardHover : Theme.bgSurface
-                                                    Behavior on color { ColorAnimation { duration: 150 } }
-                                                    border.color: Theme.borderCard
-                                                    border.width: 1
-
-                                                    HoverHandler {
-                                                        id: winHover
-                                                        cursorShape: Qt.PointingHandCursor
-                                                    }
-
-                                                    TapHandler {
-                                                        acceptedButtons: Qt.LeftButton
-                                                        onTapped: UIState.startRecordingWindow(winRow.modelData.addr)
-                                                    }
-
-                                                    RowLayout {
-                                                        anchors { fill: parent; leftMargin: 8; rightMargin: 8 }
-                                                        spacing: 10
-
-                                                        Rectangle {
-                                                            implicitWidth: 26
-                                                            implicitHeight: 22
-                                                            radius: 6
-                                                            color: winRow.isActive ? Theme.accent : Theme.bgSurface
-                                                            Text {
-                                                                anchors.centerIn: parent
-                                                                text: "W" + winRow.modelData.ws
-                                                                color: winRow.isActive ? Theme.onAccent : Theme.fgMute
-                                                                font.family: Theme.font
-                                                                font.pixelSize: 9
-                                                                font.bold: true
-                                                            }
-                                                        }
-
-                                                        ColumnLayout {
-                                                            Layout.fillWidth: true
-                                                            spacing: 1
-                                                            Text {
-                                                                Layout.fillWidth: true
-                                                                text: winRow.modelData.title
-                                                                color: Theme.fg
-                                                                font.family: Theme.font
-                                                                font.pixelSize: 10
-                                                                font.bold: true
-                                                                elide: Text.ElideRight
-                                                            }
-                                                            Text {
-                                                                Layout.fillWidth: true
-                                                                text: winRow.modelData.cls
-                                                                color: Theme.fgMute
-                                                                font.family: Theme.font
-                                                                font.pixelSize: 9
-                                                                elide: Text.ElideRight
-                                                            }
-                                                        }
-
-                                                        Text {
-                                                            visible: winRow.isActive
-                                                            text: "●"
-                                                            color: Theme.accent
-                                                            font.family: Theme.font
-                                                            font.pixelSize: 9
-                                                        }
-                                                    }
-                                                }
-                                            }
                                         }
                                     }
                                 }

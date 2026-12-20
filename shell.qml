@@ -43,7 +43,6 @@ ShellRoot {
     }
     LockScreen {}
     CaptureOverlay {}
-    RecordWindow {}
     CalendarPopup {}
     OSD {}
     BatteryWarning {}
@@ -83,7 +82,6 @@ ShellRoot {
         function toggleDnd(): void { UIState.dnd = !UIState.dnd }
         function toggleRecord(): void { UIState.toggleRecording() }
         function closeRecord(): void { UIState.recordDialog = false }
-        function recordWindow(addr: string): void { UIState.startRecordingWindow(addr) }
         function stopRecord(): void { UIState.stopRecording() }
         function testAlarm(): void {
             ReminderService.ring({ title: "Prueba de alarma", note: "", allday: false }, Qt.formatTime(new Date(), "HH:mm"))
