@@ -8,7 +8,7 @@
 #
 # Uso:
 #   sync-theme-external.sh
-#   sync-theme-external.sh --primary '#1B4532' --fg '#EEE2CB' --accent '#EE4129'
+#   sync-theme-external.sh --primary '#EEE2CB' --fg '#1B4532' --accent '#EE4129'
 #
 # Es seguro ejecutarlo aunque Hyprland no esté corriendo: en ese caso solo
 # genera la hoja de estilos de Wofi.
@@ -44,8 +44,8 @@ if [ -z "$PRIMARY" ] || [ -z "$FG" ] || [ -z "$ACCENT" ]; then
 fi
 
 # Último recurso: paleta por defecto (forest-vermilion).
-PRIMARY="${PRIMARY:-#1B4532}"
-FG="${FG:-#EEE2CB}"
+PRIMARY="${PRIMARY:-#EEE2CB}"
+FG="${FG:-#1B4532}"
 ACCENT="${ACCENT:-#EE4129}"
 
 # Normaliza a RRGGBB (sin '#').

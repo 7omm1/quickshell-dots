@@ -14,18 +14,22 @@ Singleton {
     property bool usePywal: false
 
     readonly property var themeList: [
-        { id: "forest-vermilion",   name: "Forest × Cream × Vermilion" },
+        { id: "forest-vermilion",   name: "Cream × Forest × Vermilion" },
         { id: "aubergine-amber",    name: "Aubergine × Bone × Amber" },
         { id: "midnight-lime",      name: "Midnight × Periwinkle × Lime" },
+        { id: "ocean-coral",        name: "Ocean × Ice × Coral" },
+        { id: "sand-teal",          name: "Sand × Ink × Teal" },
         { id: "pywal",              name: "Pywal Wallpaper" }
     ]
 
     // Cada paleta son EXACTAMENTE tres colores: fondo, texto y acento.
     // No se añaden negros, blancos ni derivados extra dentro de la paleta.
     readonly property var palettes: ({
-        "forest-vermilion": { bg: "#1B4532", fg: "#EEE2CB", accent: "#EE4129" },
+        "forest-vermilion": { bg: "#EEE2CB", fg: "#1B4532", accent: "#EE4129" },
         "aubergine-amber":  { bg: "#2B1C33", fg: "#D9D3CC", accent: "#FF8C12" },
-        "midnight-lime":    { bg: "#8E7FE3", fg: "#1E1830", accent: "#C6FF24" }
+        "midnight-lime":    { bg: "#8E7FE3", fg: "#1E1830", accent: "#C6FF24" },
+        "ocean-coral":      { bg: "#102B46", fg: "#DCEFF4", accent: "#FF755C" },
+        "sand-teal":        { bg: "#F2D3A2", fg: "#372E3C", accent: "#087F8C" }
     })
 
     // Construye la paleta a partir de los tres colores, sin inventar tonos:
@@ -76,24 +80,24 @@ Singleton {
     //  (texto) tiñe cards, controles y estados de hover; el acento se
     //  reserva para iconos activos, indicadores y selección.
     // ═══════════════════════════════════════════════════════════════
-    property color primary:     "#1B4532"
-    property color secondary:   "#EEE2CB"
+    property color primary:     "#EEE2CB"
+    property color secondary:   "#1B4532"
 
     // ── Backgrounds (primario) ─────────────────────────────────────
-    property color bgShell:     Qt.rgba(0.106, 0.271, 0.196, 0.86)
-    property color bgCard:      Qt.rgba(0.222, 0.357, 0.280, 0.80)
-    property color bgCardHover: Qt.rgba(0.321, 0.431, 0.352, 0.92)
-    property color bgInput:     Qt.rgba(0.164, 0.314, 0.238, 0.90)
-    property color bgSurface:   Qt.rgba(0.933, 0.886, 0.796, 0.10)
-    property color bgOverlay:   Qt.rgba(0.106, 0.271, 0.196, 0.55)
+    property color bgShell:     Qt.rgba(0.933, 0.886, 0.796, 0.86)
+    property color bgCard:      Qt.rgba(0.817, 0.800, 0.712, 0.80)
+    property color bgCardHover: Qt.rgba(0.718, 0.726, 0.640, 0.92)
+    property color bgInput:     Qt.rgba(0.875, 0.843, 0.754, 0.90)
+    property color bgSurface:   Qt.rgba(0.106, 0.271, 0.196, 0.10)
+    property color bgOverlay:   Qt.rgba(0.933, 0.886, 0.796, 0.55)
 
     // ═══════════════════════════════════════════════════════════════
     //  TEXT HIERARCHY — siempre derivada del secundario
     // ═══════════════════════════════════════════════════════════════
-    property color fg:          "#EEE2CB"
-    property color fgDim:       Qt.rgba(0.933, 0.886, 0.796, 0.72)
-    property color fgMute:      Qt.rgba(0.933, 0.886, 0.796, 0.52)
-    property color fgSubtle:    Qt.rgba(0.933, 0.886, 0.796, 0.34)
+    property color fg:          "#1B4532"
+    property color fgDim:       Qt.rgba(0.106, 0.271, 0.196, 0.72)
+    property color fgMute:      Qt.rgba(0.106, 0.271, 0.196, 0.52)
+    property color fgSubtle:    Qt.rgba(0.106, 0.271, 0.196, 0.34)
 
     // ═══════════════════════════════════════════════════════════════
     //  ACCENT — único resalte permitido (10 %)

@@ -308,7 +308,7 @@ terminal:
 echo "forest-vermilion" > ~/.cache/quickshell_theme
 ```
 
-Theme IDs: `forest-vermilion`, `aubergine-amber`, `midnight-lime`, `pywal`.
+Theme IDs: `forest-vermilion`, `aubergine-amber`, `midnight-lime`, `ocean-coral`, `sand-teal`, `pywal`.
 
 Every theme is built from exactly three colors and follows a strict visual
 proportion: **60 % primario** (fondos y superficies grandes), **30 %

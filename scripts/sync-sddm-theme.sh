@@ -64,11 +64,13 @@ fi
 # The three-colour palettes mirror services/Theme.qml. `pywal` (and anything
 # unknown) falls back to the default theme rather than guessing.
 case "$theme_id" in
-    forest-vermilion) bg="#1B4532"; fg="#EEE2CB"; accent="#EE4129"; accent_fg="#EEE2CB" ;;
+    forest-vermilion) bg="#EEE2CB"; fg="#1B4532"; accent="#EE4129"; accent_fg="#EEE2CB" ;;
     aubergine-amber)  bg="#2B1C33"; fg="#D9D3CC"; accent="#FF8C12"; accent_fg="#2B1C33" ;;
     midnight-lime)    bg="#8E7FE3"; fg="#1E1830"; accent="#C6FF24"; accent_fg="#1E1830" ;;
+    ocean-coral)      bg="#102B46"; fg="#DCEFF4"; accent="#FF755C"; accent_fg="#102B46" ;;
+    sand-teal)        bg="#F2D3A2"; fg="#372E3C"; accent="#087F8C"; accent_fg="#F2D3A2" ;;
     *)
-        bg="#1B4532"; fg="#EEE2CB"; accent="#EE4129"; accent_fg="#EEE2CB"
+        bg="#EEE2CB"; fg="#1B4532"; accent="#EE4129"; accent_fg="#EEE2CB"
         echo "sync-sddm-theme: tema '$theme_id' sin paleta propia; uso forest-vermilion" >&2
         ;;
 esac
