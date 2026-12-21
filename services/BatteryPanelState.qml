@@ -2,15 +2,8 @@ pragma Singleton
 import Quickshell
 import QtQuick
 
-// Estado del panel flotante de batería.
-//
-// Se abre y se cierra únicamente con clic: no hay apertura ni cierre por
-// hover. Los rectángulos de cápsula y panel se mantienen como información de
-// geometría.
 Singleton {
-    id: s
-
-    property bool open: false
+    readonly property bool open: UIState.barPanel === "battery"
 
     // Rectángulo de la cápsula en coordenadas globales.
     property real batX: 0
@@ -25,11 +18,11 @@ Singleton {
     property real panelH: 0
 
     function show() {
-        if (!open) open = true
+        UIState.barPanel = "battery"
     }
 
     function hide() {
-        open = false
+        if (open) UIState.barPanel = ""
     }
 
     function toggle() {

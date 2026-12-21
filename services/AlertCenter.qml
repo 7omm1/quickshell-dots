@@ -9,7 +9,7 @@ Singleton {
     id: root
 
     // ═══ Estado del panel ═══
-    property bool open: false
+    readonly property bool open: UIState.barPanel === "alerts"
 
     // "all" | "important"
     property string filter: "all"
@@ -156,7 +156,14 @@ Singleton {
 
     // ═══ Acciones ═══
     function show() {
-        open = true
+        UIState.barPanel = "alerts"
+    }
+
+    onOpenChanged: {
+        if (!open) {
+            expandedId = ""
+            return
+        }
         unread = 0
         // Marca todo como leído para que el contador no descuadre al
         // desaparecer alertas resueltas más tarde.
@@ -164,8 +171,7 @@ Singleton {
     }
 
     function hide() {
-        open = false
-        expandedId = ""
+        if (open) UIState.barPanel = ""
     }
 
     function toggle() {

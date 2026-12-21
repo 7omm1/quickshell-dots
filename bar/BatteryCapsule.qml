@@ -270,7 +270,8 @@ Rectangle {
     GummyMouseArea {
         id: batMa
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
-        onClicked: BatteryPanelState.toggle()
+        acceptedButtons: Qt.NoButton
+        onEntered: UIState.enterBarPanel("battery")
+        onExited: UIState.leaveBarPanel("battery")
     }
 }

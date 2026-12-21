@@ -8,18 +8,13 @@ import "sidebar"
 import "osd"
 import "notifications"
 import "launcher"
-import "clipboard"
 
 ShellRoot {
     // Primero el capturador externo: queda debajo de la barra y de los paneles.
     PanelCatcher {}
     Bar {}
-    BatteryPanel {}
-    AlertPanel {}
     AlarmPanel {}
-    WifiPanel {}
-    BluetoothPanel {}
-    VolumePanel {}
+    BarPopout {}
     LeftSidebar {}
     RightSidebar {}
     // Conserva la solicitud antes de que la nueva superficie adopte el bloqueo.
@@ -43,12 +38,10 @@ ShellRoot {
     }
     LockScreen {}
     CaptureOverlay {}
-    CalendarPopup {}
     OSD {}
     BatteryWarning {}
     NotificationPopups {}
     Launcher {}
-    ClipboardPanel {}
 
     // Mientras el buscador está abierto conserva el foco en la barra y en el
     // panel de resultados (para poder escribir y pulsar resultados) y detecta

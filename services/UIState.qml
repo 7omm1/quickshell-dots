@@ -11,13 +11,30 @@ Singleton {
     property bool leftOpen:       false
     property bool rightOpen:      false
     property bool launcherOpen:   false
-    property bool calendarOpen:   false
-    property bool clipboardOpen:  false
-    // Rectángulo global del icono de portapapeles en la barra.
-    property real clipboardIconX: 0
-    property real clipboardIconY: 0
-    property real clipboardIconW: 0
-    property real clipboardIconH: 0
+    readonly property bool calendarOpen: barPanel === "calendar"
+    property string barPanel: ""
+    readonly property bool clipboardOpen: barPanel === "clipboard"
+
+    property string hoveredBarPanel: ""
+
+    function enterBarPanel(name) {
+        hoveredBarPanel = name
+        if (barPanel !== name) barHoverDelay.restart()
+    }
+
+    function leaveBarPanel(name) {
+        if (hoveredBarPanel !== name) return
+        hoveredBarPanel = ""
+        barHoverDelay.stop()
+    }
+
+    Timer {
+        id: barHoverDelay
+        interval: root.barPanel === "" ? 175 : 85
+        onTriggered: {
+            if (root.hoveredBarPanel !== "") root.barPanel = root.hoveredBarPanel
+        }
+    }
     // Centro global de la caja de búsqueda; el panel de resultados cae debajo.
     property real launcherAnchorX: 0
 
@@ -44,10 +61,9 @@ Singleton {
     // Verdadero si cualquier panel está abierto. Lo usa el capturador de
     // clics externos para cerrarlos todos de golpe.
     readonly property bool anyPanelOpen: leftOpen || rightOpen
-        || launcherOpen || calendarOpen || clipboardOpen
-        || WifiPanelState.open || BluetoothPanelState.open
-        || VolumePanelState.open || BatteryPanelState.open
-        || AlertCenter.open || ReminderService.alarmPanelOpen
+        || launcherOpen
+        || barPanel !== ""
+        || ReminderService.alarmPanelOpen
 
     // ═══ Pantallas reales (sin monitores virtuales HEADLESS) ═══
     // Todos los paneles UI deben usar este listado para que los popups
@@ -104,13 +120,8 @@ Singleton {
         leftOpen      = false
         rightOpen     = false
         launcherOpen  = false
-        calendarOpen  = false
-        clipboardOpen = false
-        BatteryPanelState.hide()
-        WifiPanelState.hide()
-        BluetoothPanelState.hide()
-        VolumePanelState.hide()
-        AlertCenter.hide()
+        barHoverDelay.stop()
+        barPanel = ""
         ReminderService.alarmPanelOpen = false
     }
 
@@ -130,11 +141,15 @@ Singleton {
     }
 
     function toggleCalendar() {
-        calendarOpen = !calendarOpen
+        barPanel = calendarOpen ? "" : "calendar"
     }
 
     function toggleClipboard() {
-        clipboardOpen = !clipboardOpen
+        barPanel = clipboardOpen ? "" : "clipboard"
+    }
+
+    function closeClipboard() {
+        if (clipboardOpen) barPanel = ""
     }
 
     // ═══ Notification history ═══

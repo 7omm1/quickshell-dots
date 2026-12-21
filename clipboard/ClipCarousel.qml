@@ -46,7 +46,7 @@ Item {
     function activate(item) {
         if (!item) return
         Clipboard.copyEntry(item)
-        UIState.clipboardOpen = false
+        UIState.closeClipboard()
     }
 
     onItemsChanged: clampIndex()

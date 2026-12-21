@@ -14,8 +14,11 @@ Item {
     property bool   active: false
     property var    state: null
     property bool   framed: true
+    property bool   clickEnabled: true
 
     signal clicked()
+    signal hovered()
+    signal unhovered()
 
     // En modo framed es una píldora de 34 px; si no, se ajusta al glifo.
     implicitWidth: framed ? label.implicitWidth + 24 : label.implicitWidth + 4
@@ -55,7 +58,9 @@ Item {
     GummyMouseArea {
         id: ma
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton
+        onEntered: root.hovered()
+        onExited: root.unhovered()
+        acceptedButtons: root.clickEnabled ? Qt.LeftButton : Qt.NoButton
         onClicked: root.clicked()
     }
 

@@ -8,11 +8,12 @@ Singleton {
     id: s
     readonly property bool visible: UIState.calendarOpen
     function toggle() { UIState.toggleCalendar() }
-    function show()   { UIState.calendarOpen = true }
+    function show()   { UIState.barPanel = "calendar" }
     function hide() {
-        UIState.calendarOpen = false
-        s.clearSelection()
+        if (visible) UIState.barPanel = ""
     }
+
+    onVisibleChanged: if (!visible) clearSelection()
 
     // Reminders tab: currently selected day (ISO yyyy-mm-dd)
     property string selectedDate: ""       // "yyyy-mm-dd"

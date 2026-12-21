@@ -312,11 +312,23 @@ Scope {
                                     spacing: 10
 
                                     readonly property bool topOpen:
-                                        UIState.toolDialog === "printers"
-                                        || UIState.toolDialog === "accessibility"
+                                        toolFade.current === "printers" || toolFade.current === "accessibility"
                                     readonly property bool bottomOpen:
-                                        UIState.toolDialog === "projection"
-                                        || UIState.toolDialog === "cast"
+                                        toolFade.current === "projection" || toolFade.current === "cast"
+
+                                    ContentFade {
+                                        id: toolFade
+                                        current: ""
+                                        Component.onCompleted: select(UIState.toolDialog, false)
+                                    }
+
+                                    Connections {
+                                        target: UIState
+                                        function onToolDialogChanged() {
+                                            const nextTool = UIState.toolDialog
+                                            toolFade.select(nextTool, root.isOpen && toolFade.current !== "" && nextTool !== "")
+                                        }
+                                    }
 
                                     // Fila 1
                                     GridLayout {
@@ -364,8 +376,8 @@ Scope {
                                         // contenido siga visible mientras se cierra.
                                         property string liveSource: ""
                                         readonly property string wantedSource:
-                                            UIState.toolDialog === "printers" ? "PrintersPanel.qml"
-                                            : (UIState.toolDialog === "accessibility"
+                                            toolFade.current === "printers" ? "PrintersPanel.qml"
+                                            : (toolFade.current === "accessibility"
                                                 ? "AccessibilityPanel.qml" : "")
                                         onWantedSourceChanged: if (wantedSource !== "") liveSource = wantedSource
 
@@ -384,13 +396,6 @@ Scope {
                                                 topCloseAnim.restart()
                                             }
                                         }
-                                        onLiveSourceChanged: {
-                                            if (open) {
-                                                topCloseAnim.stop()
-                                                topPopAnim.restart()
-                                            }
-                                        }
-
                                         SequentialAnimation {
                                             id: topPopAnim
                                             NumberAnimation {
@@ -427,6 +432,8 @@ Scope {
                                             id: topToolLoader
                                             active: toolsGroup.topOpen || topToolBox.slotH > 0.5
                                             source: topToolBox.liveSource
+                                            opacity: topToolBox.open ? toolFade.blend : toolFade.current === "" ? 1 : 0
+                                            enabled: topToolBox.open && UIState.toolDialog === toolFade.current
                                             height: item ? item.implicitHeight : 0
                                             anchors {
                                                 top: parent.top
@@ -481,10 +488,10 @@ Scope {
 
                                         property bool showCastPanel: false
                                         Connections {
-                                            target: UIState
-                                            function onToolDialogChanged() {
-                                                if (toolsGroup.bottomOpen)
-                                                    bottomToolBox.showCastPanel = UIState.toolDialog === "cast"
+                                            target: toolFade
+                                            function onCurrentChanged() {
+                                                if (toolFade.current === "cast" || toolFade.current === "projection")
+                                                    bottomToolBox.showCastPanel = toolFade.current === "cast"
                                             }
                                         }
 
@@ -503,13 +510,6 @@ Scope {
                                                 bottomCloseAnim.restart()
                                             }
                                         }
-                                        onShowCastPanelChanged: {
-                                            if (open) {
-                                                bottomCloseAnim.stop()
-                                                bottomPopAnim.restart()
-                                            }
-                                        }
-
                                         SequentialAnimation {
                                             id: bottomPopAnim
                                             NumberAnimation {
@@ -546,6 +546,8 @@ Scope {
                                             id: bottomToolLoader
                                             active: toolsGroup.bottomOpen || bottomToolBox.slotH > 0.5
                                             sourceComponent: bottomToolBox.showCastPanel ? castPanel : projectionPanel
+                                            opacity: bottomToolBox.open ? toolFade.blend : toolFade.current === "" ? 1 : 0
+                                            enabled: bottomToolBox.open && UIState.toolDialog === toolFade.current
                                             height: item ? item.implicitHeight : 0
                                             anchors {
                                                 top: parent.top

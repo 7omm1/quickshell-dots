@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../services"
 
 // Carrusel de alertas de la barra. Muestra la alerta actual y rota entre
-// todas las que haya; al hacer clic abre AlertPanel.
+// todas las que haya; al pasar el cursor abre AlertPanel.
 Item {
     property real jellyX: 1
     property real jellyY: 1
@@ -258,12 +258,9 @@ Item {
     GummyMouseArea {
         id: alertMa
         anchors.fill: parent
-        onClicked: {
-            // Abre el panel mostrando directamente el detalle de la alerta visible
-            if (!AlertCenter.open && root.current)
-                AlertCenter.expandedId = root.current.id
-            AlertCenter.toggle()
-        }
+        acceptedButtons: Qt.NoButton
+        onEntered: UIState.enterBarPanel("alerts")
+        onExited: UIState.leaveBarPanel("alerts")
         onWheel: (wheel) => root.step(wheel.angleDelta.y > 0 ? -1 : 1)
     }
 }

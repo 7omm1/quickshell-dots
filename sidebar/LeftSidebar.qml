@@ -237,16 +237,30 @@ Scope {
                 readonly property real cr: 22
                 readonly property real leftGap: 10
                 readonly property real baseW: 420
-                readonly property real fullH: {
+                property real fullH: {
                     // El análisis de naturalidad añade cards dinámicas; deja
                     // margen extra para que ninguna quede recortada abajo.
                     const extra = activeTab === 3 && Translator.styleSuggestions.length > 0 ? 70 : 0
                     return Math.min(panelWin.modelData.height - Theme.barH - 20, col.implicitHeight + 36 + extra)
                 }
 
+                Behavior on fullH {
+                    enabled: LeftSidebarState.visible && panel.progress === 1
+                    NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+                }
+
                 property real progress: 0
-                // Pestaña activa del sidebar (0 = Música, 1 = Clima, 2 = Wallpaper, 3 = Traductor)
-                property int activeTab: 0
+                // 0 = Música, 1 = Clima, 2 = Wallpaper, 3 = Traductor.
+                property int requestedTab: 0
+                readonly property int activeTab: tabFade.current
+
+                onRequestedTabChanged: tabFade.select(requestedTab, LeftSidebarState.visible && progress > 0)
+
+                ContentFade {
+                    id: tabFade
+                    current: 0
+                }
+
                 onActiveTabChanged: {
                     if (!LeftSidebarState.visible) return
                     if (activeTab === 2) panel.forceActiveFocus()
@@ -267,9 +281,11 @@ Scope {
                         if (LeftSidebarState.visible) {
                             panel.forceActiveFocus()
                             if (panel.activeTab === 3) translatorTab.forceInput()
+                        } else {
+                            tabFade.select(panel.requestedTab, false)
                         }
                     }
-                    function onTabRequested(index) { panel.activeTab = index }
+                    function onTabRequested(index) { panel.requestedTab = index }
                 }
 
                 x: 0
@@ -329,7 +345,7 @@ Scope {
                                 Timer {
                                     id: tabHoverTimer
                                     interval: 120
-                                    onTriggered: if (tabBar.hoveredTab >= 0) panel.activeTab = tabBar.hoveredTab
+                                    onTriggered: if (tabBar.hoveredTab >= 0) panel.requestedTab = tabBar.hoveredTab
                                 }
 
                                 RowLayout {
@@ -362,7 +378,7 @@ Scope {
                                             Rectangle {
                                                 anchors.fill: parent
                                                 radius: Theme.radiusSm
-                                                color: tabItem.index === panel.activeTab ? Theme.accent
+                                                color: tabItem.index === panel.requestedTab ? Theme.accent
                                                      : (tabItem.index === tabBar.hoveredTab ? Theme.bgCardHover : "transparent")
                                                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
                                             }
@@ -370,11 +386,11 @@ Scope {
                                             Text {
                                                 anchors.centerIn: parent
                                                 text: modelData.icon + " " + modelData.label
-                                                color: tabItem.index === panel.activeTab ? Theme.onAccent
+                                                color: tabItem.index === panel.requestedTab ? Theme.onAccent
                                                      : (tabItem.index === tabBar.hoveredTab ? Theme.fg : Theme.fgMute)
                                                 font.family: Theme.font
                                                 font.pixelSize: 12
-                                                font.bold: tabItem.index === panel.activeTab
+                                                font.bold: tabItem.index === panel.requestedTab
                                             }
 
                                             HoverHandler {
@@ -392,7 +408,7 @@ Scope {
                                             GummyMouseArea {
                                                 anchors.fill: parent
                                                 jellyTarget: tabItem
-                                                onClicked: panel.activeTab = tabItem.index
+                                                onClicked: panel.requestedTab = tabItem.index
                                             }
                                         }
                                     }
@@ -403,6 +419,8 @@ Scope {
                             Rectangle {
                                 id: weatherCard
                                 visible: panel.activeTab === 1
+                                opacity: tabFade.blend
+                                enabled: panel.requestedTab === panel.activeTab
                                 property bool expanded: false
                                 property real progress: 0
                                 Layout.fillWidth: true
@@ -703,6 +721,8 @@ Scope {
                             // ── Pestaña Música: reproductor ──
                             Rectangle {
                                 visible: panel.activeTab === 0
+                                opacity: tabFade.blend
+                                enabled: panel.requestedTab === panel.activeTab
                                 Layout.fillWidth: true
                                 implicitHeight: mp.implicitHeight + 88
                                 color: mpHover.hovered ? Theme.bgCardHover : Theme.bgCard
@@ -724,6 +744,8 @@ Scope {
                             Rectangle {
                                 id: translatorTab
                                 visible: panel.activeTab === 3
+                                opacity: tabFade.blend
+                                enabled: panel.requestedTab === panel.activeTab
                                 Layout.fillWidth: true
                                 implicitHeight: transCol.implicitHeight + 28
                                 radius: Theme.radiusLg
@@ -1354,6 +1376,8 @@ Scope {
                             Rectangle {
                                 id: wallTab
                                 visible: panel.activeTab === 2
+                                opacity: tabFade.blend
+                                enabled: panel.requestedTab === panel.activeTab
                                 Layout.fillWidth: true
                                 implicitHeight: 432
                                 radius: Theme.radiusLg

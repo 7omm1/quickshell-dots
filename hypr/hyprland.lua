@@ -286,8 +286,8 @@ hl.window_rule({
 -- del compositor, también en las superficies transparentes de clic exterior.
 for _, namespace in ipairs({
 	"qs-panel-catcher", "qs-tray-catcher", "qs-leftsidebar", "qs-rightsidebar",
-	"qs-calendar", "qs-battery-panel", "qs-alert-panel", "qs-wifi-panel",
-	"qs-bluetooth-panel", "qs-volume-panel", "qs-clipboard", "qs-launcher",
+	"qs-bar-popout",
+	"qs-launcher",
 }) do
 	hl.layer_rule({ match = { namespace = "^" .. namespace .. "$" }, no_anim = true })
 end
@@ -295,13 +295,7 @@ end
 hl.layer_rule({ match = { namespace = "qs-bar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-leftsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-rightsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
-hl.layer_rule({ match = { namespace = "qs-calendar" }, blur = true, ignore_alpha = 0.8, xray = true })
-hl.layer_rule({ match = { namespace = "qs-battery-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
-hl.layer_rule({ match = { namespace = "qs-alert-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
-hl.layer_rule({ match = { namespace = "qs-wifi-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
-hl.layer_rule({ match = { namespace = "qs-bluetooth-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
-hl.layer_rule({ match = { namespace = "qs-volume-panel" }, blur = true, ignore_alpha = 0.8, xray = true })
-hl.layer_rule({ match = { namespace = "qs-clipboard" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-bar-popout" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-wallpapers" }, blur = true, ignore_alpha = 0.8 })
 hl.layer_rule({ match = { namespace = "qs-osd" }, blur = true, ignore_alpha = 0.8 })
 hl.layer_rule({ match = { namespace = "qs-launcher" }, blur = true, ignore_alpha = 0.8 })

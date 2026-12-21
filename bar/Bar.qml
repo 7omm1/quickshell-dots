@@ -835,7 +835,12 @@ Scope {
                             clip: true
                             Behavior on implicitWidth { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
 
-                            GummyMouseArea { anchors.fill: parent; onClicked: CalendarState.toggle() }
+                            GummyMouseArea {
+                                anchors.fill: parent
+                                acceptedButtons: Qt.NoButton
+                                onEntered: UIState.enterBarPanel("calendar")
+                                onExited: UIState.leaveBarPanel("calendar")
+                            }
 
                             transform: Scale {
                                 origin.x: clockPill.width / 2
@@ -953,10 +958,12 @@ Scope {
                                         Layout.alignment: Qt.AlignVCenter
                                     }
 
-                                    // Volumen: clic abre su panel, clic central
+                                    // Volumen: hover abre el panel, clic central
                                     // silencia y la rueda ajusta
                                     VolumeCapsule {
                                         state: VolumePanelState
+                                        onHovered: UIState.enterBarPanel("volume")
+                                        onUnhovered: UIState.leaveBarPanel("volume")
                                         Layout.alignment: Qt.AlignVCenter
                                     }
 
@@ -976,29 +983,33 @@ Scope {
                                             anchors.centerIn: parent
                                             spacing: 9
 
-                                            // Wi-Fi: abre su panel individual con clic
+                                            // Wi-Fi
                                             PanelIcon {
                                                 framed: false
                                                 state: WifiPanelState
+                                                clickEnabled: false
+                                                onHovered: UIState.enterBarPanel("wifi")
+                                                onUnhovered: UIState.leaveBarPanel("wifi")
                                                 icon: System.netType === "ethernet" ? "󰈀"
                                                     : (System.netType === "wifi" ? "󰤨" : "󰤭")
                                                 iconColor: System.netType === "offline" ? Theme.fgMute : Theme.accent
                                                 iconActiveColor: Theme.foam
                                                 active: WifiPanelState.open
                                                 Layout.alignment: Qt.AlignVCenter
-                                                onClicked: WifiPanelState.toggle()
                                             }
 
-                                            // Bluetooth: abre su panel individual con clic
+                                            // Bluetooth
                                             PanelIcon {
                                                 framed: false
                                                 state: BluetoothPanelState
+                                                clickEnabled: false
+                                                onHovered: UIState.enterBarPanel("bluetooth")
+                                                onUnhovered: UIState.leaveBarPanel("bluetooth")
                                                 icon: System.btAvailable && System.btPowered ? "󰂯" : "󰂲"
                                                 iconColor: System.btAvailable && System.btPowered ? Theme.accent : Theme.fgMute
                                                 iconActiveColor: Theme.accent
                                                 active: BluetoothPanelState.open
                                                 Layout.alignment: Qt.AlignVCenter
-                                                onClicked: BluetoothPanelState.toggle()
                                             }
 
                                             Rectangle {
@@ -1008,7 +1019,6 @@ Scope {
                                             }
 
                                             // Portapapeles dentro de la misma píldora.
-                                            // Publica su rectángulo para que el panel caiga debajo.
                                             Item {
                                                 property real jellyX: 1
                                                 property real jellyY: 1
@@ -1022,26 +1032,6 @@ Scope {
                                                     origin.y: clipIcon.height / 2
                                                     xScale: clipIcon.jellyX
                                                     yScale: clipIcon.jellyY
-                                                }
-
-                                                function reportRect() {
-                                                    const p = clipIcon.mapToGlobal(Qt.point(0, 0))
-                                                    UIState.clipboardIconX = p.x + 10
-                                                    UIState.clipboardIconY = p.y + 10
-                                                    UIState.clipboardIconW = clipIcon.width
-                                                    UIState.clipboardIconH = clipIcon.height
-                                                }
-
-                                                Component.onCompleted: Qt.callLater(reportRect)
-                                                onXChanged: reportRect()
-                                                onWidthChanged: reportRect()
-
-                                                Timer {
-                                                    interval: 250
-                                                    running: true
-                                                    repeat: true
-                                                    triggeredOnStart: true
-                                                    onTriggered: clipIcon.reportRect()
                                                 }
 
                                                 Text {
@@ -1058,7 +1048,9 @@ Scope {
                                                 GummyMouseArea {
                                                     id: clipMa
                                                     anchors.fill: parent
-                                                    onClicked: UIState.toggleClipboard()
+                                                    acceptedButtons: Qt.NoButton
+                                                    onEntered: UIState.enterBarPanel("clipboard")
+                                                    onExited: UIState.leaveBarPanel("clipboard")
                                                 }
                                             }
                                         }

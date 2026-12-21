@@ -2,8 +2,8 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 
-// Control de volumen de la barra. El clic izquierdo abre/cierra el módulo de
-// audio, el clic central silencia/restaura y la rueda ajusta el volumen.
+// Control de volumen de la barra. El hover se publica al contenedor, el
+// clic central silencia/restaura y la rueda ajusta el volumen.
 Item {
     property real jellyX: 1
     property real jellyY: 1
@@ -11,6 +11,8 @@ Item {
 
     property var state: null
     property bool framed: true
+    signal hovered()
+    signal unhovered()
 
     implicitWidth: content.implicitWidth + (framed ? 20 : 8)
     implicitHeight: framed ? 34 : 24
@@ -56,14 +58,10 @@ Item {
     GummyMouseArea {
         id: ma
         anchors.fill: parent
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        onClicked: (mouse) => {
-            if (mouse.button === Qt.MiddleButton) {
-                System.toggleMute()
-            } else if (root.state) {
-                root.state.toggle()
-            }
-        }
+        onEntered: root.hovered()
+        onExited: root.unhovered()
+        acceptedButtons: Qt.MiddleButton
+        onClicked: System.toggleMute()
         onWheel: (wheel) => {
             System.changeVolume(wheel.angleDelta.y > 0 ? 0.05 : -0.05)
         }
