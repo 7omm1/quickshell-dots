@@ -195,6 +195,7 @@ Scope {
                     Page {
                         id: wifi
                         name: "wifi"
+                        pageWidth: 300
                         panelState: WifiPanelState
                         sourceComponent: WifiPanel {}
                     }
@@ -202,6 +203,7 @@ Scope {
                     Page {
                         id: bluetooth
                         name: "bluetooth"
+                        pageWidth: 300
                         panelState: BluetoothPanelState
                         sourceComponent: BluetoothPanel {}
                     }
@@ -216,7 +218,7 @@ Scope {
                     Page {
                         id: clipboard
                         name: "clipboard"
-                        pageWidth: 420
+                        pageWidth: 360
                         panelHeight: Math.min(400, win.heightLimit)
                         height: Math.max(0, panelHeight - win.padding * 2)
                         sourceComponent: ClipboardPanel {}
@@ -232,7 +234,7 @@ Scope {
                     Page {
                         id: alerts
                         name: "alerts"
-                        pageWidth: 400
+                        pageWidth: 350
                         centerX: AlertCenter.capsuleCX || win.width / 2
                         sourceComponent: AlertPanel { heightLimit: win.heightLimit }
                     }
@@ -260,7 +262,7 @@ Scope {
 
                 required property string name
                 property var panelState: null
-                property real pageWidth: 340
+                property real pageWidth: 320
                 property real centerX: win.width
                 readonly property bool current: win.sizePanel === name
                 property real panelHeight: Math.min(win.heightLimit, implicitHeight + win.padding * 2)

@@ -232,9 +232,9 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 6
             items: panel.textRows
-            centerW: 320
+            centerW: Math.min(320, width)
             centerH: 124
-            neighborW: 290
+            neighborW: Math.min(290, width)
             neighborH: 58
             offset: 100
         }
@@ -245,9 +245,9 @@ ColumnLayout {
             anchors.fill: parent
             anchors.margins: 6
             items: panel.imageRows
-            centerW: 300
+            centerW: Math.min(300, width)
             centerH: 172
-            neighborW: 260
+            neighborW: Math.min(260, width)
             neighborH: 58
             offset: 112
         }

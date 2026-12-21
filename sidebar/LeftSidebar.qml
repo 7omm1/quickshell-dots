@@ -236,7 +236,7 @@ Scope {
 
                 readonly property real cr: 22
                 readonly property real leftGap: 10
-                readonly property real baseW: 420
+                readonly property real baseW: 390
                 property real fullH: {
                     // El análisis de naturalidad añade cards dinámicas; deja
                     // margen extra para que ninguna quede recortada abajo.

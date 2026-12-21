@@ -165,7 +165,7 @@ Scope {
 
                 readonly property real cr: 22
                 readonly property real rightGap: 10
-                readonly property real baseW: 372
+                readonly property real baseW: 350
                 readonly property real fullH: Math.min(panelWin.modelData.height - Theme.barH - 20, scroll.contentHeight + 4)
 
                 property real progress: 0
