@@ -8,6 +8,23 @@ import "../clipboard"
 import "../sidebar"
 
 Scope {
+    id: root
+
+    property var hoveredWindows: []
+
+    function setPanelHovered(window, hovered) {
+        const remaining = hoveredWindows.filter(item => item !== window)
+        hoveredWindows = hovered ? [...remaining, window] : remaining
+    }
+
+    // Da tiempo para cruzar desde el icono hasta el panel bajo la barra.
+    Timer {
+        interval: 250
+        running: UIState.barPanel !== "" && UIState.hoveredBarPanel === ""
+            && root.hoveredWindows.length === 0
+        onTriggered: UIState.barPanel = ""
+    }
+
     Variants {
         model: UIState.realScreens
 
@@ -17,11 +34,14 @@ Scope {
             required property var modelData
             readonly property string selectedPanel: UIState.barPanel
             // Conserva el tamaño y el contenido durante la retirada del panel.
-            property string displayedPanel: ""
-            readonly property string sizePanel: selectedPanel || displayedPanel
+            property string lastPanel: ""
+            readonly property string sizePanel: selectedPanel || lastPanel
             readonly property Page sizePage: [wifi, bluetooth, volume, clipboard, battery, alerts, calendarPage]
                 .find(page => page.name === sizePanel) ?? volume
             readonly property real cornerRadius: 22
+            readonly property real edgeInset: 10 + cornerRadius
+            readonly property real leftShift: 16
+            readonly property real rightInset: edgeInset + leftShift
             readonly property real padding: 14
             readonly property real heightLimit: Math.max(0, modelData.height - Theme.barH - 20)
             readonly property bool askingPassword: WifiPanelState.open && !!(wifi.item as WifiPanel)?.pwdSsid
@@ -42,13 +62,13 @@ Scope {
 
             onSelectedPanelChanged: {
                 if (selectedPanel === "") return
-                if (frame.progress === 0 || displayedPanel === "") {
-                    swapContent.stop()
-                    displayedPanel = selectedPanel
-                    pages.blend = 1
-                } else if (selectedPanel !== displayedPanel || swapContent.running) {
-                    swapContent.restart()
+                if (frame.progress > 0 && selectedPanel !== lastPanel) {
+                    contentBounce.restart()
+                } else if (frame.progress === 0) {
+                    contentBounce.stop()
+                    frame.contentDeformation = 0
                 }
+                lastPanel = selectedPanel
                 Qt.callLater(function() {
                     if (win.selectedPanel !== "" && !win.askingPassword && !UIState.launcherOpen
                             && win.selectedPanel !== "clipboard")
@@ -66,18 +86,35 @@ Scope {
             }
 
             mask: Region { item: frame }
+            Component.onDestruction: root.setPanelHovered(win, false)
 
             Item {
                 id: frame
 
                 property real progress: 0
-                property real contentWidth: Math.min(win.sizePage.pageWidth, Math.max(0, parent.width - 20))
-                property real contentHeight: win.sizePage.panelHeight
-                property real centerX: win.sizePage.centerX
+                property real contentDeformation: 0
+                readonly property real targetWidth: Math.min(win.sizePage.pageWidth,
+                    Math.max(0, parent.width - win.edgeInset - win.rightInset))
+                readonly property real minCenterX: win.edgeInset + targetWidth / 2
+                readonly property real maxCenterX: parent.width - win.rightInset - targetWidth / 2
+                readonly property real centerX: Math.max(minCenterX,
+                    Math.min(maxCenterX, win.sizePage.centerX - win.leftShift))
+                readonly property real availableWidth: Math.max(0, 2 * Math.min(
+                    centerX - win.edgeInset, parent.width - win.rightInset - centerX))
 
-                x: Math.max(10, Math.min(parent.width - width - 10, centerX - width / 2))
-                width: contentWidth * (0.55 + 0.45 * progress)
+                property real contentWidth: targetWidth
+                property real contentHeight: win.sizePage.panelHeight
+                readonly property real shoulderRadius: Math.min(win.cornerRadius * progress, height)
+
+                x: centerX - width / 2
+                width: Math.min(contentWidth, availableWidth) * (0.55 + 0.45 * progress)
                 height: contentHeight * progress
+
+                HoverHandler {
+                    enabled: win.selectedPanel !== ""
+                    blocking: false
+                    onHoveredChanged: root.setPanelHovered(win, hovered)
+                }
 
                 Behavior on contentWidth {
                     enabled: frame.progress > 0
@@ -97,12 +134,29 @@ Scope {
                     }
                 }
 
-                Behavior on centerX {
-                    enabled: frame.progress > 0
+                SequentialAnimation {
+                    id: contentBounce
+
                     NumberAnimation {
-                        duration: 280
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
+                        target: frame
+                        property: "contentDeformation"
+                        to: 0.028
+                        duration: 85
+                        easing.type: Easing.OutCubic
+                    }
+                    NumberAnimation {
+                        target: frame
+                        property: "contentDeformation"
+                        to: -0.009
+                        duration: 95
+                        easing.type: Easing.InOutSine
+                    }
+                    NumberAnimation {
+                        target: frame
+                        property: "contentDeformation"
+                        to: 0
+                        duration: 100
+                        easing.type: Easing.OutCubic
                     }
                 }
 
@@ -115,15 +169,14 @@ Scope {
 
                 ConcaveCorner {
                     x: -r
-                    r: Math.min(win.cornerRadius * frame.progress, frame.height)
+                    r: frame.shoulderRadius
                     color: Theme.bgShell
                 }
 
                 ConcaveCorner {
                     x: frame.width
                     mirror: true
-                    r: Math.max(0, Math.min(win.cornerRadius * frame.progress, frame.height,
-                        frame.parent.width - frame.x - frame.width - 10))
+                    r: frame.shoulderRadius
                     color: Theme.bgShell
                 }
 
@@ -135,26 +188,9 @@ Scope {
                 }
 
                 Item {
-                    id: pages
-
-                    property real blend: 1
-
                     anchors.fill: parent
                     clip: true
-                    opacity: blend * Math.max(0, (frame.progress - 0.3) / 0.7)
-
-                    SequentialAnimation {
-                        id: swapContent
-
-                        NumberAnimation { target: pages; property: "blend"; to: 0; duration: 75; easing.type: Easing.InQuad }
-                        ScriptAction {
-                            script: {
-                                if (win.selectedPanel !== "")
-                                    win.displayedPanel = win.selectedPanel
-                            }
-                        }
-                        NumberAnimation { target: pages; property: "blend"; to: 1; duration: 135; easing.type: Easing.OutCubic }
-                    }
+                    opacity: Math.max(0, (frame.progress - 0.3) / 0.7)
 
                     Page {
                         id: wifi
@@ -204,8 +240,14 @@ Scope {
                     Page {
                         id: calendarPage
                         name: "calendar"
-                        pageWidth: (item as CalendarPopup)?.implicitWidth ?? 300
-                        centerX: win.width / 2
+                        readonly property real calendarWidth: (item as CalendarPopup)?.calendarWidth ?? 300
+
+                        pageWidth: (item as CalendarPopup)?.implicitWidth ?? calendarWidth
+                        // Mantiene el calendario bajo el reloj al abrir la agenda a su derecha.
+                        centerX: win.width / 2 + win.leftShift + (pageWidth - calendarWidth) / 2
+                        x: CalendarState.sideOpen
+                            ? Math.min(win.padding, (parent.width - calendarWidth) / 2 + win.padding)
+                            : (parent.width - width) / 2
                         sourceComponent: CalendarPopup {
                             contentHeight: Math.max(0, frame.height - win.padding * 2)
                         }
@@ -220,17 +262,36 @@ Scope {
                 property var panelState: null
                 property real pageWidth: 340
                 property real centerX: win.width
-                readonly property bool displayed: win.displayedPanel === name
+                readonly property bool current: win.sizePanel === name
                 property real panelHeight: Math.min(win.heightLimit, implicitHeight + win.padding * 2)
 
-                anchors.top: parent.top
-                anchors.topMargin: win.padding
-                x: name === "calendar" ? win.padding : parent.width - width - win.padding
+                anchors.verticalCenter: parent.verticalCenter
+                x: (parent.width - width) / 2
                 width: pageWidth - win.padding * 2
-                visible: displayed
-                enabled: displayed && win.selectedPanel === name
+                opacity: current ? 1 : 0
+                visible: current || opacity > 0
+                enabled: win.selectedPanel === name
+                z: current ? 1 : 0
 
-                Binding { target: page.panelState; when: page.panelState !== null; property: "panelX"; value: win.modelData.width - page.pageWidth - 10 }
+                transform: Scale {
+                    origin.x: page.width / 2
+                    origin.y: page.height / 2
+                    xScale: 1 + frame.contentDeformation
+                    yScale: 1 - frame.contentDeformation
+                }
+
+                Behavior on opacity {
+                    enabled: frame.progress > 0
+                    NumberAnimation {
+                        duration: page.current ? 300 : 200
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: page.current
+                            ? [0.34, 0.88, 0.34, 1, 1, 1]
+                            : [0.34, 0.8, 0.34, 1, 1, 1]
+                    }
+                }
+
+                Binding { target: page.panelState; when: page.panelState !== null; property: "panelX"; value: win.modelData.width - page.pageWidth - win.rightInset }
                 Binding { target: page.panelState; when: page.panelState !== null; property: "panelTop"; value: win.margins.top }
                 Binding { target: page.panelState; when: page.panelState !== null; property: "panelW"; value: page.pageWidth }
                 Binding { target: page.panelState; when: page.panelState !== null; property: "panelH"; value: page.panelHeight }
