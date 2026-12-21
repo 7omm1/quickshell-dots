@@ -195,7 +195,7 @@ Scope {
                     Page {
                         id: wifi
                         name: "wifi"
-                        pageWidth: 300
+                        pageWidth: 280
                         panelState: WifiPanelState
                         sourceComponent: WifiPanel {}
                     }
@@ -203,7 +203,7 @@ Scope {
                     Page {
                         id: bluetooth
                         name: "bluetooth"
-                        pageWidth: 300
+                        pageWidth: 280
                         panelState: BluetoothPanelState
                         sourceComponent: BluetoothPanel {}
                     }
@@ -218,7 +218,7 @@ Scope {
                     Page {
                         id: clipboard
                         name: "clipboard"
-                        pageWidth: 360
+                        pageWidth: 340
                         panelHeight: Math.min(400, win.heightLimit)
                         height: Math.max(0, panelHeight - win.padding * 2)
                         sourceComponent: ClipboardPanel {}
@@ -245,11 +245,7 @@ Scope {
                         readonly property real calendarWidth: (item as CalendarPopup)?.calendarWidth ?? 300
 
                         pageWidth: (item as CalendarPopup)?.implicitWidth ?? calendarWidth
-                        // Mantiene el calendario bajo el reloj al abrir la agenda a su derecha.
-                        centerX: win.width / 2 + win.leftShift + (pageWidth - calendarWidth) / 2
-                        x: CalendarState.sideOpen
-                            ? Math.min(win.padding, (parent.width - calendarWidth) / 2 + win.padding)
-                            : (parent.width - width) / 2
+                        centerX: win.width / 2 + win.leftShift
                         sourceComponent: CalendarPopup {
                             contentHeight: Math.max(0, frame.height - win.padding * 2)
                         }
