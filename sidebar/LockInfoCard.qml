@@ -11,11 +11,15 @@ Rectangle {
     property string sub: ""
     property real progress: -1
     property bool pulse: false
+    property real cardRadius: progress >= 0 ? 18 : height / 2
 
     implicitHeight: 64
-    radius: height / 2
-    color: Qt.alpha(Theme.primary, 0.82)
-    border.color: Theme.borderCard
+    radius: cardRadius
+    gradient: Gradient {
+        GradientStop { position: 0; color: "#252c41" }
+        GradientStop { position: 1; color: "#191d2c" }
+    }
+    border.color: "#3a4259"
 
     RowLayout {
         anchors.fill: parent
@@ -31,7 +35,7 @@ Rectangle {
                 anchors.fill: parent
                 radius: width / 2
                 color: "transparent"
-                border.color: Theme.accent
+                border.color: "#c9b5ff"
                 visible: capsule.pulse
                 opacity: 0
 
@@ -47,12 +51,12 @@ Rectangle {
             Rectangle {
                 anchors.fill: parent
                 radius: width / 2
-                color: Theme.accentSoft
+                color: "#302640"
 
                 Text {
                     anchors.centerIn: parent
                     text: capsule.icon
-                    color: Theme.accent
+                    color: "#c9b5ff"
                     font.family: Theme.font
                     font.pixelSize: 17
                 }
@@ -67,7 +71,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: capsule.label
-                color: Theme.fgDim
+                color: "#c1b8cb"
                 font.family: Theme.font
                 font.pixelSize: 10
                 elide: Text.ElideRight
@@ -76,7 +80,7 @@ Rectangle {
             Text {
                 Layout.fillWidth: true
                 text: capsule.value
-                color: Theme.fg
+                color: "#f4edf9"
                 font.family: Theme.font
                 font.pixelSize: 12
                 font.bold: true
@@ -87,7 +91,7 @@ Rectangle {
                 Layout.fillWidth: true
                 visible: text !== ""
                 text: capsule.sub
-                color: Theme.fgDim
+                color: "#c1b8cb"
                 font.family: Theme.font
                 font.pixelSize: 9
                 elide: Text.ElideRight
@@ -97,14 +101,14 @@ Rectangle {
                 Layout.fillWidth: true
                 implicitHeight: 3
                 radius: 1.5
-                color: Theme.track
+                color: "#443953"
                 visible: capsule.progress >= 0
 
                 Rectangle {
                     width: parent.width * Math.max(0, Math.min(1, capsule.progress))
                     height: parent.height
                     radius: 1.5
-                    color: Theme.accent
+                    color: "#91e1d6"
                     Behavior on width { NumberAnimation { duration: 420; easing.type: Easing.OutCubic } }
                 }
             }

@@ -12,6 +12,7 @@ Singleton {
     property int    disk:      0
     property int    cpuTemp:   0
     property bool   hasGpu:    false
+    property real downloadKiBps: 0
     property string netSpeed:  "0 KB/s"
     property string netType:   "offline"
     property string netSsid:   "Desconectado"
@@ -441,6 +442,7 @@ Singleton {
                 const now = Date.now() / 1000
                 if (root._rx > 0 && rx >= root._rx && (now - root._rt) > 0) {
                     const k = ((rx - root._rx) / (now - root._rt)) / 1024
+                    root.downloadKiBps = k
                     root.netSpeed = k > 1024 ? (k / 1024).toFixed(1) + " MB/s" : Math.floor(k) + " KB/s"
                 }
                 root._rx = rx
