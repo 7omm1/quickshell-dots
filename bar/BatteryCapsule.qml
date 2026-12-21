@@ -267,6 +267,14 @@ Rectangle {
     onWidthChanged: reportRect()
     onHeightChanged: reportRect()
 
+    Timer {
+        interval: 250
+        running: root.visible
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: root.reportRect()
+    }
+
     GummyMouseArea {
         id: batMa
         anchors.fill: parent

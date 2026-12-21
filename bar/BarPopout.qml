@@ -211,6 +211,7 @@ Scope {
                     Page {
                         id: volume
                         name: "volume"
+                        centerX: VolumePanelState.iconX + VolumePanelState.iconW / 2 + win.leftShift
                         panelState: VolumePanelState
                         sourceComponent: VolumePanel {}
                     }
@@ -227,6 +228,7 @@ Scope {
                     Page {
                         id: battery
                         name: "battery"
+                        centerX: BatteryPanelState.batX + BatteryPanelState.batW / 2 + win.leftShift
                         panelState: BatteryPanelState
                         sourceComponent: BatteryPanel {}
                     }
