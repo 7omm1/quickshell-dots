@@ -9,79 +9,14 @@ ColumnLayout {
 
     required property real heightLimit
 
-    readonly property var filteredAlerts: AlertCenter.filter === "important"
-        ? AlertCenter.alerts.filter(a => a.severity === "critical")
-        : AlertCenter.alerts
-
     function sevColor(severity) {
         if (severity === "critical") return Theme.rose
         return Theme.foam
     }
 
-    // ── Pestañas + acciones ──
     RowLayout {
         Layout.fillWidth: true
         spacing: 6
-
-        Repeater {
-            model: [
-                { key: "all",       label: "Todas",       n: AlertCenter.count },
-                { key: "important", label: "Importantes", n: AlertCenter.importantCount }
-            ]
-
-            delegate: Rectangle {
-                property real jellyX: 1
-                property real jellyY: 1
-                id: chip
-                required property var modelData
-                readonly property bool active: AlertCenter.filter === modelData.key
-
-                implicitWidth: chipRow.implicitWidth + 20
-                implicitHeight: 26
-                radius: 13
-                color: active
-                    ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.18)
-                    : (chipMa.containsMouse ? Theme.bgCardHover : Theme.bgCard)
-                border.width: 1
-                border.color: Theme.borderCard
-                Behavior on color { ColorAnimation { duration: 140 } }
-                Behavior on border.color { ColorAnimation { duration: 140 } }
-
-                transform: Scale {
-                    origin.x: chip.width / 2
-                    origin.y: chip.height / 2
-                    xScale: chip.jellyX
-                    yScale: chip.jellyY
-                }
-
-                RowLayout {
-                    id: chipRow
-                    anchors.centerIn: parent
-                    spacing: 5
-
-                    Text {
-                        text: modelData.label
-                        color: active ? Theme.accent : Theme.fgDim
-                        font.family: Theme.font
-                        font.pixelSize: 10
-                        font.bold: true
-                    }
-                    Text {
-                        text: modelData.n
-                        color: active ? Theme.accent : Theme.fgMute
-                        font.family: Theme.font
-                        font.pixelSize: 9
-                        font.bold: true
-                    }
-                }
-
-                GummyMouseArea {
-                    id: chipMa
-                    anchors.fill: parent
-                    onClicked: AlertCenter.filter = modelData.key
-                }
-            }
-        }
 
         Item { Layout.fillWidth: true }
 
@@ -151,36 +86,6 @@ ColumnLayout {
             }
         }
 
-        // Cerrar
-        Rectangle {
-            property real jellyX: 1
-            property real jellyY: 1
-            id: closeBtn
-            width: 30; height: 30; radius: 10
-            color: closeMa.containsMouse
-                ? Theme.tintHover : "transparent"
-            Behavior on color { ColorAnimation { duration: 140 } }
-
-            transform: Scale {
-                origin.x: closeBtn.width / 2
-                origin.y: closeBtn.height / 2
-                xScale: closeBtn.jellyX
-                yScale: closeBtn.jellyY
-            }
-
-            Text {
-                anchors.centerIn: parent
-                text: "󰅖"
-                color: Theme.fgDim
-                font.family: Theme.font
-                font.pixelSize: 13
-            }
-            GummyMouseArea {
-                id: closeMa
-                anchors.fill: parent
-                onClicked: AlertCenter.hide()
-            }
-        }
     }
 
     // ── Lista de alertas ──
@@ -201,7 +106,7 @@ ColumnLayout {
         contentWidth: width
         clip: true
         boundsBehavior: Flickable.StopAtBounds
-        visible: panel.filteredAlerts.length > 0
+        visible: AlertCenter.count > 0
 
         Column {
             id: alertsCol
@@ -210,7 +115,7 @@ ColumnLayout {
 
             Repeater {
                 id: cards
-                model: panel.filteredAlerts
+                model: AlertCenter.alerts
 
                 delegate: Rectangle {
                     property real jellyX: 1
@@ -417,11 +322,12 @@ ColumnLayout {
     // ── Estado vacío ──
     Item {
         Layout.fillWidth: true
-        implicitHeight: 150
-        visible: panel.filteredAlerts.length === 0
+        implicitHeight: 85
+        visible: AlertCenter.count === 0
 
         ColumnLayout {
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: -6
             spacing: 6
 
             Text {
@@ -433,9 +339,7 @@ ColumnLayout {
             }
             Text {
                 Layout.alignment: Qt.AlignHCenter
-                text: AlertCenter.filter === "important"
-                    ? "Sin alertas importantes"
-                    : "Sin alertas por ahora"
+                text: "Sin alertas por ahora"
                 color: Theme.fg
                 font.family: Theme.font
                 font.pixelSize: 12

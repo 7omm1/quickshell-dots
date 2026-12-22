@@ -11,9 +11,6 @@ Singleton {
     // ═══ Estado del panel ═══
     readonly property bool open: UIState.barPanel === "alerts"
 
-    // "all" | "important"
-    property string filter: "all"
-
     // Id de la alerta con el detalle desplegado ("" = ninguna)
     property string expandedId: ""
 
@@ -27,16 +24,19 @@ Singleton {
     property var alerts: []
     property int unread: 0
 
-    property int _seq: 0
-
     readonly property int count: alerts.length
-    readonly property int importantCount: {
-        let n = 0
-        for (let i = 0; i < alerts.length; i++) {
-            if (alerts[i].severity === "critical") n++
+
+    PersistentList {
+        id: storage
+        filename: "notifications.json"
+        onLoaded: function(items) {
+            // Notifications can arrive while the history is being read.
+            root.alerts = root.alerts.concat(items).slice(0, 50)
+            root.unread = root.alerts.filter(a => !a.read).length
         }
-        return n
     }
+
+    onAlertsChanged: if (storage.ready) storage.save(alerts)
 
     // Detecta el origen de la notificación para poder retirarla sola cuando
     // la condición que la provocó se resuelva (p. ej. batería > 20 %).
@@ -113,7 +113,7 @@ Singleton {
         const appIcon = n.appIcon || ""
         const source = sourceFor(n)
         const item = {
-            id: "n" + (++_seq),
+            id: "n" + Date.now().toString(36) + Math.floor(Math.random() * 1e9).toString(36),
             severity: severity,
             source: source,
             icon: glyphFor(severity),
