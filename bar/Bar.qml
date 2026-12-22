@@ -1141,7 +1141,7 @@ Scope {
                                                 }
 
                                                 Rectangle {
-                                                    visible: groupActive && taskItem.progress === null
+                                                    visible: taskItem.groupActive && taskItem.progress === null
                                                     anchors.bottom: parent.bottom
                                                     anchors.horizontalCenter: parent.horizontalCenter
                                                     anchors.bottomMargin: 1
