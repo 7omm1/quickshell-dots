@@ -389,6 +389,29 @@ Scope {
                 return order.map(k => map[k])
             }
 
+            ListModel { id: taskGroupsModel }
+
+            function syncTaskGroups() {
+                const groups = win.groupedWindows
+                const keys = groups.map(group => String(group.appId).toLowerCase())
+                for (let i = taskGroupsModel.count - 1; i >= 0; i--) {
+                    if (keys.indexOf(taskGroupsModel.get(i).appKey) === -1)
+                        taskGroupsModel.remove(i)
+                }
+                for (let i = 0; i < keys.length; i++) {
+                    let current = -1
+                    for (let j = 0; j < taskGroupsModel.count; j++) {
+                        if (taskGroupsModel.get(j).appKey === keys[i]) {
+                            current = j
+                            break
+                        }
+                    }
+                    if (current === -1) taskGroupsModel.insert(i, { appKey: keys[i] })
+                    else if (current !== i) taskGroupsModel.move(current, i, 1)
+                }
+            }
+
+            onGroupedWindowsChanged: syncTaskGroups()
             color: "transparent"
 
             // ESC cierra el buscador aunque el foco esté en otro resultado.
@@ -423,7 +446,10 @@ Scope {
 
             // La ventana forma parte del grupo que conserva el foco con el
             // buscador abierto.
-            Component.onCompleted: UIState.addLauncherFocusWindow(win)
+            Component.onCompleted: {
+                syncTaskGroups()
+                UIState.addLauncherFocusWindow(win)
+            }
             Component.onDestruction: UIState.removeLauncherFocusWindow(win)
 
             // Abrir el buscador (clic, atajo o IPC) enfoca la caja de la barra.
@@ -883,9 +909,13 @@ Scope {
 
                             // Aplicaciones abiertas y bandeja del sistema en una sola píldora
                             Rectangle {
-                                visible: win.groupedWindows.length > 0 || SystemTray.items.values.length > 0
-                                implicitWidth: taskRow.implicitWidth + 16
+                                id: taskPill
+                                readonly property bool hasItems: trayList.contentWidth > 0 || taskList.contentWidth > 0
+                                implicitWidth: hasItems ? taskRow.implicitWidth + 16 : 0
                                 implicitHeight: 34
+                                opacity: hasItems ? 1 : 0
+                                Behavior on implicitWidth { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+                                Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
                                 radius: 17
                                 color: Theme.bgCard
                                 border.width: 1
@@ -893,249 +923,319 @@ Scope {
 
                                 RowLayout {
                                     id: taskRow
-                                    anchors.centerIn: parent
+                                    anchors.left: parent.left
+                                    anchors.leftMargin: 8
+                                    anchors.verticalCenter: parent.verticalCenter
                                     spacing: 6
 
-                                    Repeater {
+                                    ListView {
+                                        id: trayList
+                                        Layout.preferredWidth: Math.max(0, contentWidth - 6)
+                                        Layout.preferredHeight: 24
+                                        orientation: ListView.Horizontal
+                                        interactive: false
                                         model: SystemTray.items
-                                        Rectangle {
-                                            property real jellyX: 1
-                                            property real jellyY: 1
-                                            id: trayItem
+                                        add: Transition {
+                                            NumberAnimation { property: "width"; from: 0; duration: 360; easing.type: Easing.InOutCubic }
+                                            NumberAnimation { property: "opacity"; from: 0; duration: 360; easing.type: Easing.InOutCubic }
+                                            NumberAnimation { property: "scale"; from: 0.75; duration: 360; easing.type: Easing.InOutCubic }
+                                        }
+                                        remove: Transition {
+                                            NumberAnimation { property: "width"; to: 0; duration: 360; easing.type: Easing.InOutCubic }
+                                            NumberAnimation { property: "opacity"; to: 0; duration: 360; easing.type: Easing.InOutCubic }
+                                            NumberAnimation { property: "scale"; to: 0.75; duration: 360; easing.type: Easing.InOutCubic }
+                                        }
+                                        delegate: Item {
+                                            id: traySlot
                                             required property SystemTrayItem modelData
                                             required property int index
-
-                                            // Hide duplicates (same id as an earlier item) and iconless items
+                                            property string iconSource: ""
+                                            property string itemId: ""
+                                            readonly property bool shown: modelData && !isDuplicate && modelData.icon !== "" && !win.groupForTray(modelData)
+                                            Component.onCompleted: {
+                                                iconSource = modelData.icon
+                                                itemId = modelData.id
+                                            }
+                                            Connections {
+                                                target: traySlot.modelData
+                                                function onIconChanged() { traySlot.iconSource = traySlot.modelData.icon }
+                                            }
                                             readonly property bool isDuplicate: {
                                                 const items = SystemTray.items.values
-                                                for (let i = 0; i < index; i++) {
+                                                if (!modelData) return false
+                                                for (let i = 0; i < Math.min(index, items.length); i++) {
                                                     if (items[i].id === modelData.id) return true
                                                 }
                                                 return false
                                             }
+                                            width: shown ? 30 : 0
+                                            height: 24
+                                            opacity: shown ? 1 : 0
+                                            scale: shown ? 1 : 0.75
+                                            Behavior on width { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+                                            Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+                                            Behavior on scale { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
 
-                                            visible: !isDuplicate && modelData.icon !== "" && !win.groupForTray(modelData)
-                                            width: 24; height: 24; radius: 12
-                                            color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
+                                            Rectangle {
+                                                property real jellyX: 1
+                                                property real jellyY: 1
+                                                id: trayItem
+                                                readonly property SystemTrayItem modelData: traySlot.modelData
+                                                width: 24; height: 24; radius: 12
+                                                color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
 
-                                            TaskProgressIndicator {
-                                                anchors.bottom: parent.bottom
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                progress: taskProgress.lookup([modelData.id])
-                                            }
+                                                TaskProgressIndicator {
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    progress: taskProgress.lookup([traySlot.itemId])
+                                                }
 
-                                            transform: Scale {
-                                                origin.x: trayItem.width / 2
-                                                origin.y: trayItem.height / 2
-                                                xScale: trayItem.jellyX
-                                                yScale: trayItem.jellyY
-                                            }
+                                                transform: Scale {
+                                                    origin.x: trayItem.width / 2
+                                                    origin.y: trayItem.height / 2
+                                                    xScale: trayItem.jellyX
+                                                    yScale: trayItem.jellyY
+                                                }
 
-                                            Image {
-                                                anchors.centerIn: parent
-                                                width: 18; height: 18
-                                                sourceSize.width: 36; sourceSize.height: 36
-                                                source: modelData.icon
-                                                smooth: true
-                                            }
-                                            GummyMouseArea {
-                                                id: trayMa
-                                                anchors.fill: parent
-                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                                onClicked: (mouse) => {
-                                                    if (mouse.button === Qt.LeftButton) {
-                                                        if (modelData.onlyMenu && modelData.hasMenu)
+                                                Image {
+                                                    anchors.centerIn: parent
+                                                    width: 18; height: 18
+                                                    sourceSize.width: 36; sourceSize.height: 36
+                                                    source: traySlot.iconSource
+                                                    smooth: true
+                                                }
+                                                GummyMouseArea {
+                                                    id: trayMa
+                                                    anchors.fill: parent
+                                                    enabled: traySlot.modelData !== null
+                                                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                                    onClicked: (mouse) => {
+                                                        if (mouse.button === Qt.LeftButton) {
+                                                            if (modelData.onlyMenu && modelData.hasMenu)
+                                                                trayMenu.openFor(modelData.menu, trayItem)
+                                                            else
+                                                                modelData.activate()
+                                                        } else if (mouse.button === Qt.MiddleButton) {
+                                                            modelData.secondaryActivate()
+                                                        } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
                                                             trayMenu.openFor(modelData.menu, trayItem)
-                                                        else
-                                                            modelData.activate()
-                                                    } else if (mouse.button === Qt.MiddleButton) {
-                                                        modelData.secondaryActivate()
-                                                    } else if (mouse.button === Qt.RightButton && modelData.hasMenu) {
-                                                        trayMenu.openFor(modelData.menu, trayItem)
+                                                        }
                                                     }
                                                 }
                                             }
                                         }
                                     }
 
-                                    Repeater {
-                                        model: win.groupedWindows
-                                        Rectangle {
-                                            property real jellyX: 1
-                                            property real jellyY: 1
-                                            id: taskItem
-                                            required property var modelData
-                                            property var group: modelData
-                                            readonly property var tray: {
-                                                const item = win.trayForGroup(group)
-                                                const match = item ? win.groupForTray(item) : null
-                                                return match && match.appId === group.appId ? item : null
-                                            }
-                                            property bool groupActive: {
-                                                const a = Hyprland.activeToplevel
-                                                if (!a) return false
-                                                for (let i = 0; i < group.windows.length; i++)
-                                                    if (group.windows[i].address === a.address) return true
-                                                return false
-                                            }
+                                    ListView {
+                                        id: taskList
+                                        Layout.preferredWidth: Math.max(0, contentWidth - 6)
+                                        Layout.preferredHeight: 24
+                                        orientation: ListView.Horizontal
+                                        interactive: false
+                                        model: taskGroupsModel
+                                        add: Transition {
+                                            NumberAnimation { property: "width"; from: 0; duration: 360; easing.type: Easing.InOutCubic }
+                                            NumberAnimation { property: "opacity"; from: 0; duration: 360; easing.type: Easing.InOutCubic }
+                                            NumberAnimation { property: "scale"; from: 0.75; duration: 360; easing.type: Easing.InOutCubic }
+                                        }
+                                        remove: Transition {
+                                            NumberAnimation { property: "width"; to: 0; duration: 360; easing.type: Easing.InOutCubic }
+                                            NumberAnimation { property: "opacity"; to: 0; duration: 360; easing.type: Easing.InOutCubic }
+                                            NumberAnimation { property: "scale"; to: 0.75; duration: 360; easing.type: Easing.InOutCubic }
+                                        }
+                                        delegate: Item {
+                                            id: taskSlot
+                                            required property string appKey
+                                            property var group: null
 
-                                            readonly property string iconName: {
-                                                const names = [group.appId, String(group.appId).toLowerCase()]
-                                                for (let i = 0; i < names.length; i++) {
-                                                    if (names[i] && Quickshell.hasThemeIcon(names[i]))
-                                                        return names[i]
-                                                }
-                                                return ""
+                                            function refreshGroup() {
+                                                const match = win.groupedWindows.find(group => String(group.appId).toLowerCase() === appKey)
+                                                if (match) taskSlot.group = match
                                             }
 
-                                            width: 24; height: 24; radius: 12
-                                            color: taskMa.containsMouse
-                                                ? Theme.bgCardHover
-                                                : "transparent"
-
-                                            readonly property var progress: {
-                                                const ids = [group.appId]
-                                                for (let i = 0; i < group.windows.length; i++) {
-                                                    const ipc = group.windows[i].lastIpcObject
-                                                    if (ipc) ids.push(ipc.class, ipc.initialClass)
-                                                }
-                                                if (tray) ids.push(tray.id)
-                                                return taskProgress.lookup(ids)
+                                            Component.onCompleted: refreshGroup()
+                                            Connections {
+                                                target: win
+                                                function onGroupedWindowsChanged() { taskSlot.refreshGroup() }
                                             }
-
-                                            TaskProgressIndicator {
-                                                anchors.bottom: parent.bottom
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                progress: taskItem.progress
-                                            }
-
-                                            transform: Scale {
-                                                origin.x: taskItem.width / 2
-                                                origin.y: taskItem.height / 2
-                                                xScale: taskItem.jellyX
-                                                yScale: taskItem.jellyY
-                                            }
-
-                                            Behavior on color { ColorAnimation { duration: 150 } }
-
-                                            Image {
-                                                visible: taskItem.iconName !== ""
-                                                anchors.centerIn: parent
-                                                width: 18; height: 18
-                                                sourceSize.width: 36; sourceSize.height: 36
-                                                source: taskItem.iconName !== ""
-                                                    ? Quickshell.iconPath(taskItem.iconName)
-                                                    : ""
-                                                smooth: true
-                                            }
-
-                                            // Fallback cuando la app no tiene icono en el tema:
-                                            // muestra su inicial en vez del cuadradito rosa/negro.
-                                            Text {
-                                                visible: taskItem.iconName === ""
-                                                anchors.centerIn: parent
-                                                text: String(group.appId).replace(/^@/, "").charAt(0).toUpperCase() || "?"
-                                                color: Theme.fgDim
-                                                font.family: Theme.font
-                                                font.pixelSize: 10
-                                                font.bold: true
-                                            }
-
+                                            width: 30
+                                            height: 24
                                             Rectangle {
-                                                visible: groupActive && taskItem.progress === null
-                                                anchors.bottom: parent.bottom
-                                                anchors.horizontalCenter: parent.horizontalCenter
-                                                anchors.bottomMargin: 1
-                                                width: 4; height: 4; radius: 2
-                                                color: Theme.accent
-                                            }
+                                                property real jellyX: 1
+                                                property real jellyY: 1
+                                                id: taskItem
+                                                property var group: taskSlot.group || ({ appId: "", windows: [] })
+                                                readonly property var tray: {
+                                                    const item = win.trayForGroup(group)
+                                                    const match = item ? win.groupForTray(item) : null
+                                                    return match && match.appId === group.appId ? item : null
+                                                }
+                                                property bool groupActive: {
+                                                    const a = Hyprland.activeToplevel
+                                                    if (!a) return false
+                                                    for (let i = 0; i < group.windows.length; i++)
+                                                        if (group.windows[i].address === a.address) return true
+                                                    return false
+                                                }
 
-                                            Rectangle {
-                                                id: taskBadge
-                                                visible: group.windows.length > 1
-                                                anchors.top: parent.top
-                                                anchors.right: parent.right
-                                                anchors.topMargin: -3
-                                                anchors.rightMargin: -3
-                                                width: Math.max(14, badgeLabel.implicitWidth + 6)
-                                                height: 14
-                                                radius: 7
-                                                color: Theme.accent
-                                                border.width: 0
+                                                readonly property string iconName: {
+                                                    const names = [group.appId, String(group.appId).toLowerCase()]
+                                                    for (let i = 0; i < names.length; i++) {
+                                                        if (names[i] && Quickshell.hasThemeIcon(names[i]))
+                                                            return names[i]
+                                                    }
+                                                    return ""
+                                                }
 
-                                                Text {
-                                                    id: badgeLabel
+                                                width: 24; height: 24; radius: 12
+                                                color: taskMa.containsMouse
+                                                    ? Theme.bgCardHover
+                                                    : "transparent"
+
+                                                readonly property var progress: {
+                                                    const ids = [group.appId]
+                                                    for (let i = 0; i < group.windows.length; i++) {
+                                                        const ipc = group.windows[i].lastIpcObject
+                                                        if (ipc) ids.push(ipc.class, ipc.initialClass)
+                                                    }
+                                                    if (tray) ids.push(tray.id)
+                                                    return taskProgress.lookup(ids)
+                                                }
+
+                                                TaskProgressIndicator {
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    progress: taskItem.progress
+                                                }
+
+                                                transform: Scale {
+                                                    origin.x: taskItem.width / 2
+                                                    origin.y: taskItem.height / 2
+                                                    xScale: taskItem.jellyX
+                                                    yScale: taskItem.jellyY
+                                                }
+
+                                                Behavior on color { ColorAnimation { duration: 150 } }
+
+                                                Image {
+                                                    visible: taskItem.iconName !== ""
                                                     anchors.centerIn: parent
-                                                    text: group.windows.length
-                                                    color: Theme.onAccent
+                                                    width: 18; height: 18
+                                                    sourceSize.width: 36; sourceSize.height: 36
+                                                    source: taskItem.iconName !== ""
+                                                        ? Quickshell.iconPath(taskItem.iconName)
+                                                        : ""
+                                                    smooth: true
+                                                }
+
+                                                // Fallback cuando la app no tiene icono en el tema:
+                                                // muestra su inicial en vez del cuadradito rosa/negro.
+                                                Text {
+                                                    visible: taskItem.iconName === ""
+                                                    anchors.centerIn: parent
+                                                    text: String(group.appId).replace(/^@/, "").charAt(0).toUpperCase() || "?"
+                                                    color: Theme.fgDim
                                                     font.family: Theme.font
-                                                    font.pixelSize: 8
+                                                    font.pixelSize: 10
                                                     font.bold: true
                                                 }
-                                            }
 
-                                            GummyMouseArea {
-                                                id: taskMa
-                                                anchors.fill: parent
-                                                acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-                                                property real startX: 0
-                                                property real startY: 0
-                                                property bool didDrag: false
-                                                onPressed: (mouse) => {
-                                                    startX = mouse.x
-                                                    startY = mouse.y
-                                                    didDrag = false
+                                                Rectangle {
+                                                    visible: groupActive && taskItem.progress === null
+                                                    anchors.bottom: parent.bottom
+                                                    anchors.horizontalCenter: parent.horizontalCenter
+                                                    anchors.bottomMargin: 1
+                                                    width: 4; height: 4; radius: 2
+                                                    color: Theme.accent
                                                 }
-                                                onPositionChanged: (mouse) => {
-                                                    if (!(pressedButtons & Qt.LeftButton)) return
-                                                    if (group.windows.length > 1) return
-                                                    if (!didDrag && Math.hypot(mouse.x - startX, mouse.y - startY) >= 6) {
-                                                        const target = win.recentWindow(group)
-                                                        if (!target) return
-                                                        didDrag = true
-                                                        win.dragAddress = win.windowAddress(target)
-                                                        win.dragIcon = taskItem.iconName ? Quickshell.iconPath(taskItem.iconName) : ""
-                                                        win.dragLabel = String(group.appId).charAt(0).toUpperCase()
-                                                        win.draggingTask = true
-                                                        Hyprland.refreshToplevels()
+
+                                                Rectangle {
+                                                    id: taskBadge
+                                                    visible: taskItem.group && taskItem.group.windows.length > 1
+                                                    anchors.top: parent.top
+                                                    anchors.right: parent.right
+                                                    anchors.topMargin: -3
+                                                    anchors.rightMargin: -3
+                                                    width: Math.max(14, badgeLabel.implicitWidth + 6)
+                                                    height: 14
+                                                    radius: 7
+                                                    color: Theme.accent
+                                                    border.width: 0
+
+                                                    Text {
+                                                        id: badgeLabel
+                                                        anchors.centerIn: parent
+                                                        text: taskItem.group ? taskItem.group.windows.length : ""
+                                                        color: Theme.onAccent
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 8
+                                                        font.bold: true
                                                     }
-                                                    if (didDrag) win.updateTaskDrag(taskMa.mapToItem(barContent, mouse.x, mouse.y))
                                                 }
-                                                onReleased: (mouse) => {
-                                                    if (!didDrag) return
-                                                    win.updateTaskDrag(taskMa.mapToItem(barContent, mouse.x, mouse.y))
-                                                    win.finishTaskDrag(Qt.point(win.screen.x + win.margins.left + win.dragX,
-                                                                                win.screen.y + win.margins.top + win.dragY))
-                                                }
-                                                onCanceled: {
-                                                    win.draggingTask = false
-                                                    win.dragWorkspace = -1
-                                                }
-                                                onClicked: (mouse) => {
-                                                    if (didDrag) return
-                                                    if (mouse.button === Qt.RightButton) {
-                                                        trayMenu.openFor(taskItem.tray && taskItem.tray.hasMenu
-                                                            ? taskItem.tray.menu : null, taskItem, group)
-                                                        return
+
+                                                GummyMouseArea {
+                                                    id: taskMa
+                                                    anchors.fill: parent
+                                                    acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                                    property real startX: 0
+                                                    property real startY: 0
+                                                    property bool didDrag: false
+                                                    onPressed: (mouse) => {
+                                                        startX = mouse.x
+                                                        startY = mouse.y
+                                                        didDrag = false
                                                     }
-                                                    if (mouse.button === Qt.MiddleButton) {
-                                                        if (taskItem.tray) taskItem.tray.secondaryActivate()
-                                                        return
-                                                    }
-                                                    if (group.windows.length > 1) {
-                                                        if (windowPicker.opened && windowPicker.sourceItem === taskItem) {
-                                                            windowPicker.opened = false
-                                                        } else {
-                                                            trayMenu.closeAll()
-                                                            windowPicker.group = group
-                                                            windowPicker.sourceItem = taskItem
-                                                            windowPicker.iconSource = taskItem.iconName ? Quickshell.iconPath(taskItem.iconName) : ""
-                                                            windowPicker.opened = true
+                                                    onPositionChanged: (mouse) => {
+                                                        if (!(pressedButtons & Qt.LeftButton)) return
+                                                        if (group.windows.length > 1) return
+                                                        if (!didDrag && Math.hypot(mouse.x - startX, mouse.y - startY) >= 6) {
+                                                            const target = win.recentWindow(group)
+                                                            if (!target) return
+                                                            didDrag = true
+                                                            win.dragAddress = win.windowAddress(target)
+                                                            win.dragIcon = taskItem.iconName ? Quickshell.iconPath(taskItem.iconName) : ""
+                                                            win.dragLabel = String(group.appId).charAt(0).toUpperCase()
+                                                            win.draggingTask = true
+                                                            Hyprland.refreshToplevels()
                                                         }
-                                                        return
+                                                        if (didDrag) win.updateTaskDrag(taskMa.mapToItem(barContent, mouse.x, mouse.y))
                                                     }
-                                                    const best = win.recentWindow(group)
-                                                    if (best && best.wayland) best.wayland.activate()
+                                                    onReleased: (mouse) => {
+                                                        if (!didDrag) return
+                                                        win.updateTaskDrag(taskMa.mapToItem(barContent, mouse.x, mouse.y))
+                                                        win.finishTaskDrag(Qt.point(win.screen.x + win.margins.left + win.dragX,
+                                                                                    win.screen.y + win.margins.top + win.dragY))
+                                                    }
+                                                    onCanceled: {
+                                                        win.draggingTask = false
+                                                        win.dragWorkspace = -1
+                                                    }
+                                                    onClicked: (mouse) => {
+                                                        if (didDrag) return
+                                                        if (mouse.button === Qt.RightButton) {
+                                                            trayMenu.openFor(taskItem.tray && taskItem.tray.hasMenu
+                                                                ? taskItem.tray.menu : null, taskItem, group)
+                                                            return
+                                                        }
+                                                        if (mouse.button === Qt.MiddleButton) {
+                                                            if (taskItem.tray) taskItem.tray.secondaryActivate()
+                                                            return
+                                                        }
+                                                        if (group.windows.length > 1) {
+                                                            if (windowPicker.opened && windowPicker.sourceItem === taskItem) {
+                                                                windowPicker.opened = false
+                                                            } else {
+                                                                trayMenu.closeAll()
+                                                                windowPicker.group = group
+                                                                windowPicker.sourceItem = taskItem
+                                                                windowPicker.iconSource = taskItem.iconName ? Quickshell.iconPath(taskItem.iconName) : ""
+                                                                windowPicker.opened = true
+                                                            }
+                                                            return
+                                                        }
+                                                        const best = win.recentWindow(group)
+                                                        if (best && best.wayland) best.wayland.activate()
+                                                    }
                                                 }
                                             }
                                         }
