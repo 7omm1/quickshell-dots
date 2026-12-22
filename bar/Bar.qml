@@ -50,12 +50,12 @@ Scope {
             function moveDraggedWindow(workspace, targetAddress) {
                 const selector = 'window = "address:' + dragAddress + '"'
                 // Una única evaluación conserva el orden de las operaciones.
-                // Al soltar sobre otra ventana, separar primero la ventana
-                // del árbol permite insertarla de nuevo junto al objetivo.
+                // Separar la ventana del árbol anterior y volver a insertarla
+                // en el destino hace que dwindle recalcule su tamaño.
                 let commands = 'hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset", ' + selector + ' }))\n'
                     + 'hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", ' + selector + ' }))\n'
-                if (targetAddress)
-                    commands += 'hl.dispatch(hl.dsp.window.float({ action = "set", ' + selector + ' }))\n'
+                commands += 'hl.dispatch(hl.dsp.window.pseudo({ action = "unset", ' + selector + ' }))\n'
+                    + 'hl.dispatch(hl.dsp.window.float({ action = "set", ' + selector + ' }))\n'
                 commands += 'hl.dispatch(hl.dsp.window.move({ workspace = ' + workspace + ', follow = false, ' + selector + ' }))\n'
                 if (targetAddress)
                     commands += 'hl.dispatch(hl.dsp.focus({ window = "address:' + targetAddress + '" }))\n'
@@ -175,28 +175,53 @@ Scope {
                 }
             }
 
-            PopupWindow {
+            PanelWindow {
                 id: windowPicker
                 property var group: null
                 property Item sourceItem: null
                 property string iconSource: ""
-                visible: false
+                property bool opened: false
+                readonly property real panelWidth: Math.min(520, Math.max(160, pickerRow.implicitWidth + 28), width - 64)
+                readonly property real sourceCenter: sourceItem
+                    ? sourceItem.mapToItem(barContent, sourceItem.width / 2, 0).x + win.margins.left
+                    : width / 2
+                screen: win.screen
+                visible: opened || pickerFrame.progress > 0
                 color: "transparent"
-                implicitWidth: Math.min(520, Math.max(160, pickerRow.implicitWidth + 16))
-                implicitHeight: 116
-                anchor.item: sourceItem
-                anchor.edges: Edges.Bottom | Edges.Left
-                anchor.gravity: Edges.Bottom | Edges.Right
-                anchor.adjustment: PopupAdjustment.Slide | PopupAdjustment.Flip
+                anchors.top: true; anchors.left: true; anchors.right: true
+                margins.top: 60
+                implicitHeight: 132
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.namespace: "qs-window-picker"
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                mask: Region { item: pickerFrame }
 
-                Rectangle {
-                    anchors.fill: parent
-                    radius: 10
-                    color: Theme.bgShell
-                    border.color: Theme.borderCard
-                    Flickable {
+                Item {
+                    id: pickerFrame
+                    property real progress: 0
+                    readonly property real centerX: Math.max(32 + windowPicker.panelWidth / 2,
+                        Math.min(windowPicker.width - 32 - windowPicker.panelWidth / 2, windowPicker.sourceCenter))
+                    x: centerX - width / 2
+                    width: windowPicker.panelWidth * (0.55 + 0.45 * progress)
+                    height: 132 * progress
+
+                    DropReveal { target: pickerFrame; open: windowPicker.opened; openMs: 320; closeMs: 220 }
+                    ConcaveCorner { x: -r; r: Math.min(22 * pickerFrame.progress, pickerFrame.height); color: Theme.bgShell }
+                    ConcaveCorner { x: pickerFrame.width; mirror: true; r: Math.min(22 * pickerFrame.progress, pickerFrame.height); color: Theme.bgShell }
+                    Rectangle {
                         anchors.fill: parent
-                        anchors.margins: 8
+                        color: Theme.bgShell
+                        bottomLeftRadius: 22 * pickerFrame.progress
+                        bottomRightRadius: bottomLeftRadius
+                    }
+                    Flickable {
+                        x: 14
+                        y: 14
+                        width: Math.max(0, parent.width - 28)
+                        height: Math.max(0, parent.height - 28)
+                        opacity: Math.max(0, (pickerFrame.progress - 0.3) / 0.7)
+                        enabled: windowPicker.opened
                         contentWidth: pickerRow.implicitWidth
                         contentHeight: height
                         clip: true
@@ -242,6 +267,11 @@ Scope {
                                         property real startX: 0
                                         property real startY: 0
                                         property bool didDrag: false
+                                        function barPoint(mouse) {
+                                            const p = cardMouse.mapToItem(pickerFrame, mouse.x, mouse.y)
+                                            return Qt.point(pickerFrame.x + p.x - win.margins.left,
+                                                            windowPicker.margins.top + p.y - win.margins.top)
+                                        }
                                         onPressed: (mouse) => { startX = mouse.x; startY = mouse.y; didDrag = false }
                                         onPositionChanged: (mouse) => {
                                             if (!pressed) return
@@ -253,20 +283,20 @@ Scope {
                                                 win.draggingTask = true
                                                 Hyprland.refreshToplevels()
                                             }
-                                            if (didDrag) win.updateTaskDrag(barContent.mapFromGlobal(cardMouse.mapToGlobal(mouse.x, mouse.y)))
+                                            if (didDrag) win.updateTaskDrag(barPoint(mouse))
                                         }
                                         onReleased: (mouse) => {
                                             if (!didDrag) return
-                                            win.updateTaskDrag(barContent.mapFromGlobal(cardMouse.mapToGlobal(mouse.x, mouse.y)))
+                                            win.updateTaskDrag(barPoint(mouse))
                                             win.finishTaskDrag(Qt.point(win.screen.x + win.margins.left + win.dragX,
                                                                         win.screen.y + win.margins.top + win.dragY))
-                                            windowPicker.visible = false
+                                            windowPicker.opened = false
                                         }
                                         onCanceled: { win.draggingTask = false; win.dragWorkspace = -1 }
                                         onClicked: {
                                             if (didDrag) return
                                             if (card.modelData.wayland) card.modelData.wayland.activate()
-                                            windowPicker.visible = false
+                                            windowPicker.opened = false
                                         }
                                     }
                                 }
@@ -316,7 +346,7 @@ Scope {
             // Captura los clics en el escritorio mientras el menú está abierto.
             PanelWindow {
                 screen: win.screen
-                visible: trayMenu.visible || windowPicker.visible
+                visible: trayMenu.visible || windowPicker.opened
                 color: "transparent"
                 WlrLayershell.namespace: "qs-tray-catcher"
                 WlrLayershell.layer: WlrLayer.Top
@@ -325,7 +355,7 @@ Scope {
                 anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
                 MouseArea {
                     anchors.fill: parent
-                    onPressed: { trayMenu.closeAll(); windowPicker.visible = false }
+                    onPressed: { trayMenu.closeAll(); windowPicker.opened = false }
                 }
             }
 
@@ -1069,14 +1099,14 @@ Scope {
                                                         return
                                                     }
                                                     if (group.windows.length > 1) {
-                                                        if (windowPicker.visible && windowPicker.sourceItem === taskItem) {
-                                                            windowPicker.visible = false
+                                                        if (windowPicker.opened && windowPicker.sourceItem === taskItem) {
+                                                            windowPicker.opened = false
                                                         } else {
                                                             trayMenu.closeAll()
                                                             windowPicker.group = group
                                                             windowPicker.sourceItem = taskItem
                                                             windowPicker.iconSource = taskItem.iconName ? Quickshell.iconPath(taskItem.iconName) : ""
-                                                            windowPicker.visible = true
+                                                            windowPicker.opened = true
                                                         }
                                                         return
                                                     }
