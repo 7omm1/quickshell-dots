@@ -6,7 +6,7 @@ import QtQuick
 // Calendar reminders: JSON persistence, recurrence expansion and
 // one-shot alarm notifications. Items are { id, title, note,
 // date ("yyyy-mm-dd"), time ("HH:mm"|""), allday, alarm,
-// repeat ("none"|"daily"|"weekly"|"monthly"|"yearly"), color (palette key) }.
+// repeat ("none"|"daily"|"weekly"|"monthly"|"yearly"), repeatInterval, color (palette key) }.
 Singleton {
     id: root
 
@@ -107,11 +107,17 @@ Singleton {
         const q = parseKey(ds)
         if (q.getTime() < start.getTime()) return false
         if (sameDay(start, q)) return true
+        const interval = Math.max(1, Math.floor(Number(ev.repeatInterval) || 1))
+        // Calendar-day arithmetic in UTC avoids daylight-saving time shifts.
+        const days = Math.round((Date.UTC(q.getFullYear(), q.getMonth(), q.getDate())
+                               - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000)
+        const months = (q.getFullYear() - start.getFullYear()) * 12 + q.getMonth() - start.getMonth()
         switch (ev.repeat) {
-        case "daily":   return true
-        case "weekly":  return q.getDay() === start.getDay()
-        case "monthly": return q.getDate() === start.getDate()
+        case "daily":   return days % interval === 0
+        case "weekly":  return days % (interval * 7) === 0
+        case "monthly": return q.getDate() === start.getDate() && months % interval === 0
         case "yearly":  return q.getMonth() === start.getMonth() && q.getDate() === start.getDate()
+                                && (q.getFullYear() - start.getFullYear()) % interval === 0
         default:        return false
         }
     }
@@ -170,6 +176,7 @@ Singleton {
             allday: !!ev.allday,
             alarm: !!ev.alarm,
             repeat: ev.repeat || "none",
+            repeatInterval: Math.max(1, Math.floor(Number(ev.repeatInterval) || 1)),
             color: ev.color || "accent"
         })
         root.items = copy

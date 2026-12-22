@@ -24,6 +24,7 @@ Item {
     property bool alldayV: false
     property bool alarmV: true
     property string repeatV: "none"
+    property int repeatIntervalV: 1
     property string colorV: "accent"
 
     readonly property string timeStr: root.pad(hourV) + ":" + root.pad(minuteV)
@@ -34,12 +35,13 @@ Item {
         minuteV = total % 60
     }
 
-    function repeatLabel(r) {
+    function repeatLabel(r, interval) {
+        const n = Math.max(1, Number(interval) || 1)
         switch (r) {
-        case "daily":   return "Diario"
-        case "weekly":  return "Semanal"
-        case "monthly": return "Mensual"
-        case "yearly":  return "Anual"
+        case "daily":   return n === 1 ? "Cada día" : "Cada " + n + " días"
+        case "weekly":  return n === 1 ? "Cada semana" : "Cada " + n + " semanas"
+        case "monthly": return n === 1 ? "Cada mes" : "Cada " + n + " meses"
+        case "yearly":  return n === 1 ? "Cada año" : "Cada " + n + " años"
         default:        return ""
         }
     }
@@ -53,6 +55,8 @@ Item {
         root.alldayV = ev ? !!ev.allday : false
         root.alarmV  = ev ? !!ev.alarm : true
         root.repeatV = ev ? (ev.repeat || "none") : "none"
+        root.repeatIntervalV = ev ? Math.max(1, Math.floor(Number(ev.repeatInterval) || 1)) : 1
+        repeatIntervalInput.text = String(root.repeatIntervalV)
         root.colorV  = ev ? (ev.color || "accent") : "accent"
         let h = 9, m = 0
         if (ev && !ev.allday && ev.time) {
@@ -76,6 +80,7 @@ Item {
             allday: root.alldayV,
             alarm: root.alarmV,
             repeat: root.repeatV,
+            repeatInterval: root.repeatIntervalV,
             color: root.colorV
         }
         if (root.editingId !== "") {
@@ -343,7 +348,7 @@ Item {
 
                                     Text {
                                         text: (modelData.allday ? "Todo el día" : "󰥔 " + (modelData.time || ""))
-                                              + (root.repeatLabel(modelData.repeat) !== "" ? "  ·  " + root.repeatLabel(modelData.repeat) : "")
+                                              + (root.repeatLabel(modelData.repeat, modelData.repeatInterval) !== "" ? "  ·  " + root.repeatLabel(modelData.repeat, modelData.repeatInterval) : "")
                                               + (modelData.note !== "" ? "  ·  󰯦" : "")
                                         color: modelData.allday ? Theme.fgMute : Theme.fgDim
                                         font.family: Theme.font
@@ -550,22 +555,11 @@ Item {
                         }
                     }
 
-                    Text {
-                        Layout.fillWidth: true
-                        text: !root.alarmV ? "Sin aviso ni sonido" : root.alldayV ? "La alarma sonará a las 09:00" : "La alarma sonará a la hora indicada"
-                        color: Theme.fgDim
-                        font.family: Theme.font
-                        font.pixelSize: Theme.fontXs
-                        wrapMode: Text.WordWrap
-                    }
-
                     // Time
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 6
                         visible: !root.alldayV
-
-                        Text { text: "HORA"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: Theme.fontXs; font.bold: true }
 
                         RowLayout {
                             Layout.fillWidth: true
@@ -659,14 +653,63 @@ Item {
                     ColumnLayout {
                         Layout.fillWidth: true
                         spacing: 6
-                        Text { text: "REPETIR"; color: Theme.fgMute; font.family: Theme.font; font.pixelSize: Theme.fontXs; font.bold: true }
+                        SwToggle {
+                            Layout.fillWidth: true
+                            label: "Repetir"
+                            checked: root.repeatV !== "none"
+                            onActivated: root.repeatV = checked ? "none" : "daily"
+                        }
+
+                        RowLayout {
+                            Layout.fillWidth: true
+                            visible: root.repeatV !== "none"
+                            spacing: 8
+                            Text { text: "Cada"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSm }
+                            Rectangle {
+                                Layout.preferredWidth: 52
+                                implicitHeight: 30
+                                radius: 7
+                                color: Theme.bgInput
+                                border.width: 1
+                                border.color: repeatIntervalInput.activeFocus ? Theme.borderFocus : Theme.borderCard
+                                TextInput {
+                                    id: repeatIntervalInput
+                                    anchors.fill: parent
+                                    anchors.margins: 5
+                                    text: "1"
+                                    horizontalAlignment: TextInput.AlignHCenter
+                                    verticalAlignment: TextInput.AlignVCenter
+                                    color: Theme.fg
+                                    font.family: Theme.font
+                                    font.pixelSize: Theme.fontSm
+                                    selectByMouse: true
+                                    maximumLength: 3
+                                    inputMethodHints: Qt.ImhDigitsOnly
+                                    validator: IntValidator { bottom: 1; top: 999 }
+                                    onTextEdited: if (acceptableInput) root.repeatIntervalV = parseInt(text, 10)
+                                    onActiveFocusChanged: {
+                                        if (!activeFocus) text = String(root.repeatIntervalV)
+                                        else Qt.callLater(function() { if (repeatIntervalInput.activeFocus) repeatIntervalInput.selectAll() })
+                                    }
+                                }
+                            }
+                            Text {
+                                Layout.fillWidth: true
+                                text: root.repeatV === "daily" ? (root.repeatIntervalV === 1 ? "día" : "días")
+                                    : root.repeatV === "weekly" ? (root.repeatIntervalV === 1 ? "semana" : "semanas")
+                                    : root.repeatV === "monthly" ? (root.repeatIntervalV === 1 ? "mes" : "meses")
+                                    : (root.repeatIntervalV === 1 ? "año" : "años")
+                                color: Theme.fgDim; font.family: Theme.font; font.pixelSize: Theme.fontSm
+                            }
+                        }
 
                         Flow {
                             Layout.fillWidth: true
                             spacing: 6
+                            visible: root.repeatV !== "none"
 
                             Repeater {
-                                model: [["none", "Nunca"], ["daily", "Diario"], ["weekly", "Semanal"], ["monthly", "Mensual"], ["yearly", "Anual"]]
+                                model: [["daily", "Día"], ["weekly", "Semana"], ["monthly", "Mes"], ["yearly", "Año"]]
 
                                 Rectangle {
                                     width: repTxt.implicitWidth + 18
