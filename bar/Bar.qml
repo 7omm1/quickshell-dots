@@ -19,6 +19,93 @@ Scope {
             screen: modelData
 
             property var focusOrder: ({})
+            property bool draggingTask: false
+            property string dragAddress: ""
+            property string dragIcon: ""
+            property string dragLabel: ""
+            property real dragX: 0
+            property real dragY: 0
+            property int dragWorkspace: -1
+
+            function windowAddress(toplevel) {
+                const address = String(toplevel.address || "").replace(/^0x/i, "")
+                return /^[0-9a-fA-F]+$/.test(address) ? "0x" + address : ""
+            }
+
+            function updateTaskDrag(point) {
+                dragX = point.x
+                dragY = point.y
+                dragWorkspace = -1
+                for (let i = 0; i < wsRep.count; i++) {
+                    const slot = wsRep.itemAt(i)
+                    if (!slot) continue
+                    const p = slot.mapFromItem(barContent, point.x, point.y)
+                    if (p.x >= 0 && p.x <= slot.width && p.y >= 0 && p.y <= slot.height) {
+                        dragWorkspace = slot.wsId
+                        break
+                    }
+                }
+            }
+
+            function moveDraggedWindow(workspace, targetAddress) {
+                const selector = 'window = "address:' + dragAddress + '"'
+                // Una única evaluación conserva el orden de las operaciones.
+                // Al soltar sobre otra ventana, separar primero la ventana
+                // del árbol permite insertarla de nuevo junto al objetivo.
+                let commands = 'hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset", ' + selector + ' }))\n'
+                    + 'hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", ' + selector + ' }))\n'
+                if (targetAddress)
+                    commands += 'hl.dispatch(hl.dsp.window.float({ action = "set", ' + selector + ' }))\n'
+                commands += 'hl.dispatch(hl.dsp.window.move({ workspace = ' + workspace + ', follow = false, ' + selector + ' }))\n'
+                if (targetAddress)
+                    commands += 'hl.dispatch(hl.dsp.focus({ window = "address:' + targetAddress + '" }))\n'
+                commands += 'hl.dispatch(hl.dsp.window.float({ action = "unset", ' + selector + ' }))'
+                Quickshell.execDetached(["hyprctl", "eval", commands])
+            }
+
+            function finishTaskDrag(globalPoint) {
+                if (!/^0x[0-9a-fA-F]+$/.test(dragAddress)) {
+                    draggingTask = false
+                    dragWorkspace = -1
+                    return
+                }
+                if (dragWorkspace > 0) {
+                    moveDraggedWindow(dragWorkspace, "")
+                } else if (globalPoint) {
+                    // En dwindle, una ventana que llega al espacio se inserta
+                    // junto a la ventana enfocada. Sacarla primero también
+                    // permite recolocarla dentro del mismo espacio.
+                    const windows = Hyprland.toplevels.values
+                    let target = null
+                    let source = null
+                    for (let i = 0; i < windows.length; i++) {
+                        const t = windows[i]
+                        const ipc = t.lastIpcObject
+                        if (windowAddress(t) === dragAddress) { source = t; continue }
+                        if (!ipc || !ipc.at || !ipc.size || ipc.floating || !ipc.workspace
+                            || ipc.workspace.id !== Hyprland.focusedWorkspace?.id) continue
+                        if (globalPoint.x >= ipc.at[0] && globalPoint.x < ipc.at[0] + ipc.size[0]
+                            && globalPoint.y >= ipc.at[1] && globalPoint.y < ipc.at[1] + ipc.size[1]) target = t
+                    }
+                    if (source && target && windowAddress(target)) {
+                        const workspace = target.lastIpcObject.workspace.id
+                        moveDraggedWindow(workspace, windowAddress(target))
+                    }
+                }
+                draggingTask = false
+                dragWorkspace = -1
+            }
+
+            function recentWindow(group) {
+                let best = null
+                let bestTime = -1
+                for (let i = 0; i < group.windows.length; i++) {
+                    const t = group.windows[i]
+                    const time = focusOrder[t.address] || 0
+                    if (time > bestTime) { best = t; bestTime = time }
+                }
+                return best
+            }
 
             // El workspace enfocado usa el único acento de la paleta, igual
             // que el resto de indicadores del shell.
@@ -47,6 +134,146 @@ Scope {
             // Context menu for tray icons
             TrayMenu {
                 id: trayMenu
+            }
+
+            // Superficie sin entrada: deja que el gesto original conserve el
+            // ratón mientras la miniatura puede salir de la barra.
+            PanelWindow {
+                screen: win.screen
+                visible: win.draggingTask
+                color: "transparent"
+                anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
+                exclusionMode: ExclusionMode.Ignore
+                WlrLayershell.namespace: "qs-task-drag-preview"
+                WlrLayershell.layer: WlrLayer.Overlay
+                WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+                mask: Region { x: 0; y: 0; width: 0; height: 0 }
+
+                Rectangle {
+                    width: 90; height: 58; radius: 8
+                    // dragX/Y son coordenadas dentro de la barra, cuyos
+                    // márgenes respecto al monitor son de 10 píxeles.
+                    x: win.dragX + win.margins.left - width / 2
+                    y: win.dragY + win.margins.top - height / 2
+                    opacity: 0.82
+                    color: Theme.bgCard
+                    border.color: Theme.accent
+                    Image {
+                        anchors.centerIn: parent
+                        width: 24; height: 24
+                        source: win.dragIcon
+                        visible: source !== ""
+                        smooth: true
+                    }
+                    Text {
+                        anchors.centerIn: parent
+                        visible: win.dragIcon === ""
+                        text: win.dragLabel
+                        color: Theme.fg
+                        font.bold: true
+                    }
+                }
+            }
+
+            PopupWindow {
+                id: windowPicker
+                property var group: null
+                property Item sourceItem: null
+                property string iconSource: ""
+                visible: false
+                color: "transparent"
+                implicitWidth: Math.min(520, Math.max(160, pickerRow.implicitWidth + 16))
+                implicitHeight: 116
+                anchor.item: sourceItem
+                anchor.edges: Edges.Bottom | Edges.Left
+                anchor.gravity: Edges.Bottom | Edges.Right
+                anchor.adjustment: PopupAdjustment.Slide | PopupAdjustment.Flip
+
+                Rectangle {
+                    anchors.fill: parent
+                    radius: 10
+                    color: Theme.bgShell
+                    border.color: Theme.borderCard
+                    Flickable {
+                        anchors.fill: parent
+                        anchors.margins: 8
+                        contentWidth: pickerRow.implicitWidth
+                        contentHeight: height
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
+                        interactive: contentWidth > width && !win.draggingTask
+                        Row {
+                            id: pickerRow
+                            spacing: 8
+                            Repeater {
+                                model: windowPicker.group ? windowPicker.group.windows : []
+                                Rectangle {
+                                    id: card
+                                    required property var modelData
+                                    width: 132; height: 100; radius: 7
+                                    color: cardMouse.containsMouse ? Theme.bgCardHover : Theme.bgCard
+                                    border.color: Theme.borderCard
+                                    Rectangle {
+                                        anchors { top: parent.top; left: parent.left; right: parent.right; margins: 6 }
+                                        height: 62; radius: 5
+                                        color: Qt.rgba(Theme.bgShell.r, Theme.bgShell.g, Theme.bgShell.b, 0.65)
+                                        Image {
+                                            anchors.centerIn: parent
+                                            width: 28; height: 28
+                                            source: windowPicker.iconSource
+                                            smooth: true
+                                        }
+                                    }
+                                    Text {
+                                        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 7 }
+                                        text: card.modelData.wayland && card.modelData.wayland.title
+                                            ? card.modelData.wayland.title : (card.modelData.lastIpcObject?.title || windowPicker.group.appId)
+                                        color: Theme.fg
+                                        font.family: Theme.font
+                                        font.pixelSize: 10
+                                        elide: Text.ElideRight
+                                    }
+                                    MouseArea {
+                                        id: cardMouse
+                                        anchors.fill: parent
+                                        hoverEnabled: true
+                                        cursorShape: Qt.PointingHandCursor
+                                        preventStealing: true
+                                        property real startX: 0
+                                        property real startY: 0
+                                        property bool didDrag: false
+                                        onPressed: (mouse) => { startX = mouse.x; startY = mouse.y; didDrag = false }
+                                        onPositionChanged: (mouse) => {
+                                            if (!pressed) return
+                                            if (!didDrag && Math.hypot(mouse.x - startX, mouse.y - startY) >= 6) {
+                                                didDrag = true
+                                                win.dragAddress = win.windowAddress(card.modelData)
+                                                win.dragIcon = windowPicker.iconSource
+                                                win.dragLabel = String(windowPicker.group.appId).charAt(0).toUpperCase()
+                                                win.draggingTask = true
+                                                Hyprland.refreshToplevels()
+                                            }
+                                            if (didDrag) win.updateTaskDrag(barContent.mapFromGlobal(cardMouse.mapToGlobal(mouse.x, mouse.y)))
+                                        }
+                                        onReleased: (mouse) => {
+                                            if (!didDrag) return
+                                            win.updateTaskDrag(barContent.mapFromGlobal(cardMouse.mapToGlobal(mouse.x, mouse.y)))
+                                            win.finishTaskDrag(Qt.point(win.screen.x + win.margins.left + win.dragX,
+                                                                        win.screen.y + win.margins.top + win.dragY))
+                                            windowPicker.visible = false
+                                        }
+                                        onCanceled: { win.draggingTask = false; win.dragWorkspace = -1 }
+                                        onClicked: {
+                                            if (didDrag) return
+                                            if (card.modelData.wayland) card.modelData.wayland.activate()
+                                            windowPicker.visible = false
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             }
 
             // Los identificadores de StatusNotifier y de Wayland no siempre
@@ -89,7 +316,7 @@ Scope {
             // Captura los clics en el escritorio mientras el menú está abierto.
             PanelWindow {
                 screen: win.screen
-                visible: trayMenu.visible
+                visible: trayMenu.visible || windowPicker.visible
                 color: "transparent"
                 WlrLayershell.namespace: "qs-tray-catcher"
                 WlrLayershell.layer: WlrLayer.Top
@@ -98,7 +325,7 @@ Scope {
                 anchors.top: true; anchors.bottom: true; anchors.left: true; anchors.right: true
                 MouseArea {
                     anchors.fill: parent
-                    onPressed: trayMenu.closeAll()
+                    onPressed: { trayMenu.closeAll(); windowPicker.visible = false }
                 }
             }
 
@@ -291,6 +518,14 @@ Scope {
                                             property int wsId: modelData
                                             property bool focused: false
                                             property bool occupied: false
+
+                                            Rectangle {
+                                                anchors.fill: parent
+                                                radius: height / 2
+                                                color: Theme.accent
+                                                opacity: win.draggingTask && win.dragWorkspace === wsSlot.wsId ? 0.4 : 0
+                                                Behavior on opacity { NumberAnimation { duration: 120 } }
+                                            }
 
                                             implicitWidth: focused ? wsPill.wsWf : wsPill.wsW
                                             implicitHeight: 24
@@ -789,7 +1024,41 @@ Scope {
                                                 id: taskMa
                                                 anchors.fill: parent
                                                 acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
+                                                property real startX: 0
+                                                property real startY: 0
+                                                property bool didDrag: false
+                                                onPressed: (mouse) => {
+                                                    startX = mouse.x
+                                                    startY = mouse.y
+                                                    didDrag = false
+                                                }
+                                                onPositionChanged: (mouse) => {
+                                                    if (!(pressedButtons & Qt.LeftButton)) return
+                                                    if (group.windows.length > 1) return
+                                                    if (!didDrag && Math.hypot(mouse.x - startX, mouse.y - startY) >= 6) {
+                                                        const target = win.recentWindow(group)
+                                                        if (!target) return
+                                                        didDrag = true
+                                                        win.dragAddress = win.windowAddress(target)
+                                                        win.dragIcon = taskItem.iconName ? Quickshell.iconPath(taskItem.iconName) : ""
+                                                        win.dragLabel = String(group.appId).charAt(0).toUpperCase()
+                                                        win.draggingTask = true
+                                                        Hyprland.refreshToplevels()
+                                                    }
+                                                    if (didDrag) win.updateTaskDrag(taskMa.mapToItem(barContent, mouse.x, mouse.y))
+                                                }
+                                                onReleased: (mouse) => {
+                                                    if (!didDrag) return
+                                                    win.updateTaskDrag(taskMa.mapToItem(barContent, mouse.x, mouse.y))
+                                                    win.finishTaskDrag(Qt.point(win.screen.x + win.margins.left + win.dragX,
+                                                                                win.screen.y + win.margins.top + win.dragY))
+                                                }
+                                                onCanceled: {
+                                                    win.draggingTask = false
+                                                    win.dragWorkspace = -1
+                                                }
                                                 onClicked: (mouse) => {
+                                                    if (didDrag) return
                                                     if (mouse.button === Qt.RightButton) {
                                                         trayMenu.openFor(taskItem.tray && taskItem.tray.hasMenu
                                                             ? taskItem.tray.menu : null, taskItem, group)
@@ -799,16 +1068,20 @@ Scope {
                                                         if (taskItem.tray) taskItem.tray.secondaryActivate()
                                                         return
                                                     }
-                                                    const wins = group.windows
-                                                    if (wins.length === 0) return
-                                                    let best = wins[0]
-                                                    let bestTime = -1
-                                                    for (let i = 0; i < wins.length; i++) {
-                                                        const t = wins[i]
-                                                        const time = win.focusOrder[t.address] || 0
-                                                        if (time > bestTime) { bestTime = time; best = t }
+                                                    if (group.windows.length > 1) {
+                                                        if (windowPicker.visible && windowPicker.sourceItem === taskItem) {
+                                                            windowPicker.visible = false
+                                                        } else {
+                                                            trayMenu.closeAll()
+                                                            windowPicker.group = group
+                                                            windowPicker.sourceItem = taskItem
+                                                            windowPicker.iconSource = taskItem.iconName ? Quickshell.iconPath(taskItem.iconName) : ""
+                                                            windowPicker.visible = true
+                                                        }
+                                                        return
                                                     }
-                                                    if (best.wayland) best.wayland.activate()
+                                                    const best = win.recentWindow(group)
+                                                    if (best && best.wayland) best.wayland.activate()
                                                 }
                                             }
                                         }
