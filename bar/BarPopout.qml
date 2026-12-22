@@ -265,7 +265,9 @@ Scope {
                 readonly property bool current: win.sizePanel === name
                 property real panelHeight: Math.min(win.heightLimit, implicitHeight + win.padding * 2)
 
-                anchors.verticalCenter: parent.verticalCenter
+                // El calendario conserva su posición al cambiar de altura;
+                // el espacio adicional se despliega solo hacia abajo.
+                y: name === "calendar" ? win.padding : (parent.height - height) / 2
                 x: (parent.width - width) / 2
                 width: pageWidth - win.padding * 2
                 opacity: current ? 1 : 0

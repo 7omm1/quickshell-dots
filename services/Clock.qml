@@ -5,10 +5,12 @@ import QtCore
 
 Singleton {
     property alias use24Hour: clockPrefs.use24Hour
+    property alias worldZones: clockPrefs.worldZones
     Settings {
         id: clockPrefs
         location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/quickshell-clock.ini"
         property bool use24Hour: true
+        property string worldZones: "[]"
     }
 
     readonly property var now: {

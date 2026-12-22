@@ -9,12 +9,19 @@ Item {
     required property real contentHeight
 
     implicitWidth: calendarWidth + (CalendarState.sideOpen ? remindersWidth : 0)
-    implicitHeight: calendar.implicitHeight + 8
+    implicitHeight: calendar.implicitHeight + worldClocks.implicitHeight + 20
 
     MiniCalendar {
         id: calendar
         x: 0
         y: 4
+        width: panel.calendarWidth - 28
+    }
+
+    WorldClocks {
+        id: worldClocks
+        x: 0
+        y: calendar.y + calendar.implicitHeight + 12
         width: panel.calendarWidth - 28
     }
 
