@@ -41,6 +41,7 @@ image_bound     = [ 10000, 10000 ]
 
 # ── Abridores ────────────────────────────────────────────────
 [opener]
+progress-extract = [ { run = 'python3 "${XDG_CONFIG_HOME:-$HOME/.config}/yazi/plugins/progress-extract.yazi/extract.py" %s', desc = "Extraer ZIP con progreso" } ]
 edit = [ { run = 'nvim %s', block = true, desc = "Neovim" } ]
 image = [ { run = 'imv %s', orphan = true, desc = "imv" } ]
 media = [ { run = 'mpv --player-operation-mode=pseudo-gui %s', orphan = true, desc = "MPV" } ]
@@ -50,6 +51,7 @@ office = [ { run = 'onlyoffice-desktopeditors %s', orphan = true, desc = "OnlyOf
 # ── Reglas de apertura ───────────────────────────────────────
 [open]
 prepend_rules = [
+    { url = "*.{zip,ZIP}", use = [ "progress-extract", "extract", "open" ] },
     # Archivos de texto/código explícitos hacia Neovim
     { url = "*.{sh,py,json,ts,tsx,js,lua,md,txt,conf,toml,yaml,yml}", use = "edit" },
 

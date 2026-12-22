@@ -1,0 +1,11 @@
+{
+  "manifest_version": 2,
+  "name": "Quickshell Download Progress",
+  "version": "1.0.0",
+  "description": "Shows Firefox download progress in the Quickshell taskbar.",
+  "permissions": ["downloads", "nativeMessaging"],
+  "background": { "scripts": ["background.js"] },
+  "browser_specific_settings": {
+    "gecko": { "id": "quickshell-download-progress@quickshell-dots.local" }
+  }
+}

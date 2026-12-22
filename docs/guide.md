@@ -26,7 +26,8 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](../assets/de
 ## Features
 
 - Top bar: workspace pills, clock, tray with menus, taskbar, battery,
-  Wi-Fi and Bluetooth flyouts
+  Wi-Fi and Bluetooth flyouts. Applications that publish Unity LauncherEntry
+  progress over D-Bus show an animated progress indicator under their icon.
 - Left sidebar: live weather, MPRIS media player with album art, theme switcher,
   and a `translate-shell` translator with auto language detection plus
   natural-English tips (collocations, phrasal verbs, compounds, conciseness)
@@ -41,6 +42,9 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](../assets/de
 - Clipboard history (`cliphist` + `wl-clipboard`): search, image previews and
   persistent pinned entries (`SUPER + V`)
 - Per-application volume mixer in the audio panel (`pactl` sink-inputs)
+- Yazi ZIP extraction shows progress beneath the terminal icon when Python 3,
+  PyGObject and a supported terminal are available; encrypted ZIPs use Yazi’s
+  built-in extractor instead.
 - Wallpaper selector in the left sidebar for `~/Pictures/Wallpapers`
 - 3 color themes plus pywal integration, shared with Kitty and Yazi (live
   recolouring, no restart)
@@ -53,6 +57,7 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](../assets/de
 | Dependency | Purpose |
 |---|---|
 | [Quickshell](https://quickshell.outfoxxed.me) | Shell framework (Qt6/QML) |
+| Python 3 + `dbus-monitor` | Application progress indicators (optional) |
 | [Hyprland](https://hyprland.org) 0.56+ with Lua config | Wayland compositor (required) |
 | Qt 6 with 5Compat | Runtime |
 | [JetBrainsMono Nerd Font](https://www.nerdfonts.com/) | UI font |

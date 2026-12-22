@@ -10,6 +10,8 @@ import "../sidebar"
 import "../launcher"
 
 Scope {
+    TaskProgress { id: taskProgress }
+
     Variants {
         model: UIState.realScreens
 
@@ -916,6 +918,12 @@ Scope {
                                             width: 24; height: 24; radius: 12
                                             color: trayMa.containsMouse ? Theme.bgCardHover : "transparent"
 
+                                            TaskProgressIndicator {
+                                                anchors.bottom: parent.bottom
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                progress: taskProgress.lookup([modelData.id])
+                                            }
+
                                             transform: Scale {
                                                 origin.x: trayItem.width / 2
                                                 origin.y: trayItem.height / 2
@@ -985,6 +993,22 @@ Scope {
                                                 ? Theme.bgCardHover
                                                 : "transparent"
 
+                                            readonly property var progress: {
+                                                const ids = [group.appId]
+                                                for (let i = 0; i < group.windows.length; i++) {
+                                                    const ipc = group.windows[i].lastIpcObject
+                                                    if (ipc) ids.push(ipc.class, ipc.initialClass)
+                                                }
+                                                if (tray) ids.push(tray.id)
+                                                return taskProgress.lookup(ids)
+                                            }
+
+                                            TaskProgressIndicator {
+                                                anchors.bottom: parent.bottom
+                                                anchors.horizontalCenter: parent.horizontalCenter
+                                                progress: taskItem.progress
+                                            }
+
                                             transform: Scale {
                                                 origin.x: taskItem.width / 2
                                                 origin.y: taskItem.height / 2
@@ -1018,7 +1042,7 @@ Scope {
                                             }
 
                                             Rectangle {
-                                                visible: groupActive
+                                                visible: groupActive && taskItem.progress === null
                                                 anchors.bottom: parent.bottom
                                                 anchors.horizontalCenter: parent.horizontalCenter
                                                 anchors.bottomMargin: 1

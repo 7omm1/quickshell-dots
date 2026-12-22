@@ -826,7 +826,7 @@ update_git_clone() {
 
 copy_config_tree() {
     # Copia el shell (no el repo completo) a CONFIG_DIR.
-    local entries=(shell.qml bar clipboard launcher notifications osd services sidebar wallpapers scripts LICENSE)
+    local entries=(shell.qml bar clipboard launcher notifications osd services sidebar wallpapers scripts integrations LICENSE)
     mkdir -p "$CONFIG_DIR"
     local e
     for e in "${entries[@]}"; do
