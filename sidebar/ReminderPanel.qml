@@ -22,7 +22,7 @@ Item {
     property int hourV: 9
     property int minuteV: 0
     property bool alldayV: false
-    property bool alarmV: false
+    property bool alarmV: true
     property string repeatV: "none"
     property string colorV: "accent"
 
@@ -51,7 +51,7 @@ Item {
         root.titleV = ev ? ev.title : ""
         root.noteV  = ev ? ev.note : ""
         root.alldayV = ev ? !!ev.allday : false
-        root.alarmV  = ev ? !!ev.alarm : false
+        root.alarmV  = ev ? !!ev.alarm : true
         root.repeatV = ev ? (ev.repeat || "none") : "none"
         root.colorV  = ev ? (ev.color || "accent") : "accent"
         let h = 9, m = 0
@@ -550,6 +550,15 @@ Item {
                         }
                     }
 
+                    Text {
+                        Layout.fillWidth: true
+                        text: !root.alarmV ? "Sin aviso ni sonido" : root.alldayV ? "La alarma sonará a las 09:00" : "La alarma sonará a la hora indicada"
+                        color: Theme.fgDim
+                        font.family: Theme.font
+                        font.pixelSize: Theme.fontXs
+                        wrapMode: Text.WordWrap
+                    }
+
                     // Time
                     ColumnLayout {
                         Layout.fillWidth: true
@@ -582,10 +591,18 @@ Item {
                                         font.pixelSize: Theme.fontLg
                                         font.bold: true
                                         selectByMouse: true
+                                        maximumLength: 2
                                         inputMethodHints: Qt.ImhDigitsOnly
                                         validator: IntValidator { bottom: 0; top: 23 }
-                                        onTextEdited: if (text !== "") root.hourV = parseInt(text, 10)
-                                        onActiveFocusChanged: if (!activeFocus) text = root.pad(root.hourV)
+                                        onTextEdited: {
+                                            if (text === "") return
+                                            root.hourV = parseInt(text, 10)
+                                            if (text.length === 2 && acceptableInput) minuteInput.forceActiveFocus()
+                                        }
+                                        onActiveFocusChanged: {
+                                            if (!activeFocus) text = root.pad(root.hourV)
+                                            else Qt.callLater(function() { if (hourInput.activeFocus) hourInput.selectAll() })
+                                        }
                                         Keys.onUpPressed: { root.hourV = (root.hourV + 1) % 24; text = root.pad(root.hourV); selectAll() }
                                         Keys.onDownPressed: { root.hourV = (root.hourV + 23) % 24; text = root.pad(root.hourV); selectAll() }
                                         Connections { target: root; function onHourVChanged() { if (!hourInput.activeFocus) hourInput.text = root.pad(root.hourV) } }
@@ -617,10 +634,14 @@ Item {
                                         font.pixelSize: Theme.fontLg
                                         font.bold: true
                                         selectByMouse: true
+                                        maximumLength: 2
                                         inputMethodHints: Qt.ImhDigitsOnly
                                         validator: IntValidator { bottom: 0; top: 59 }
                                         onTextEdited: if (text !== "") root.minuteV = parseInt(text, 10)
-                                        onActiveFocusChanged: if (!activeFocus) text = root.pad(root.minuteV)
+                                        onActiveFocusChanged: {
+                                            if (!activeFocus) text = root.pad(root.minuteV)
+                                            else Qt.callLater(function() { if (minuteInput.activeFocus) minuteInput.selectAll() })
+                                        }
                                         Keys.onUpPressed: { root.stepMinute(1); text = root.pad(root.minuteV); selectAll() }
                                         Keys.onDownPressed: { root.stepMinute(-1); text = root.pad(root.minuteV); selectAll() }
                                         Connections { target: root; function onMinuteVChanged() { if (!minuteInput.activeFocus) minuteInput.text = root.pad(root.minuteV) } }

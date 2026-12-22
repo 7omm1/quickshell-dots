@@ -14,14 +14,36 @@ Singleton {
     property var _fired: ({})
     property var activeAlarms: []
     property var snoozedAlarms: []
+    property var missedAlarms: []
     property bool alarmPanelOpen: false
     readonly property var currentAlarm: activeAlarms.length ? activeAlarms[0] : null
 
-    function ring(ev, time) {
+    function ring(ev, time, due) {
+        if (UIState.dnd) {
+            missedAlarms = missedAlarms.concat([{ event: ev, due: due || Date.now() }])
+            return
+        }
         activeAlarms = activeAlarms.concat([{ event: ev, time: time }])
         alarmPanelOpen = true
         notify(ev, time)
         if (!alarmSound.running) alarmSound.running = true
+    }
+
+    Connections {
+        target: UIState
+        function onDndChanged() {
+            if (UIState.dnd) return
+            const missed = root.missedAlarms
+            root.missedAlarms = []
+            for (let i = 0; i < missed.length; i++) {
+                const entry = missed[i]
+                const when = Qt.formatDateTime(new Date(entry.due), "dd/MM/yyyy HH:mm")
+                const body = entry.event.title + "\nProgramada para " + when
+                    + (entry.event.note ? "\n" + entry.event.note : "")
+                Quickshell.execDetached(["notify-send", "-u", "critical", "-t", "9000",
+                                         "Alarma pasada", body])
+            }
+        }
     }
 
     function dismissAlarm() {
@@ -173,12 +195,23 @@ Singleton {
         save()
     }
 
-    // Alarms fire once per occurrence, checked on a fixed interval.
+    function scheduleAlarmCheck() {
+        alarmCheck.interval = Math.max(1, 1000 - Date.now() % 1000)
+        alarmCheck.restart()
+    }
+
+    Component.onCompleted: {
+        checkAlarms()
+        scheduleAlarmCheck()
+    }
+
+    // Align checks with wall-clock seconds so minute alarms start promptly.
     Timer {
-        interval: 20000
-        running: true
-        repeat: true
-        onTriggered: root.checkAlarms()
+        id: alarmCheck
+        onTriggered: {
+            root.checkAlarms()
+            root.scheduleAlarmCheck()
+        }
     }
 
     function checkAlarms() {
@@ -186,7 +219,7 @@ Singleton {
         const pending = []
         for (let j = 0; j < snoozedAlarms.length; j++) {
             const entry = snoozedAlarms[j]
-            if (entry.due <= now.getTime()) ring(entry.alarm.event, entry.alarm.time)
+            if (entry.due <= now.getTime()) ring(entry.alarm.event, entry.alarm.time, entry.due)
             else pending.push(entry)
         }
         snoozedAlarms = pending
@@ -208,7 +241,7 @@ Singleton {
             const mark = {}
             mark[k] = true
             root._fired = Object.assign({}, root._fired, mark)
-            ring(ev, t)
+            ring(ev, t, due.getTime())
         }
     }
 
