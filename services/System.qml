@@ -16,6 +16,15 @@ Singleton {
     property string netSpeed:  "0 KB/s"
     property string netType:   "offline"
     property string netSsid:   "Desconectado"
+    property string vpnName:   ""
+    property string vpnTunnel: ""
+    property bool vpnPreview: false
+    readonly property bool vpnActive: vpnName !== "" || vpnTunnel !== "" || vpnPreview
+    property string vpnDevice: ""
+    property string vpnAddress: ""
+    property string vpnGateway: ""
+    property real vpnRx: -1
+    property real vpnTx: -1
     property string uptime:    "—"
     property string distro:    "Linux"
     property string distroId:  "linux"
@@ -407,6 +416,84 @@ Singleton {
     }
 
     Process {
+        id: p_vpn
+        command: ["nmcli", "--terse", "--escape", "no", "--fields", "TYPE,NAME", "connection", "show", "--active"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                const lines = this.text.split("\n")
+                let name = ""
+                for (let i = 0; i < lines.length; i++) {
+                    const separator = lines[i].indexOf(":")
+                    const type = lines[i].substring(0, separator)
+                    if (separator >= 0 && (type === "vpn" || type === "wireguard")) {
+                        name = lines[i].substring(separator + 1)
+                        break
+                    }
+                }
+                root.vpnName = name
+                if (name === "") {
+                    root.vpnDevice = ""
+                    root.vpnAddress = ""
+                    root.vpnGateway = ""
+                    root.vpnRx = -1
+                    root.vpnTx = -1
+                    if (!root.vpnActive && UIState.barPanel === "vpn") UIState.barPanel = ""
+                } else if (!p_vpnDetails.running) {
+                    p_vpnDetails.requestedName = name
+                    p_vpnDetails.running = true
+                }
+            }
+        }
+    }
+
+    Process {
+        id: p_vpnTunnel
+        command: ["ip", "-j", "-d", "link", "show"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const links = JSON.parse(this.text)
+                    const tunnel = links.find(link => {
+                        const kind = link.linkinfo && link.linkinfo.info_kind
+                        return (kind === "wireguard" || (kind === "tun" && link.linkinfo.info_data?.type !== "tap"))
+                            && link.flags && link.flags.indexOf("UP") !== -1
+                    })
+                    root.vpnTunnel = tunnel ? tunnel.ifname : ""
+                } catch (e) {
+                    root.vpnTunnel = ""
+                }
+                if (!root.vpnActive && UIState.barPanel === "vpn") UIState.barPanel = ""
+            }
+        }
+    }
+
+    Process {
+        id: p_vpnPreview
+        command: ["test", "-f", "/tmp/quickshell-vpn-preview"]
+        onExited: (exitCode) => {
+            root.vpnPreview = exitCode === 0
+            if (!root.vpnActive && UIState.barPanel === "vpn") UIState.barPanel = ""
+        }
+    }
+
+    Process {
+        id: p_vpnDetails
+        property string requestedName: ""
+        command: ["bash", "-c", 'mapfile -t info < <(nmcli -g GENERAL.DEVICES,IP4.ADDRESS,IP4.GATEWAY connection show --active id "$1" 2>/dev/null); dev=${info[0]}; printf "%s\\n%s\\n%s\\n" "$dev" "${info[1]}" "${info[2]}"; if [[ "$dev" =~ ^[a-zA-Z0-9_.-]+$ && -d "/sys/class/net/$dev/statistics" ]]; then cat "/sys/class/net/$dev/statistics/rx_bytes" "/sys/class/net/$dev/statistics/tx_bytes" 2>/dev/null; fi', "bash", root.vpnName]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (p_vpnDetails.requestedName !== root.vpnName || root.vpnName === "") return
+                const lines = this.text.split("\n")
+                root.vpnDevice = lines[0] || ""
+                root.vpnAddress = lines[1] || ""
+                root.vpnGateway = lines[2] || ""
+                root.vpnRx = lines[3] ? Number(lines[3]) : -1
+                root.vpnTx = lines[4] ? Number(lines[4]) : -1
+            }
+        }
+    }
+
+    Process {
         id: p_stats
         command: [
             "bash", "-c",
@@ -666,6 +753,9 @@ Singleton {
     // con menos frecuencia.
     Timer { interval: root.powerProfile === "power-saver" ? 1800 : 700;  running: true; repeat: true; triggeredOnStart: true; onTriggered: p_fast.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
+    Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpn.running = true }
+    Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpnTunnel.running = true }
+    Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpnPreview.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 10000 : 4000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_powerProfile.running = true }
     Timer { interval: 60000; running: true; repeat: true; onTriggered: p_static.running = true }
 

@@ -36,7 +36,7 @@ Scope {
             // Conserva el tamaño y el contenido durante la retirada del panel.
             property string lastPanel: ""
             readonly property string sizePanel: selectedPanel || lastPanel
-            readonly property Page sizePage: [wifi, bluetooth, volume, clipboard, battery, alerts, calendarPage]
+            readonly property Page sizePage: [wifi, vpn, bluetooth, volume, clipboard, battery, alerts, calendarPage]
                 .find(page => page.name === sizePanel) ?? volume
             readonly property real cornerRadius: 22
             readonly property real edgeInset: 10 + cornerRadius
@@ -198,6 +198,15 @@ Scope {
                         pageWidth: 280
                         panelState: WifiPanelState
                         sourceComponent: WifiPanel {}
+                    }
+
+                    Page {
+                        id: vpn
+                        name: "vpn"
+                        pageWidth: 280
+                        centerX: VpnPanelState.iconX + VpnPanelState.iconW / 2 + win.leftShift
+                        panelState: VpnPanelState
+                        sourceComponent: VpnPanel {}
                     }
 
                     Page {

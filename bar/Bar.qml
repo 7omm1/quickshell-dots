@@ -1301,6 +1301,29 @@ Scope {
                                                 Layout.alignment: Qt.AlignVCenter
                                             }
 
+                                            PanelIcon {
+                                                visible: System.vpnActive
+                                                framed: false
+                                                state: VpnPanelState
+                                                icon: "󰒃"
+                                                iconColor: Theme.accent
+                                                active: VpnPanelState.open
+                                                clickEnabled: false
+                                                onHovered: UIState.enterBarPanel("vpn")
+                                                onUnhovered: UIState.leaveBarPanel("vpn")
+                                                Layout.alignment: Qt.AlignVCenter
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    anchors.verticalCenterOffset: 1
+                                                    text: "VPN"
+                                                    color: Theme.accent
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 5
+                                                    font.bold: true
+                                                }
+                                            }
+
                                             // Bluetooth
                                             PanelIcon {
                                                 framed: false
