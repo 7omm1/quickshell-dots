@@ -97,7 +97,8 @@ Singleton {
     readonly property var barAlerts: {
         void _tick // fuerza la reevaluación cada segundo
         const now = Date.now()
-        return alerts.filter(a => a.severity === "critical" || now - a.stamp < barTtl)
+        if (UIState.dnd) return []
+        return alerts.filter(a => !a.muted && (a.severity === "critical" || now - a.stamp < barTtl))
     }
 
     function glyphFor(severity) {
@@ -126,6 +127,7 @@ Singleton {
             repetitions: 1,
             time: Qt.formatDateTime(new Date(), "HH:mm"),
             stamp: Date.now(),
+            muted: UIState.dnd,
             read: open
         }
 

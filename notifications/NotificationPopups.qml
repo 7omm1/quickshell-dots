@@ -11,8 +11,9 @@ Scope {
         actionsSupported: true
         bodyMarkupSupported: true
         onNotification: (n) => {
-            n.tracked = true
             AlertCenter.pushNotification(n)
+            if (UIState.dnd) return
+            n.tracked = true
             // Mantiene solo la última ventana de una notificación idéntica.
             const tracked = ns.trackedNotifications.values.slice()
             for (let i = 0; i < tracked.length; i++) {
@@ -22,6 +23,15 @@ Scope {
                         && old.urgency === n.urgency)
                     old.dismiss()
             }
+        }
+    }
+
+    Connections {
+        target: UIState
+        function onDndChanged() {
+            if (!UIState.dnd) return
+            const tracked = ns.trackedNotifications.values.slice()
+            for (let i = 0; i < tracked.length; i++) tracked[i].dismiss()
         }
     }
 

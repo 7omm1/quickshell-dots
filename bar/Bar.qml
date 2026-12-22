@@ -1134,9 +1134,9 @@ Scope {
                             color: Theme.bgCard
                             border.width: 1
                             border.color: Theme.borderCard
-                            anchors.centerIn: parent
+                            anchors.verticalCenter: parent.verticalCenter
+                            x: (parent.width - (clockContent.implicitWidth - dndIndicator.Layout.preferredWidth + 28)) / 2
                             clip: true
-                            Behavior on implicitWidth { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
 
                             GummyMouseArea {
                                 anchors.fill: parent
@@ -1154,7 +1154,9 @@ Scope {
 
                             RowLayout {
                                 id: clockContent
-                                anchors.centerIn: parent
+                                anchors.left: parent.left
+                                anchors.leftMargin: 14
+                                anchors.verticalCenter: parent.verticalCenter
                                 spacing: 10
 
                                 Text {
@@ -1170,6 +1172,23 @@ Scope {
                                     font.family: Theme.font
                                     font.pixelSize: 14
                                     font.bold: true
+                                }
+                                Item {
+                                    id: dndIndicator
+                                    Layout.preferredWidth: UIState.dnd ? 18 : 0
+                                    Layout.preferredHeight: 28
+                                    opacity: UIState.dnd ? 1 : 0
+                                    scale: UIState.dnd ? 1 : 0.75
+                                    Behavior on Layout.preferredWidth { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+                                    Behavior on opacity { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+                                    Behavior on scale { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "󰂛"
+                                        color: Theme.accent
+                                        font.family: Theme.font
+                                        font.pixelSize: 16
+                                    }
                                 }
                                 Item {
                                     visible: ReminderService.currentAlarm !== null

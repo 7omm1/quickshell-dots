@@ -85,6 +85,36 @@ ColumnLayout {
 
         Item { Layout.fillWidth: true }
 
+        Rectangle {
+            id: dndBtn
+            property real jellyX: 1
+            property real jellyY: 1
+            width: 30; height: 30; radius: 10
+            color: UIState.dnd ? Theme.accentSoft : (dndMa.containsMouse ? Theme.tintHover : "transparent")
+            Accessible.role: Accessible.Button
+            Accessible.name: UIState.dnd ? "Desactivar no molestar" : "Activar no molestar"
+            Behavior on color { ColorAnimation { duration: 140 } }
+            transform: Scale {
+                origin.x: dndBtn.width / 2
+                origin.y: dndBtn.height / 2
+                xScale: dndBtn.jellyX
+                yScale: dndBtn.jellyY
+            }
+            Text {
+                anchors.centerIn: parent
+                text: "󰂛"
+                color: UIState.dnd ? Theme.accent : Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: 16
+            }
+            GummyMouseArea {
+                id: dndMa
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: UIState.toggleDnd()
+            }
+        }
+
         // Limpiar todas
         Rectangle {
             property real jellyX: 1
