@@ -1379,6 +1379,16 @@ Scope {
                                                     onExited: UIState.leaveBarPanel("clipboard")
                                                 }
                                             }
+
+                                            Text {
+                                                visible: System.keyboardLayoutShort !== ""
+                                                text: System.keyboardLayoutShort
+                                                color: Theme.fg
+                                                font.family: Theme.font
+                                                font.pixelSize: Theme.fontSm
+                                                font.bold: true
+                                                Layout.alignment: Qt.AlignVCenter
+                                            }
                                         }
                                     }
 

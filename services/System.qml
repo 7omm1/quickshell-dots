@@ -16,6 +16,17 @@ Singleton {
     property string netSpeed:  "0 KB/s"
     property string netType:   "offline"
     property string netSsid:   "Desconectado"
+    property string keyboardLayout: ""
+    readonly property string keyboardLayoutShort: {
+        const layout = keyboardLayout.toLowerCase()
+        if (layout.includes("latin american")) return "LATAM"
+        if (layout.includes("english (us")) return "US"
+        if (layout.includes("english (uk")) return "UK"
+        const codes = { spanish: "ES", english: "EN", french: "FR", german: "DE",
+                        portuguese: "PT", italian: "IT", russian: "RU" }
+        const name = layout.split(/[ (]/)[0]
+        return codes[name] || name.slice(0, 2).toUpperCase()
+    }
     property string vpnName:   ""
     property string vpnTunnel: ""
     property bool vpnPreview: false
@@ -751,6 +762,23 @@ Singleton {
     // En ahorro se espacian las consultas: cada proceso que despierta al CPU
     // cuenta en un portátil. Los valores se siguen actualizando, solo que
     // con menos frecuencia.
+    Process {
+        id: keyboardQuery
+        command: ["hyprctl", "devices", "-j"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                try {
+                    const keyboards = JSON.parse(this.text).keyboards || []
+                    const keyboard = keyboards.find(k => k.main) || keyboards.find(k => k.active_keymap)
+                    root.keyboardLayout = keyboard ? (keyboard.active_keymap || "") : ""
+                } catch (e) {
+                    root.keyboardLayout = ""
+                }
+            }
+        }
+    }
+
+    Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: keyboardQuery.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 1800 : 700;  running: true; repeat: true; triggeredOnStart: true; onTriggered: p_fast.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpn.running = true }
