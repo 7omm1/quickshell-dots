@@ -3,6 +3,7 @@ pragma ComponentBehavior: Bound
 import Quickshell
 import Quickshell.Wayland
 import QtQuick
+import QtQuick.Shapes
 import "../services"
 import "../clipboard"
 import "../sidebar"
@@ -167,24 +168,45 @@ Scope {
                     closeMs: 220
                 }
 
-                ConcaveCorner {
-                    x: -r
-                    r: frame.shoulderRadius
-                    color: Theme.bgShell
-                }
+                Shape {
+                    id: background
+                    readonly property real shoulder: frame.shoulderRadius
+                    readonly property real bottomRadius: Math.min(win.cornerRadius * frame.progress,
+                        frame.width / 2, frame.height / 2)
+                    x: -shoulder
+                    width: frame.width + 2 * shoulder
+                    height: frame.height
+                    preferredRendererType: Shape.CurveRenderer
 
-                ConcaveCorner {
-                    x: frame.width
-                    mirror: true
-                    r: frame.shoulderRadius
-                    color: Theme.bgShell
-                }
-
-                Rectangle {
-                    anchors.fill: parent
-                    color: Theme.bgShell
-                    bottomLeftRadius: win.cornerRadius * frame.progress
-                    bottomRightRadius: bottomLeftRadius
+                    ShapePath {
+                        fillColor: Theme.bgShell
+                        strokeWidth: 0
+                        startX: 0; startY: 0
+                        PathLine { x: background.width; y: 0 }
+                        PathArc {
+                            x: background.width - background.shoulder; y: background.shoulder
+                            radiusX: background.shoulder; radiusY: background.shoulder
+                            direction: PathArc.Counterclockwise
+                        }
+                        PathLine { x: background.width - background.shoulder; y: background.height - background.bottomRadius }
+                        PathArc {
+                            x: background.width - background.shoulder - background.bottomRadius; y: background.height
+                            radiusX: background.bottomRadius; radiusY: background.bottomRadius
+                            direction: PathArc.Clockwise
+                        }
+                        PathLine { x: background.shoulder + background.bottomRadius; y: background.height }
+                        PathArc {
+                            x: background.shoulder; y: background.height - background.bottomRadius
+                            radiusX: background.bottomRadius; radiusY: background.bottomRadius
+                            direction: PathArc.Clockwise
+                        }
+                        PathLine { x: background.shoulder; y: background.shoulder }
+                        PathArc {
+                            x: 0; y: 0
+                            radiusX: background.shoulder; radiusY: background.shoulder
+                            direction: PathArc.Counterclockwise
+                        }
+                    }
                 }
 
                 Item {
