@@ -12,6 +12,21 @@ Scope {
     property bool isOpen: RightSidebarState.visible
     property bool sessionOpen: false
     property bool settingsOpen: false
+    property bool castSettingsOpen: false
+
+    PersistentProperties {
+        id: sidebarSession
+        reloadableId: "rightSidebarControls"
+        property bool sessionOpen: false
+        property bool castSettingsOpen: false
+        onReloaded: {
+            root.sessionOpen = sessionOpen
+            root.castSettingsOpen = castSettingsOpen
+        }
+    }
+
+    onSessionOpenChanged: sidebarSession.sessionOpen = sessionOpen
+    onCastSettingsOpenChanged: sidebarSession.castSettingsOpen = castSettingsOpen
 
     SettingsWindow {
         visible: root.settingsOpen
@@ -68,7 +83,6 @@ Scope {
         ColumnLayout {
             id: castPanelContent
             spacing: 6
-            property bool settingsOpen: false
 
             RowLayout {
                 MiniBtn {
@@ -84,12 +98,12 @@ Scope {
                 MiniBtn {
                     icon: "󰒓"
                     label: "Ajustes"
-                    active: castPanelContent.settingsOpen
-                    onAct: castPanelContent.settingsOpen = !castPanelContent.settingsOpen
+                    active: root.castSettingsOpen
+                    onAct: root.castSettingsOpen = !root.castSettingsOpen
                 }
             }
             ColumnLayout {
-                visible: castPanelContent.settingsOpen
+                visible: root.castSettingsOpen
                 Layout.fillWidth: true
                 spacing: 6
 

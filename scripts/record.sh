@@ -9,6 +9,18 @@ state="$cache/qs-record-process"
 cancel="$cache/qs-record-cancel"
 log="$cache/qs-record.log"
 
+if [ "$mode" = status ]; then
+    if [ -f "$state" ]; then
+        read -r owner child session phase < "$state" || true
+        if [[ ${owner:-} =~ ^[0-9]+$ && ${session:-} =~ ^[0-9]+$ ]] &&
+            kill -0 "$owner" 2>/dev/null &&
+            tr '\0' '\n' < "/proc/$owner/cmdline" 2>/dev/null | grep -Fxq "$0"; then
+            printf '%s\n' "$session"
+        fi
+    fi
+    exit 0
+fi
+
 if [ "$mode" = stop ]; then
     token=${2:-}
     printf '%s\n' "$token" > "$cancel"

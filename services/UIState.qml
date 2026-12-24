@@ -89,6 +89,29 @@ Singleton {
     property bool nightLight: false
     property bool recording:  false
     property bool keepAwake:  false
+    property int nightLightRevision: 0
+
+    Process {
+        id: nightLightQuery
+        property int revision: 0
+        command: ["pgrep", "-x", "hyprsunset"]
+        onExited: function(code) {
+            if (revision === root.nightLightRevision)
+                root.nightLight = code === 0
+        }
+    }
+
+    Timer {
+        interval: 2000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            if (nightLightQuery.running) return
+            nightLightQuery.revision = root.nightLightRevision
+            nightLightQuery.running = true
+        }
+    }
 
     // Toasts flotantes clásicos. Desactivados: las notificaciones se muestran
     // en el carrusel de la barra (AlertCapsule) y en el Centro de alertas.
@@ -178,6 +201,7 @@ Singleton {
     }
 
     function toggleNightLight() {
+        nightLightRevision++
         nightLight = !nightLight
         const cmd = nightLight ? "hyprsunset -t 3500" : "pkill -x hyprsunset"
         runCmd(cmd)
@@ -271,27 +295,43 @@ Singleton {
 
     property bool recordDialog: false
     property string recordToken: ""
+    property double recordStartedAt: 0
 
     function startRecording(mode, screen, cursor, desktopAudio, microphone, fps, quality, format) {
-        if (recProcess.running) return
+        if (recording) return
         recordDialog = false
         recording = true
         recordToken = String(Date.now())
-        recProcess.command = ["bash", Quickshell.shellDir + "/scripts/record.sh", mode,
+        recordStartedAt = Date.now()
+        Quickshell.execDetached(["bash", Quickshell.shellDir + "/scripts/record.sh", mode,
                               screen, cursor ? "yes" : "no", desktopAudio ? "yes" : "no",
-                              microphone ? "yes" : "no", String(fps), quality, format, recordToken]
-        recProcess.running = true
+                              microphone ? "yes" : "no", String(fps), quality, format, recordToken])
     }
 
     function stopRecording() {
-        if (recProcess.running) {
+        if (recording && recordToken !== "") {
             runCmd('bash "' + Quickshell.shellDir + '/scripts/record.sh" stop ' + recordToken)
         }
     }
 
     Process {
-        id: recProcess
-        onExited: function(code) { root.recording = false }
+        id: recordQuery
+        command: ["bash", Quickshell.shellDir + "/scripts/record.sh", "status"]
+        stdout: StdioCollector { id: recordStatus }
+        onExited: function(code) {
+            if (code !== 0 || Date.now() - root.recordStartedAt < 3000) return
+            const token = recordStatus.text.trim()
+            root.recordToken = token
+            root.recording = token !== ""
+        }
+    }
+
+    Timer {
+        interval: 1500
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: if (!recordQuery.running) recordQuery.running = true
     }
 
     // ═══ Toggle subpanel (wifi/bt/notifs) with auto-collapse ═══

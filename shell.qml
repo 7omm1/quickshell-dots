@@ -17,6 +17,30 @@ ShellRoot {
     BarPopout {}
     LeftSidebar {}
     RightSidebar {}
+    PersistentProperties {
+        id: quickControlSession
+        reloadableId: "quickControls"
+        property bool dnd: false
+        property bool rightOpen: false
+        property string toolDialog: ""
+        property bool captureDialog: false
+        property bool recordDialog: false
+        onReloaded: {
+            UIState.dnd = dnd
+            UIState.rightOpen = rightOpen
+            UIState.toolDialog = toolDialog
+            UIState.captureDialog = captureDialog
+            UIState.recordDialog = recordDialog
+        }
+    }
+    Connections {
+        target: UIState
+        function onDndChanged() { quickControlSession.dnd = UIState.dnd }
+        function onRightOpenChanged() { quickControlSession.rightOpen = UIState.rightOpen }
+        function onToolDialogChanged() { quickControlSession.toolDialog = UIState.toolDialog }
+        function onCaptureDialogChanged() { quickControlSession.captureDialog = UIState.captureDialog }
+        function onRecordDialogChanged() { quickControlSession.recordDialog = UIState.recordDialog }
+    }
     // Conserva la solicitud antes de que la nueva superficie adopte el bloqueo.
     PersistentProperties {
         id: lockSession
