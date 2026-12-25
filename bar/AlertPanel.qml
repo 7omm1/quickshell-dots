@@ -37,7 +37,7 @@ ColumnLayout {
             }
             Text {
                 anchors.centerIn: parent
-                text: "󰂛"
+                text: UIState.dnd ? "󰂛" : "󰂚"
                 color: UIState.dnd ? Theme.accent : Theme.fgDim
                 font.family: Theme.font
                 font.pixelSize: 16
