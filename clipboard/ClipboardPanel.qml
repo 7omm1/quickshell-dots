@@ -31,7 +31,7 @@ ColumnLayout {
             const p = pins[i]
             if (!match(p.text, p.kind)) continue
             out.push({ type: "pin", key: p.key, kind: p.kind,
-                       text: p.text || "", path: p.path || "" })
+                       text: p.text || "", path: p.path || "", sourceId: p.sourceId })
         }
 
         const items = Clipboard.items || []

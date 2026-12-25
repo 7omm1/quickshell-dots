@@ -205,7 +205,7 @@ Item {
 
         // Acciones de la tarjeta central
         Row {
-            visible: card.isCenter && card.item !== null && cardMa.containsMouse
+            visible: card.isCenter && card.item !== null
             z: 5
             spacing: 4
             anchors.top: parent.top
@@ -213,6 +213,7 @@ Item {
             anchors.margins: 8
 
             Rectangle {
+                visible: cardMa.containsMouse
                 width: 24; height: 24; radius: 7
                 color: Theme.bgShell
                 border.width: 1
@@ -236,7 +237,6 @@ Item {
             }
 
             Rectangle {
-                visible: !card.pinned
                 width: 24; height: 24; radius: 7
                 color: Theme.bgShell
                 border.width: 1

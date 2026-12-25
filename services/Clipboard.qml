@@ -141,7 +141,13 @@ Singleton {
     }
 
     function deleteEntry(entry) {
-        if (!entry || entry.type === "pin") return
+        if (!entry) return
+        if (entry.type === "pin") {
+            root.unpin(entry)
+            const original = root.items.find(item => String(item.id) === String(entry.sourceId))
+            if (!original) return
+            entry = original
+        }
         deleteProc.command = ["bash", "-c",
             'cliphist list | grep -m1 "^$1"$\'\\t\' | cliphist delete; rm -f "$2"',
             "bash", String(entry.id), entry.path || ""]
