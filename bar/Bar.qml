@@ -485,10 +485,11 @@ Scope {
 
                             BarBtn {
                                 id: leftSidebarButton
-                                icon: "󱄅"
+                                icon: System.distroGlyph
                                 iconColor: LeftSidebarState.visible ? Theme.accent : Theme.fg
                                 active: LeftSidebarState.visible
                                 hoverOnly: true
+                                backgroundVisible: false
                                 onHoveredChangedByPointer: (hovered) => UIState.setSidebarHovered("left", leftSidebarButton, hovered, true)
                                 Component.onDestruction: UIState.setSidebarHovered("left", leftSidebarButton, false, true)
                             }

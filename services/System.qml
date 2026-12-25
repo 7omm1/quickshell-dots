@@ -41,7 +41,7 @@ Singleton {
     property string distroId:  "linux"
     property string avatar:    ""
     readonly property string distroGlyph: ({
-        nixos: "\uf313", arch: "\uf303", debian: "\uf306", ubuntu: "\uf31b",
+        nixos: "\uf313", arch: "\uf303", cachyos: "\uf385", debian: "\uf306", ubuntu: "\uf31b",
         fedora: "\uf30a", gentoo: "\uf30d", opensuse: "\uf314"
     })[distroId] || "\uf17c"
     property string username:  "user"

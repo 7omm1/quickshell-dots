@@ -9,6 +9,7 @@ Item {
     property color  iconColor: Theme.fgDim
     property bool   active: false
     property bool   hoverOnly: false
+    property bool   backgroundVisible: true
     property int    leftPadding:  10
     property int    rightPadding: 10
     signal clicked()
@@ -29,6 +30,7 @@ Item {
     }
 
     Rectangle {
+        visible: root.backgroundVisible
         anchors.fill: parent
         anchors.margins: 2
         radius: height / 2
