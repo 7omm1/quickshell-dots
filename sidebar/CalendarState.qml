@@ -17,7 +17,6 @@ Singleton {
 
     // Reminders tab: currently selected day (ISO yyyy-mm-dd)
     property string selectedDate: ""       // "yyyy-mm-dd"
-    property string viewMode: "month"
     readonly property bool sideOpen: selectedDate !== ""
     function selectDay(dateStr) { if (dateStr !== "") s.selectedDate = dateStr }
     function clearSelection() { s.selectedDate = "" }

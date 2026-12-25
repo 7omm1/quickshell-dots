@@ -11,7 +11,6 @@ Item {
     property int mo: new Date().getMonth()
     property int td: new Date().getDate()
     property date focusDate: new Date()
-    readonly property string viewMode: CalendarState.viewMode
 
     // Reminder dots: { "yyyy-mm-dd": [colorKey, ...] }
     readonly property var dots: ReminderService.dotsForMonth(root.yr, root.mo)
@@ -31,24 +30,9 @@ Item {
     }
 
     function navigate(direction) {
-        let d = new Date(focusDate.getFullYear(), focusDate.getMonth(), focusDate.getDate())
-        if (viewMode === "month") {
-            const target = new Date(yr, mo + direction, 1)
-            d = new Date(target.getFullYear(), target.getMonth(), Math.min(d.getDate(), getDaysInMonth(target.getFullYear(), target.getMonth())))
-        } else {
-            d.setDate(d.getDate() + direction * (viewMode === "week" ? 7 : 1))
-        }
+        const target = new Date(yr, mo + direction, 1)
+        const d = new Date(target.getFullYear(), target.getMonth(), Math.min(focusDate.getDate(), getDaysInMonth(target.getFullYear(), target.getMonth())))
         focusOn(d, CalendarState.sideOpen)
-    }
-
-    function viewDate(index) {
-        const d = new Date(focusDate.getFullYear(), focusDate.getMonth(), focusDate.getDate())
-        if (viewMode === "week") d.setDate(d.getDate() - d.getDay() + index)
-        return d
-    }
-
-    function dateLabel(d) {
-        return d.getDate() + " " + Qt.locale("es_ES").monthName(d.getMonth(), Locale.ShortFormat)
     }
 
     // Cell click: select the day and open the reminders tab
@@ -119,9 +103,7 @@ Item {
 
                     Text {
                         Layout.fillWidth: true
-                        text: (root.viewMode === "month" ? Qt.locale("es_ES").monthName(root.mo, Locale.LongFormat) + " " + root.yr
-                               : root.viewMode === "week" ? root.dateLabel(root.viewDate(0)) + " – " + root.dateLabel(root.viewDate(6)) + " " + root.viewDate(6).getFullYear()
-                               : root.dateLabel(root.focusDate) + " " + root.yr).toUpperCase()
+                        text: (Qt.locale("es_ES").monthName(root.mo, Locale.LongFormat) + " " + root.yr).toUpperCase()
                         color: Theme.fg; font.family: Theme.font; font.pixelSize: 12; font.bold: true
                         horizontalAlignment: Text.AlignHCenter
                     }
@@ -136,28 +118,10 @@ Item {
             }
         }
 
-        RowLayout {
-            Layout.fillWidth: true
-            spacing: 4
-            Repeater {
-                model: [{ label: "Día", value: "day" }, { label: "Semana", value: "week" }, { label: "Mes", value: "month" }]
-                Rectangle {
-                    required property var modelData
-                    Layout.fillWidth: true
-                    implicitHeight: 28
-                    radius: 7
-                    color: root.viewMode === modelData.value ? Theme.tintSoft : (viewMouse.containsMouse ? Theme.tintHover : "transparent")
-                    Text { anchors.centerIn: parent; text: modelData.label; color: root.viewMode === modelData.value ? Theme.accent : Theme.fgDim; font.family: Theme.font; font.pixelSize: 11; font.bold: root.viewMode === modelData.value }
-                    MouseArea { id: viewMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: CalendarState.viewMode = modelData.value }
-                }
-            }
-        }
-
         Rectangle { Layout.fillWidth: true; height: 1; color: Theme.borderSep }
 
         Row {
             Layout.fillWidth: true
-            visible: root.viewMode === "month"
             Repeater {
                 model: ["Do", "Lu", "Ma", "Mi", "Ju", "Vi", "Sa"]
                 Text {
@@ -173,7 +137,6 @@ Item {
         Grid {
             id: calGrid
             Layout.fillWidth: true; columns: 7
-            visible: root.viewMode === "month"
             property int firstDay: root.getFirstDay(root.yr, root.mo)
             property int daysInMonth: root.getDaysInMonth(root.yr, root.mo)
             property int daysInPrevMonth: root.getDaysInPrevMonth(root.yr, root.mo)
@@ -236,48 +199,5 @@ Item {
             }
         }
 
-        ColumnLayout {
-            Layout.fillWidth: true
-            visible: root.viewMode !== "month"
-            spacing: 4
-
-            Repeater {
-                model: root.viewMode === "week" ? 7 : 1
-                Rectangle {
-                    id: agendaDay
-                    required property int index
-                    readonly property var date: root.viewDate(index)
-                    readonly property string dateKey: ReminderService.dateKey(date.getFullYear(), date.getMonth(), date.getDate())
-                    readonly property var reminders: ReminderService.forDate(dateKey)
-                    Layout.fillWidth: true
-                    implicitHeight: root.viewMode === "week" ? 42 : Math.max(90, dayContent.implicitHeight + 20)
-                    radius: 8
-                    color: agendaMouse.containsMouse ? Theme.bgCardHover : Theme.bgCard
-                    border.width: dateKey === root.selDate ? 1 : 0
-                    border.color: Theme.borderFocus
-
-                    ColumnLayout {
-                        id: dayContent
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter; leftMargin: 10; rightMargin: 10 }
-                        spacing: 2
-                        Text {
-                            Layout.fillWidth: true
-                            text: Qt.locale("es_ES").dayName(agendaDay.date.getDay(), Locale.ShortFormat).toUpperCase() + "  " + root.dateLabel(agendaDay.date)
-                            color: agendaDay.dateKey === ReminderService.todayKey() ? Theme.accent : Theme.fg
-                            font.family: Theme.font; font.pixelSize: 11; font.bold: true
-                        }
-                        Text {
-                            Layout.fillWidth: true
-                            text: agendaDay.reminders.length ? agendaDay.reminders.map(function(ev) { return (ev.allday ? "Todo el día" : ev.time) + "  " + ev.title }).join("  ·  ") : "Sin recordatorios"
-                            color: Theme.fgDim; font.family: Theme.font; font.pixelSize: 10
-                            elide: Text.ElideRight
-                            maximumLineCount: root.viewMode === "day" ? 4 : 1
-                            wrapMode: root.viewMode === "day" ? Text.Wrap : Text.NoWrap
-                        }
-                    }
-                    MouseArea { id: agendaMouse; anchors.fill: parent; hoverEnabled: true; cursorShape: Qt.PointingHandCursor; onClicked: root.focusOn(agendaDay.date, true) }
-                }
-            }
-        }
     }
 }
