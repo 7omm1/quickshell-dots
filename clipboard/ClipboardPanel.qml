@@ -86,6 +86,28 @@ ColumnLayout {
 
         Rectangle {
             width: 28; height: 28; radius: 9
+            color: clearMa.containsMouse ? Theme.bgCardHover : "transparent"
+            Accessible.role: Accessible.Button
+            Accessible.name: panel.activeTab === 0 ? "Borrar historial de textos" : "Borrar historial de imágenes"
+
+            Text {
+                anchors.centerIn: parent
+                text: "󰆴"
+                color: Theme.rose
+                font.family: Theme.font
+                font.pixelSize: 13
+            }
+            MouseArea {
+                id: clearMa
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                onClicked: Clipboard.clearKind(panel.activeTab === 0 ? "text" : "image")
+            }
+        }
+
+        Rectangle {
+            width: 28; height: 28; radius: 9
             color: closeMa.containsMouse ? Theme.bgCardHover : "transparent"
 
             Text {

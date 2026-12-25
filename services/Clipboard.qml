@@ -71,7 +71,7 @@ Singleton {
 
     // ═══ Lectura del historial ══════════════════════════════════════
     function refresh() {
-        if (!listProc.running) listProc.running = true
+        if (!listProc.running && !clearKindProc.running) listProc.running = true
     }
 
     Process {
@@ -91,7 +91,9 @@ Singleton {
             "  esac; " +
             "done", "bash", root.cacheDir]
         stdout: StdioCollector {
-            onStreamFinished: root.parseList(this.text || "")
+            onStreamFinished: {
+                if (!clearKindProc.running) root.parseList(this.text || "")
+            }
         }
     }
 
@@ -152,6 +154,24 @@ Singleton {
             'cliphist list | grep -m1 "^$1"$\'\\t\' | cliphist delete; rm -f "$2"',
             "bash", String(entry.id), entry.path || ""]
         deleteProc.running = true
+    }
+
+    Process {
+        id: clearKindProc
+        onExited: Qt.callLater(root.refresh)
+    }
+
+    function clearKind(kind) {
+        if (clearKindProc.running || (kind !== "text" && kind !== "image")) return
+        if (listProc.running) listProc.running = false
+        clearKindProc.command = ["bash", "-c",
+            'mapfile -t lines < <(cliphist list); for line in "${lines[@]}"; do ' +
+            'content="${line#*$\'\\t\'}"; ' +
+            'case "$content" in "[[ binary data"*) type=image ;; *) type=text ;; esac; ' +
+            '[ "$type" = "$1" ] && printf "%s\\n" "$line" | cliphist delete; ' +
+            'done; if [ "$1" = image ]; then rm -f "$2"/*.png; fi',
+            "bash", kind, root.cacheDir]
+        clearKindProc.running = true
     }
 
     Process {
