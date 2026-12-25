@@ -1229,7 +1229,7 @@ Item {
 
         // ── 1. CARÁTULA + TÍTULO + ARTISTA + BARRA + CONTROLES (vertical) ──
         ColumnLayout {
-            spacing: 10
+            spacing: 0
             Layout.fillWidth: true
 
             // Carátula centrada
@@ -1417,6 +1417,7 @@ Item {
             Item {
                 id: titleClip
                 Layout.fillWidth: true
+                Layout.topMargin: 46
                 implicitHeight: titleText.implicitHeight
                 clip: true
 
@@ -1455,6 +1456,7 @@ Item {
             Text {
                 text: root.displayArtist
                 color: Theme.fgDim
+                Layout.topMargin: 14
                 font.family: Theme.font
                 font.pixelSize: 11
                 elide: Text.ElideRight
@@ -1465,6 +1467,7 @@ Item {
             // Barra de duración
             RowLayout {
                 Layout.fillWidth: true
+                Layout.topMargin: 14
                 spacing: 8
 
                 // Tiempo actual corriendo (izquierda de la píldora)
@@ -1528,6 +1531,7 @@ Item {
             // Botones centrados
             RowLayout {
                 Layout.alignment: Qt.AlignHCenter
+                Layout.topMargin: 16
                 spacing: 4
                 MCtrl { icon: "-10"; size: 40; fontSize: 12; onP: () => {
                     if (root.player && root.player.canSeek)

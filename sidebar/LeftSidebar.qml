@@ -721,7 +721,7 @@ Scope {
                                 opacity: tabFade.blend
                                 enabled: panel.requestedTab === panel.activeTab
                                 Layout.fillWidth: true
-                                implicitHeight: mp.implicitHeight + 88
+                                implicitHeight: mp.implicitHeight + 38
                                 color: mpHover.hovered ? Theme.bgCardHover : Theme.bgCard
                                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
                                 radius: Theme.radiusLg
@@ -734,7 +734,7 @@ Scope {
 
                                 MediaPlayerFull {
                                     id: mp
-                                    anchors { verticalCenter: parent.verticalCenter; left: parent.left; right: parent.right; margins: 14 }
+                                    anchors { top: parent.top; topMargin: 30; left: parent.left; right: parent.right; margins: 14 }
                                 }
                             }
 
