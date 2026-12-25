@@ -46,7 +46,7 @@ hl.env("HYPRCURSOR_SIZE", "24")
 hl.config({
 	general = {
 		gaps_in = 6,
-		gaps_out = 12,
+		gaps_out = 22,
 		border_size = 2,
 
 		-- Gradientes en formato Lua. Se sobreescriben en caliente desde
