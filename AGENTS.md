@@ -2,6 +2,10 @@
 
 Write code comments in English. Include comments when they provide useful context about the code, and avoid comments that merely explain obvious details or refer to the user's requests.
 
+# Panel backgrounds
+
+- Give all panels translucent backgrounds with blur. Apply the Hyprland layer blur rule to the surface that actually draws the background, including the shared screen frame for panels integrated into it. Preserve continuous shapes and avoid blur halos or seams at panel edges.
+
 # Bar popout panels
 
 - For new panels that open below the bar like notifications, battery, Wi-Fi, or volume, use the shared `Page` and frame in `bar/BarPopout.qml`. Register the page in `sizePage` and connect it to the existing `UIState.barPanel` selection; keep panel-specific content in its own component.

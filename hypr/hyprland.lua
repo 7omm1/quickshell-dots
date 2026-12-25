@@ -293,11 +293,11 @@ for _, namespace in ipairs({
 end
 
 hl.layer_rule({ match = { namespace = "qs-bar" }, blur = true, ignore_alpha = 0.8, xray = true })
+hl.layer_rule({ match = { namespace = "qs-screen-frame" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-leftsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-rightsidebar" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-bar-popout" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-wallpapers" }, blur = true, ignore_alpha = 0.8 })
-hl.layer_rule({ match = { namespace = "qs-osd" }, blur = true, ignore_alpha = 0.8 })
 hl.layer_rule({ match = { namespace = "qs-launcher" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-notifications" }, blur = true, ignore_alpha = 0.8 })
 
