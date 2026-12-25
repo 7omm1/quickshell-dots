@@ -12,6 +12,7 @@ Singleton {
     readonly property string defaultTheme: "forest-vermilion"
     property string currentTheme: defaultTheme
     property bool usePywal: false
+    property bool ready: false
 
     readonly property var themeList: [
         { id: "forest-vermilion",   name: "Cream × Forest × Vermilion" },
@@ -360,8 +361,7 @@ Singleton {
             root.usePywal = true
             walProc.running = true
             if (saveToDisk) {
-                saveThemeProc.command = ["bash", "-c", "printf '%s' 'pywal' > ~/.cache/quickshell_theme"]
-                saveThemeProc.running = true
+                savedThemeFile.setText("pywal")
             }
             return
         }
@@ -387,10 +387,10 @@ Singleton {
         root.iris     = p.iris
 
         _setGlassLayers(p.bgBase, p.accent)
+        root.ready = true
 
         if (saveToDisk) {
-            saveThemeProc.command = ["bash", "-c", "printf '%s' '" + root.currentTheme + "' > ~/.cache/quickshell_theme"]
-            saveThemeProc.running = true
+            savedThemeFile.setText(root.currentTheme)
         }
     }
 
@@ -443,12 +443,21 @@ Singleton {
         interval: 1500
         running: true
         repeat: true
-        onTriggered: loadSavedThemeProc.running = true
+        onTriggered: {
+            savedThemeFile.reload()
+            const saved = savedThemeFile.text().trim()
+            if (saved !== root.currentTheme && (saved === "pywal" || (saved in root.palettes)))
+                root.applyTheme(saved, false)
+        }
     }
 
-    Process {
-        id: saveThemeProc
-        command: ["bash", "-c", "true"]
+    FileView {
+        id: savedThemeFile
+        path: Quickshell.env("HOME") + "/.cache/quickshell_theme"
+        blockLoading: true
+        blockWrites: true
+        atomicWrites: true
+        printErrors: false
     }
 
     // Debounce + proceso para volcar el tema a Hyprland/Wofi.
@@ -462,19 +471,6 @@ Singleton {
     Process {
         id: syncExternalProc
         command: ["bash", "-c", "true"]
-    }
-
-    Process {
-        id: loadSavedThemeProc
-        command: ["bash", "-c", "cat ~/.cache/quickshell_theme 2>/dev/null"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const saved = (this.text || "").trim()
-                if (saved !== "" && saved !== root.currentTheme && (saved === "pywal" || (saved in root.palettes))) {
-                    root.applyTheme(saved, false)
-                }
-            }
-        }
     }
 
     Process {
@@ -495,9 +491,11 @@ Singleton {
             "2>/dev/null | od -An -v -tx1 | tr -d \" \\n\""]
         stdout: StdioCollector {
             onStreamFinished: {
+                if (!root.usePywal) return
                 const t = (this.text || "").trim()
                 if (t === "") {
                     root.applyTheme(root.defaultTheme, false)
+                    root.ready = true
                     return
                 }
 
@@ -529,17 +527,20 @@ Singleton {
                     } catch (e) {
                         root.applyTheme(root.defaultTheme, false)
                     }
+                    root.ready = true
                     return
                 }
 
                 // Extracción nativa: píxeles RGB de ffmpeg
                 root._applyWallpaperPixels(t, 40, 22)
+                root.ready = true
             }
         }
     }
 
     Component.onCompleted: {
-        applyTheme(root.currentTheme, false)
-        loadSavedThemeProc.running = true
+        const saved = savedThemeFile.text().trim()
+        applyTheme(saved, false)
+        if (!root.usePywal) root.ready = true
     }
 }

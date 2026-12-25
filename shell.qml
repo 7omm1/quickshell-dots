@@ -10,15 +10,26 @@ import "notifications"
 import "launcher"
 
 ShellRoot {
-    // Primero el capturador externo: queda debajo de la barra y de los paneles.
-    PanelCatcher {}
-    ScreenFrame {}
-    Bar {}
-    AlarmPanel {}
-    BarPopout {}
-    AlertEdgePanel {}
-    LeftSidebar {}
-    RightSidebar {}
+    // Create themed surfaces only after the saved palette has been applied.
+    LazyLoader {
+        active: Theme.ready
+        Scope {
+            PanelCatcher {}
+            ScreenFrame {}
+            Bar {}
+            AlarmPanel {}
+            BarPopout {}
+            AlertEdgePanel {}
+            LeftSidebar {}
+            RightSidebar {}
+            CaptureOverlay {}
+            OSD {}
+            BatteryWarning {}
+            NotificationPopups {}
+            Launcher {}
+            BottomLauncherTrigger {}
+        }
+    }
     PersistentProperties {
         id: quickControlSession
         reloadableId: "quickControls"
@@ -63,12 +74,6 @@ ShellRoot {
         }
     }
     LockScreen {}
-    CaptureOverlay {}
-    OSD {}
-    BatteryWarning {}
-    NotificationPopups {}
-    Launcher {}
-    BottomLauncherTrigger {}
 
     // Manejador IPC global: permite controlar Quickshell desde Hyprland (qs ipc call shell <fn>)
     IpcHandler {
