@@ -12,6 +12,7 @@ Singleton {
     id: root
 
     readonly property bool visible: UIState.launcherOpen
+    readonly property real panelWidth: 540
     property string query: ""
     property int selectedIndex: 0
     property var results: []

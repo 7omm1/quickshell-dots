@@ -15,7 +15,11 @@ Scope {
             color: "transparent"
             anchors.bottom: true
             anchors.left: true
-            anchors.right: true
+            readonly property real panelTotalW: Math.ceil(LauncherState.panelWidth * 1.04) + 44 * 2 + 48
+            margins.left: Math.max(10, Math.min(modelData.width - panelTotalW - 10,
+                                                modelData.width / 2 - panelTotalW / 2))
+                          + (panelTotalW - implicitWidth) / 2
+            implicitWidth: Math.min(LauncherState.panelWidth, modelData.width)
             implicitHeight: 34
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "qs-bottom-launcher-trigger"

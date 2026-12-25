@@ -57,7 +57,7 @@ Scope {
 
                 readonly property real cr: 22
                 readonly property real shoulderSize: 44
-                readonly property real baseW: 540
+                readonly property real baseW: LauncherState.panelWidth
                 readonly property real fullH: contentCol.implicitHeight + 28
 
                 property real progress: 0
