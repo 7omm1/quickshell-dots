@@ -97,6 +97,7 @@ ShellRoot {
         function toggleBluetoothPanel(): void { BluetoothPanelState.toggle() }
         function toggleVolumePanel(): void { VolumePanelState.toggle() }
         function toggleDnd(): void { UIState.dnd = !UIState.dnd }
+        function toggleNightLight(): void { UIState.toggleNightLight() }
         function toggleRecord(): void { UIState.toggleRecording() }
         function closeRecord(): void { UIState.recordDialog = false }
         function stopRecord(): void { UIState.stopRecording() }

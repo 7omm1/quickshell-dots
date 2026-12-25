@@ -3,6 +3,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Hyprland
 import QtQuick
+import QtCore
 
 Singleton {
     id: root
@@ -78,7 +79,13 @@ Singleton {
                 && result.every((screen, i) => screen === realScreens[i])) return
         realScreens = result
     }
-    Component.onCompleted: updateRealScreens()
+    Component.onCompleted: {
+        updateRealScreens()
+        if (nightLightPrefs.enabled) {
+            nightLight = true
+            runCmd("pgrep -x hyprsunset >/dev/null || hyprsunset -t 3500")
+        }
+    }
     Connections {
         target: Quickshell
         function onScreensChanged() { root.updateRealScreens() }
@@ -91,13 +98,21 @@ Singleton {
     property bool keepAwake:  false
     property int nightLightRevision: 0
 
+    Settings {
+        id: nightLightPrefs
+        location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/quickshell-night-light.ini"
+        property bool enabled: false
+    }
+
     Process {
         id: nightLightQuery
         property int revision: 0
         command: ["pgrep", "-x", "hyprsunset"]
         onExited: function(code) {
-            if (revision === root.nightLightRevision)
+            if (revision === root.nightLightRevision) {
                 root.nightLight = code === 0
+                nightLightPrefs.enabled = root.nightLight
+            }
         }
     }
 
@@ -105,7 +120,6 @@ Singleton {
         interval: 2000
         running: true
         repeat: true
-        triggeredOnStart: true
         onTriggered: {
             if (nightLightQuery.running) return
             nightLightQuery.revision = root.nightLightRevision
@@ -203,6 +217,7 @@ Singleton {
     function toggleNightLight() {
         nightLightRevision++
         nightLight = !nightLight
+        nightLightPrefs.enabled = nightLight
         const cmd = nightLight ? "hyprsunset -t 3500" : "pkill -x hyprsunset"
         runCmd(cmd)
     }

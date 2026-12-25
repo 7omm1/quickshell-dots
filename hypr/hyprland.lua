@@ -235,7 +235,7 @@ hl.bind("SUPER + SHIFT + 4", hl.dsp.window.move({ workspace = "4" }))
 hl.bind("SUPER + SHIFT + 5", hl.dsp.window.move({ workspace = "5" }))
 
 -- Luz nocturna (hyprsunset)
-hl.bind("SUPER + F9", hl.dsp.exec_cmd("pkill hyprsunset || hyprsunset -t 4500"))
+hl.bind("SUPER + F9", hl.dsp.exec_cmd("qs ipc call shell toggleNightLight"))
 
 -- Redimensionar con teclado (repeating = repetir al mantener)
 hl.bind("SUPER + SHIFT + H", hl.dsp.window.resize({ x = -20, y = 0, relative = true }), { repeating = true })
