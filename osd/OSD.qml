@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Wayland
 import QtQuick
 import "../services"
+import "../sidebar"
 
 Scope {
     Variants {
@@ -9,32 +10,54 @@ Scope {
         PanelWindow {
             required property var modelData
             screen: modelData
-            visible: System.osdVisible
+            visible: System.osdVisible || osdPanel.progress > 0
             color: "transparent"
             WlrLayershell.namespace: "qs-osd"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            // Ventana ajustada a la píldora: no captura clics fuera de ella.
-            anchors.bottom: true; anchors.left: true
-            margins.bottom: 60
-            margins.left: (modelData.width - osdPill.width) / 2
-            implicitWidth: osdPill.width
-            implicitHeight: osdPill.height
+            anchors.left: true
+            anchors.top: true
+            margins.top: (modelData.height - implicitHeight) / 2
+            implicitWidth: 82
+            implicitHeight: 230
+            mask: Region { x: 0; y: 0; width: 0; height: 0 }
 
-            Rectangle {
-                id: osdPill
-                x: 0
-                y: 0
-                width: 260
-                height: 54
-                color: Theme.bgShell
-                radius: 27
-                border.color: Theme.borderFocus
-                border.width: 1
+            onImplicitHeightChanged: osdPanel.updateGeometry()
+            Connections {
+                target: modelData
+                function onHeightChanged() { osdPanel.updateGeometry() }
+            }
+            Component.onDestruction: UIState.setOsdGeometry(modelData.name, null)
 
-                Row {
-                    anchors.centerIn: parent
+            Item {
+                id: osdPanel
+                property real progress: 0
+                readonly property real corner: Math.min(18 * progress, width / 2, height / 2)
+                x: 10
+                width: 72 * progress
+                height: 230
+                clip: true
+
+                function updateGeometry() {
+                    UIState.setOsdGeometry(modelData.name, progress > 0 ? {
+                        top: (modelData.height - height) / 2,
+                        bottom: (modelData.height + height) / 2,
+                        right: x + width,
+                        corner: corner
+                    } : null)
+                }
+                onWidthChanged: updateGeometry()
+                onCornerChanged: updateGeometry()
+                onHeightChanged: updateGeometry()
+                Component.onCompleted: updateGeometry()
+                DropReveal { target: osdPanel; open: System.osdVisible }
+
+                Column {
+                    x: 4
+                    width: 64
+                    anchors.verticalCenter: parent.verticalCenter
+                    opacity: Math.max(0, (osdPanel.progress - 0.3) / 0.7)
                     spacing: 14
 
                     Text {
@@ -42,18 +65,20 @@ Scope {
                         color: System.osdLabel === "Mute" ? Theme.rose : Theme.accent
                         font.family: Theme.font
                         font.pixelSize: 22
-                        anchors.verticalCenter: parent.verticalCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
                     }
 
                     Item {
-                        width: 130; height: 6
-                        anchors.verticalCenter: parent.verticalCenter
-                        Rectangle { anchors.fill: parent; radius: 3; color: Theme.tintHover }
+                        width: 16; height: 130
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        Rectangle { anchors.fill: parent; radius: 8; color: Theme.tintHover }
                         Rectangle {
-                            width: parent.width * Math.max(0, Math.min(1, System.osdValue))
-                            height: parent.height; radius: 3
+                            anchors.bottom: parent.bottom
+                            width: parent.width
+                            height: parent.height * Math.max(0, Math.min(1, System.osdValue))
+                            radius: 8
                             color: System.osdLabel === "Mute" ? Theme.rose : Theme.accent
-                            Behavior on width { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
+                            Behavior on height { NumberAnimation { duration: 120; easing.type: Easing.OutCubic } }
                         }
                     }
 
@@ -63,8 +88,9 @@ Scope {
                         font.family: Theme.font
                         font.pixelSize: 13
                         font.bold: true
-                        width: 44
-                        anchors.verticalCenter: parent.verticalCenter
+                        width: parent.width
+                        horizontalAlignment: Text.AlignHCenter
+                        anchors.horizontalCenter: parent.horizontalCenter
                     }
                 }
             }

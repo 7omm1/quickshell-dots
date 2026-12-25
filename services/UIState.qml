@@ -18,6 +18,14 @@ Singleton {
     readonly property bool calendarOpen: barPanel === "calendar"
     property string barPanel: ""
     property var alertPanelGeometry: ({})
+    property var osdGeometry: ({})
+
+    function setOsdGeometry(name, geometry) {
+        const updated = Object.assign({}, osdGeometry)
+        if (geometry) updated[name] = geometry
+        else delete updated[name]
+        osdGeometry = updated
+    }
 
     function setAlertPanelGeometry(name, geometry) {
         const updated = Object.assign({}, alertPanelGeometry)

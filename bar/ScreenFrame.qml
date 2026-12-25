@@ -21,10 +21,15 @@ Scope {
             readonly property real alertCorner: alertGeometry ? alertGeometry.corner : 0
             readonly property real alertTop: alertGeometry ? alertGeometry.top : height - edge - corner
             readonly property real alertLeft: alertGeometry ? alertGeometry.left : width - edge
+            readonly property var osdGeometry: UIState.osdGeometry[modelData.name] || null
+            readonly property real osdTop: osdGeometry ? osdGeometry.top : height / 2
+            readonly property real osdBottom: osdGeometry ? osdGeometry.bottom : height / 2
+            readonly property real osdRight: osdGeometry ? osdGeometry.right : edge
+            readonly property real osdCorner: osdGeometry ? osdGeometry.corner : 0
             readonly property var monitor: Hyprland.monitorFor(modelData)
 
             screen: modelData
-            visible: !(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
+            visible: osdGeometry || !(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
             color: "transparent"
             anchors.top: true
             anchors.bottom: true
@@ -77,6 +82,14 @@ Scope {
                     }
                     PathLine { x: frame.edge + frame.corner; y: frame.height - frame.edge }
                     PathArc { x: frame.edge; y: frame.height - frame.edge - frame.corner; radiusX: frame.corner; radiusY: frame.corner }
+                    PathLine { x: frame.edge; y: frame.osdBottom + frame.osdCorner }
+                    PathArc { x: frame.edge + frame.osdCorner; y: frame.osdBottom; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Clockwise }
+                    PathLine { x: frame.osdRight - frame.osdCorner; y: frame.osdBottom }
+                    PathArc { x: frame.osdRight; y: frame.osdBottom - frame.osdCorner; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.osdRight; y: frame.osdTop + frame.osdCorner }
+                    PathArc { x: frame.osdRight - frame.osdCorner; y: frame.osdTop; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.edge + frame.osdCorner; y: frame.osdTop }
+                    PathArc { x: frame.edge; y: frame.osdTop - frame.osdCorner; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Clockwise }
                     PathLine { x: frame.edge; y: frame.barHeight + frame.corner }
                     PathArc { x: frame.edge + frame.corner; y: frame.barHeight; radiusX: frame.corner; radiusY: frame.corner }
                 }
