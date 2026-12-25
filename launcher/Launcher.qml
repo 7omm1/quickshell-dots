@@ -2,12 +2,11 @@ import Quickshell
 import Quickshell.Wayland
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
+import QtQuick.Effects
 import "../services"
 import "../sidebar"
 
-// Panel de resultados del buscador. Se despliega desde la barra, justo
-// debajo de la caja de búsqueda, con la misma forma que el resto de paneles
-// (esquinas cóncavas, DropReveal y blur del compositor).
 Scope {
     id: root
 
@@ -17,29 +16,23 @@ Scope {
             id: win
             required property var modelData
             screen: modelData
-            visible: UIState.launcherOpen || panel.progress > 0.001
+            readonly property bool selected: UIState.launcherOpen && UIState.launcherBottomScreen === modelData
+            visible: selected || panel.progress > 0.001
             color: "transparent"
             WlrLayershell.namespace: "qs-launcher"
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
-            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            WlrLayershell.keyboardFocus: win.selected
+                ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
-            // El panel también forma parte del grupo que conserva el foco:
-            // así los clics en los resultados no se interpretan como un clic
-            // fuera del buscador.
-            Component.onCompleted: UIState.addLauncherFocusWindow(win)
-            Component.onDestruction: UIState.removeLauncherFocusWindow(win)
-
-            readonly property real panelTotalW: Math.ceil(panel.baseW * 1.04) + panel.cr * 2
-            readonly property real anchorX: UIState.launcherAnchorX > 0
-                ? UIState.launcherAnchorX : modelData.width / 2
+            readonly property real panelTotalW: Math.ceil(panel.baseW * 1.04) + panel.shoulderSize * 2 + 48
 
             // Ventana ajustada al panel para no bloquear la barra ni el
             // capturador de clics externos.
-            anchors.top: true; anchors.left: true
-            margins.top: Theme.barHeight
+            anchors.bottom: true; anchors.left: true
+            margins.bottom: 10
             margins.left: Math.max(10, Math.min(modelData.width - panelTotalW - 10,
-                                                anchorX - panelTotalW / 2))
+                                                modelData.width / 2 - panelTotalW / 2))
             implicitWidth: panelTotalW
             // Altura fija: el panel anima dentro de la superficie sin forzar
             // un redimensionado Wayland en cada frame.
@@ -47,13 +40,13 @@ Scope {
 
             DropReveal {
                 target: panel
-                open: UIState.launcherOpen
+                open: win.selected
             }
 
             // Clic en la zona transparente bajo el panel = cerrar el buscador.
             MouseArea {
                 x: 0
-                y: panel.height
+                y: 0
                 width: parent.width
                 height: Math.max(0, parent.height - panel.height)
                 onClicked: LauncherState.hide()
@@ -63,44 +56,119 @@ Scope {
                 id: panel
 
                 readonly property real cr: 22
-                readonly property real baseW: 380
+                readonly property real shoulderSize: 44
+                readonly property real baseW: 540
                 readonly property real fullH: contentCol.implicitHeight + 28
 
                 property real progress: 0
+                onProgressChanged: {
+                    if (progress <= 0 && UIState.launcherBottomScreen === win.modelData)
+                        LauncherState.finishClose()
+                }
+
+                HoverHandler {
+                    id: panelHover
+                    enabled: win.selected
+                    margin: 10
+                    onHoveredChanged: {
+                        if (hovered) closeOnLeave.stop()
+                        else if (win.selected) closeOnLeave.restart()
+                    }
+                }
+
+                Timer {
+                    id: closeOnLeave
+                    interval: 350
+                    onTriggered: {
+                        if (win.selected && UIState.launcherHoverManaged && !LauncherState.query && !panelHover.hovered && !UIState.launcherBottomTriggerHovered) LauncherState.hide()
+                    }
+                }
+
+                Connections {
+                    target: LauncherState
+                    function onQueryChanged() {
+                        if (!win.selected) return
+                        if (LauncherState.query) closeOnLeave.stop()
+                        else if (!panelHover.hovered && !UIState.launcherBottomTriggerHovered)
+                            closeOnLeave.restart()
+                    }
+                }
+
+                Connections {
+                    target: UIState
+                    function onLauncherBottomTriggerHoveredChanged() {
+                        if (!win.selected || !UIState.launcherHoverManaged) return
+                        if (UIState.launcherBottomTriggerHovered) closeOnLeave.stop()
+                        else if (!panelHover.hovered) closeOnLeave.restart()
+                    }
+                }
+
+                Timer {
+                    id: focusInput
+                    interval: 50
+                    onTriggered: if (win.selected) bottomInput.forceActiveFocus()
+                }
+
+                Connections {
+                    target: win
+                    function onSelectedChanged() {
+                        if (win.selected) {
+                            if (UIState.launcherHoverManaged) closeOnLeave.restart()
+                            focusInput.restart()
+                        } else {
+                            closeOnLeave.stop()
+                            focusInput.stop()
+                            if (panel.progress <= 0 && UIState.launcherBottomScreen === win.modelData)
+                                LauncherState.finishClose()
+                        }
+                    }
+                }
 
                 x: (parent.width - width) / 2
-                y: 0
+                y: parent.height - height
                 width: baseW * (0.55 + 0.45 * progress)
                 height: Math.max(0, fullH * progress)
 
-                // Aletas exteriores: el panel se une a la barra por ambos lados.
-                ConcaveCorner {
-                    x: -r
-                    y: 0
-                    r: Math.min(panel.cr * panel.progress, panel.height)
-                    color: Theme.bgShell
+                Shape {
+                    id: background
+                    visible: false
+                    readonly property real shoulder: Math.min(panel.shoulderSize * panel.progress, panel.height)
+                    readonly property real corner: Math.min(panel.cr * panel.progress, panel.width / 2, panel.height / 2)
+                    x: -shoulder
+                    width: panel.width + shoulder * 2
+                    height: panel.height
+                    preferredRendererType: Shape.CurveRenderer
+                    ShapePath {
+                        fillColor: Theme.bgShell
+                        strokeWidth: 0
+                        startX: 0; startY: 0
+                        PathLine { x: background.width; y: 0 }
+                        PathArc { x: background.width - background.shoulder; y: background.shoulder; radiusX: background.shoulder; radiusY: background.shoulder; direction: PathArc.Counterclockwise }
+                        PathLine { x: background.width - background.shoulder; y: background.height - background.corner }
+                        PathArc { x: background.width - background.shoulder - background.corner; y: background.height; radiusX: background.corner; radiusY: background.corner; direction: PathArc.Clockwise }
+                        PathLine { x: background.shoulder + background.corner; y: background.height }
+                        PathArc { x: background.shoulder; y: background.height - background.corner; radiusX: background.corner; radiusY: background.corner; direction: PathArc.Clockwise }
+                        PathLine { x: background.shoulder; y: background.shoulder }
+                        PathArc { x: 0; y: 0; radiusX: background.shoulder; radiusY: background.shoulder; direction: PathArc.Counterclockwise }
+                    }
                 }
-                ConcaveCorner {
-                    x: panel.width
-                    y: 0
-                    mirror: true
-                    r: Math.min(panel.cr * panel.progress, panel.height)
-                    color: Theme.bgShell
+
+                MultiEffect {
+                    anchors.fill: background
+                    source: background
+                    visible: true
+                    shadowEnabled: true
+                    shadowColor: "#99000000"
+                    shadowBlur: 0.8
+                    shadowVerticalOffset: -3
+                    autoPaddingEnabled: true
+                    rotation: 180
                 }
 
                 Item {
                     id: body
                     anchors.fill: parent
                     clip: true
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Theme.bgShell
-                        topLeftRadius: 0
-                        topRightRadius: 0
-                        bottomLeftRadius: panel.cr * panel.progress
-                        bottomRightRadius: panel.cr * panel.progress
-                    }
 
                     ColumnLayout {
                         id: contentCol
@@ -115,7 +183,7 @@ Scope {
                         ListView {
                             id: resultsList
                             Layout.fillWidth: true
-                            Layout.preferredHeight: Math.max(64, Math.min(contentHeight + topMargin + bottomMargin, 336))
+                            Layout.preferredHeight: Math.max(64, Math.min(contentHeight + topMargin + bottomMargin, 220))
                             // Margen vertical para que el rebote no se recorte
                             // contra el clip de la lista.
                             topMargin: 4
@@ -250,6 +318,51 @@ Scope {
                                     intensity: 0.5
                                     onEntered: LauncherState.selectedIndex = rowWrap.index
                                     onClicked: LauncherState.activateIndex(rowWrap.index)
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            visible: true
+                            Layout.fillWidth: true
+                            Layout.preferredHeight: visible ? 38 : 0
+                            radius: Theme.radiusMd
+                            color: Theme.bgCard
+                            border.color: Theme.borderFocus
+                            TextInput {
+                                id: bottomInput
+                                anchors.fill: parent
+                                anchors.leftMargin: 12
+                                anchors.rightMargin: 12
+                                verticalAlignment: TextInput.AlignVCenter
+                                color: Theme.fg
+                                font.family: Theme.font
+                                font.pixelSize: 12
+                                selectByMouse: true
+                                clip: true
+                                onTextEdited: LauncherState.query = text
+                                Keys.onEscapePressed: LauncherState.hide()
+                                Keys.onDownPressed: LauncherState.move(1)
+                                Keys.onUpPressed: LauncherState.move(-1)
+                                Keys.onTabPressed: LauncherState.move(1)
+                                Keys.onReturnPressed: LauncherState.activate()
+                                Text {
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    visible: !bottomInput.text
+                                    text: "󰍉  Buscar aplicaciones"
+                                    color: Theme.fgDim
+                                    font: bottomInput.font
+                                }
+                            }
+                            Connections {
+                                target: LauncherState
+                                function onQueryChanged() { if (bottomInput.text !== LauncherState.query) bottomInput.text = LauncherState.query }
+                            }
+                            Connections {
+                                target: UIState
+                                function onLauncherOpenChanged() {
+                                    if (win.selected)
+                                        Qt.callLater(function() { if (win.selected) bottomInput.forceActiveFocus() })
                                 }
                             }
                         }

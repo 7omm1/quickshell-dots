@@ -3,6 +3,7 @@ import Quickshell.Wayland
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import Qt.labs.folderlistmodel
 import Qt5Compat.GraphicalEffects
 import "../services"
 
@@ -1416,13 +1417,30 @@ Scope {
 
                                 readonly property string wDir: WallApply.libraryPath
 
+                                function refreshLibrary() {
+                                    if (wallsReadV.running)
+                                        refreshPending = true
+                                    else
+                                        wallsReadV.running = true
+                                }
+
+                                FolderListModel {
+                                    folder: "file://" + wallTab.wDir.split("/").map(encodeURIComponent).join("/")
+                                    showDirs: false
+                                    showHidden: true
+                                    onCountChanged: wallpaperRefresh.restart()
+                                }
+
+                                Timer {
+                                    id: wallpaperRefresh
+                                    interval: 100
+                                    onTriggered: wallTab.refreshLibrary()
+                                }
+
                                 Connections {
                                     target: WallApply
                                     function onLibraryChanged() {
-                                        if (wallsReadV.running)
-                                            wallTab.refreshPending = true
-                                        else
-                                            wallsReadV.running = true
+                                        wallTab.refreshLibrary()
                                     }
                                 }
 
@@ -1463,10 +1481,10 @@ Scope {
                                             const m = {}
                                             for (let i = 0; i < list.length; i++)
                                                 m[list[i]] = base + list[i].split("/").pop().replace(/[^\w.-]/g, "_") + ".jpg"
+                                            const selected = wallTab.cur
                                             wallTab.thumbMap = m
                                             wallTab.walls = list
-                                            // Arranca en el fondo que ya está aplicado
-                                            const i = list.indexOf(WallApply.applied)
+                                            const i = list.indexOf(selected || WallApply.applied)
                                             wallTab.idx = i >= 0 ? i : Math.max(0, Math.min(wallTab.idx, list.length - 1))
                                         }
                                     }

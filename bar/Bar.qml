@@ -7,7 +7,6 @@ import QtQuick
 import QtQuick.Layouts
 import "../services"
 import "../sidebar"
-import "../launcher"
 
 Scope {
     TaskProgress { id: taskProgress }
@@ -412,13 +411,6 @@ Scope {
             onGroupedWindowsChanged: syncTaskGroups()
             color: "transparent"
 
-            // ESC cierra el buscador aunque el foco esté en otro resultado.
-            Shortcut {
-                sequence: "Escape"
-                enabled: UIState.launcherOpen
-                onActivated: LauncherState.hide()
-            }
-
             anchors.top: true
             anchors.left: true
             anchors.right: true
@@ -427,38 +419,8 @@ Scope {
 
             WlrLayershell.namespace: "qs-bar"
             WlrLayershell.layer: WlrLayer.Overlay
-            // Solo pedimos foco de teclado mientras el buscador está abierto.
-            // Con OnDemand permanente, al reaparecer la barra tras salir de
-            // pantalla completa Hyprland le daba el foco y las teclas dejaban
-            // de llegar a la ventana (se recuperaba cambiando de workspace).
-            // Con None el compositor nunca enfoca la barra; el foco del
-            // buscador lo gestiona HyprlandFocusGrab en shell.qml.
-            WlrLayershell.keyboardFocus: UIState.launcherOpen
-                ? WlrKeyboardFocus.OnDemand
-                : WlrKeyboardFocus.None
-
-            // La ventana forma parte del grupo que conserva el foco con el
-            // buscador abierto.
-            Component.onCompleted: {
-                syncTaskGroups()
-                UIState.addLauncherFocusWindow(win)
-            }
-            Component.onDestruction: UIState.removeLauncherFocusWindow(win)
-
-            // Abrir el buscador (clic, atajo o IPC) enfoca la caja de la barra.
-            Connections {
-                target: UIState
-                function onLauncherOpenChanged() {
-                    if (UIState.launcherOpen) {
-                        Qt.callLater(function() {
-                            launchInput.forceActiveFocus()
-                            launchInput.cursorPosition = launchInput.text.length
-                        })
-                    } else {
-                        launchInput.focus = false
-                    }
-                }
-            }
+            WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+            Component.onCompleted: syncTaskGroups()
 
             Item {
                 anchors.fill: parent
@@ -761,144 +723,6 @@ Scope {
                                     }
                                 }
                             }
-
-                            // Buscador de la barra: lupa + campo de texto. Al
-                            // enfocar o escribir despliega el panel de resultados
-                            // justo debajo, alineado con esta caja.
-                            Rectangle {
-                                id: searchPill
-                                readonly property bool expanded: searchHover.hovered || UIState.launcherOpen || launchInput.activeFocus
-                                implicitWidth: expanded ? 230 : 34
-                                implicitHeight: 34
-                                radius: 17
-                                clip: true
-                                color: Theme.bgCard
-                                border.width: 1
-                                border.color: (UIState.launcherOpen || launchInput.activeFocus)
-                                    ? Theme.borderFocus : Theme.borderCard
-                                Layout.alignment: Qt.AlignVCenter
-                                Layout.minimumWidth: 34
-
-                                Behavior on implicitWidth {
-                                    NumberAnimation { duration: 360; easing.type: Easing.InOutCubic }
-                                }
-
-                                HoverHandler { id: searchHover }
-
-                                property real jellyX: 1
-                                property real jellyY: 1
-
-                                transform: Scale {
-                                    origin.x: searchPill.width / 2
-                                    origin.y: searchPill.height / 2
-                                    xScale: searchPill.jellyX
-                                    yScale: searchPill.jellyY
-                                }
-
-                                function reportRect() {
-                                    const p = searchPill.mapToGlobal(Qt.point(0, 0))
-                                    // mapToGlobal es relativo a la ventana de la barra:
-                                    // se suma su margen izquierdo (10) como en PanelIcon.
-                                    UIState.launcherAnchorX = p.x + 10 + searchPill.width / 2
-                                }
-
-                                Component.onCompleted: Qt.callLater(reportRect)
-                                onXChanged: reportRect()
-                                onWidthChanged: reportRect()
-
-                                Timer {
-                                    interval: 250
-                                    running: true
-                                    repeat: true
-                                    triggeredOnStart: true
-                                    onTriggered: searchPill.reportRect()
-                                }
-
-                                // El efecto gomita va DEBAJO del campo de texto:
-                                // si lo tapara, el TextInput nunca recibiría el
-                                // clic y no se podría colocar el cursor ni
-                                // seleccionar texto.
-                                GummyMouseArea {
-                                    anchors.fill: parent
-                                    intensity: 0.45
-                                    cursorShape: Qt.IBeamCursor
-                                    onClicked: {
-                                        LauncherState.show()
-                                        launchInput.forceActiveFocus()
-                                        launchInput.cursorPosition = launchInput.text.length
-                                    }
-                                }
-
-                                RowLayout {
-                                    anchors { fill: parent; leftMargin: 9; rightMargin: 10 }
-                                    spacing: 8
-
-                                    Text {
-                                        text: "󰍉"
-                                        Layout.preferredWidth: 16
-                                        horizontalAlignment: Text.AlignHCenter
-                                        color: (UIState.launcherOpen || launchInput.activeFocus)
-                                            ? Theme.accent : Theme.fgDim
-                                        font.family: Theme.font
-                                        font.pixelSize: 16
-                                    }
-
-                                    Item {
-                                        Layout.fillWidth: true
-                                        Layout.fillHeight: true
-                                        opacity: Math.max(0, Math.min(1, (searchPill.width - 50) / 90))
-                                        enabled: searchPill.expanded
-
-                                        TextInput {
-                                            id: launchInput
-                                            anchors.fill: parent
-                                            color: Theme.fg
-                                            font.family: Theme.font
-                                            font.pixelSize: 12
-                                            verticalAlignment: Text.AlignVCenter
-                                            selectByMouse: true
-                                            clip: true
-                                            text: LauncherState.query
-
-                                            // El calendario puede tener el foco de teclado:
-                                            // abrir primero permite que la barra lo reciba.
-                                            TapHandler {
-                                                acceptedButtons: Qt.LeftButton
-                                                onPressedChanged: if (pressed) LauncherState.show()
-                                            }
-
-                                            onTextEdited: LauncherState.query = text
-
-                                            // La edición rompe el binding de `text`;
-                                            // este enlace mantiene la caja sincronizada
-                                            // cuando el estado limpia o cambia la consulta.
-                                            Connections {
-                                                target: LauncherState
-                                                function onQueryChanged() {
-                                                    if (launchInput.text !== LauncherState.query) {
-                                                        launchInput.text = LauncherState.query
-                                                        launchInput.cursorPosition = launchInput.text.length
-                                                    }
-                                                }
-                                            }
-
-                                            onActiveFocusChanged: {
-                                                if (activeFocus) LauncherState.show()
-                                            }
-
-                                            Keys.onEscapePressed: {
-                                                LauncherState.hide()
-                                                focus = false
-                                            }
-                                            Keys.onDownPressed: LauncherState.move(1)
-                                            Keys.onUpPressed: LauncherState.move(-1)
-                                            Keys.onTabPressed: LauncherState.move(1)
-                                            Keys.onReturnPressed: LauncherState.activate()
-                                        }
-                                    }
-                                }
-                            }
-
 
                             // Aplicaciones abiertas y bandeja del sistema en una sola píldora
                             Rectangle {

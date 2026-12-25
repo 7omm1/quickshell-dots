@@ -1,6 +1,7 @@
 pragma Singleton
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 import "../services"
 
@@ -42,16 +43,28 @@ Singleton {
 
     function toggle() {
         if (visible) hide()
-        else show()
+        else {
+            const focused = Hyprland.focusedMonitor
+            const screen = UIState.realScreens.find(s => Hyprland.monitorFor(s) === focused)
+                || UIState.realScreens[0]
+            show(screen, false)
+        }
     }
 
-    function show() {
+    function show(screen, hoverManaged) {
+        if (!screen) return
+        UIState.launcherBottomScreen = screen
+        UIState.launcherHoverManaged = hoverManaged
         UIState.launcherOpen = true
         refresh()
     }
 
     function hide() {
         UIState.launcherOpen = false
+    }
+
+    function finishClose() {
+        if (UIState.launcherOpen) return
         query = ""
         selectedIndex = 0
     }
@@ -158,9 +171,6 @@ Singleton {
         function onLauncherOpenChanged() {
             if (UIState.launcherOpen) {
                 root.refresh()
-            } else {
-                root.query = ""
-                root.selectedIndex = 0
             }
         }
     }

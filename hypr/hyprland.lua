@@ -15,7 +15,7 @@ local fileManager = [[sh -c 'if command -v yazi >/dev/null; then exec kitty -e y
 -- cae al lanzador propio del shell. La hoja de estilos la genera
 -- scripts/sync-theme-external.sh con la paleta activa del shell; si aún
 -- no existe, se usa la de reserva incluida en el repo.
-local menu = [[sh -c 'style="$HOME/.cache/quickshell_wofi.css"; [ -f "$style" ] || style="$HOME/.config/wofi/style.css"; if [ -x "$HOME/.config/wofi/wofi-hover" ]; then exec "$HOME/.config/wofi/wofi-hover" --show drun --conf "$HOME/.config/wofi/config" --style "$style"; else exec qs ipc call shell toggleLauncher; fi']]
+local menu = "qs ipc call shell toggleLauncher"
 
 -- ==========================================================
 -- Monitores
