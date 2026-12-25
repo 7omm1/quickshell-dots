@@ -58,7 +58,7 @@ Scope {
             anchors.top: true
             anchors.left: true
             anchors.right: true
-            margins.top: 60
+            margins.top: Theme.barHeight
             implicitHeight: heightLimit
 
             onSelectedPanelChanged: {

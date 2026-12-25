@@ -20,7 +20,7 @@ Scope {
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             anchors.top: true; anchors.left: true
-            margins.top: 60
+            margins.top: Theme.barHeight
             margins.left: Math.max(0, (modelData.width - implicitWidth) / 2)
             implicitWidth: 364
             implicitHeight: 210

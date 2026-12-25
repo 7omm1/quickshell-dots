@@ -155,6 +155,7 @@ Singleton {
     readonly property int radiusXl: 22
     readonly property int panelR:   20
     readonly property int barH:     44
+    readonly property int barHeight: 54
     readonly property int monitorR: 0
 
     // ═══════════════════════════════════════════════════════════════

@@ -203,7 +203,7 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             // Ventana ajustada al panel para no bloquear barra ni otros paneles.
             anchors.top: true; anchors.left: true
-            margins.top: 60
+            margins.top: Theme.barHeight
             margins.left: 10
             implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
             // Altura fija (todo el alto disponible). Si la ventana creciera
@@ -212,7 +212,8 @@ Scope {
             // tirones. La ventana solo se ajusta al ancho del panel.
             implicitHeight: panelWin.modelData.height - Theme.barH - 20
 
-            DropReveal { target: panel; open: LeftSidebarState.visible }
+            DropReveal { target: panel; open: LeftSidebarState.visible; openMs: 320; closeMs: 220 }
+            Component.onDestruction: UIState.setSidebarHovered("left", panelWin, false, false)
 
             // Cerrar con ESC (la ventana recibe foco al interactuar con ella).
             Shortcut {
@@ -241,7 +242,7 @@ Scope {
                     // El análisis de naturalidad añade cards dinámicas; deja
                     // margen extra para que ninguna quede recortada abajo.
                     const extra = activeTab === 3 && Translator.styleSuggestions.length > 0 ? 70 : 0
-                    return Math.min(panelWin.modelData.height - Theme.barH - 20, col.implicitHeight + 36 + extra)
+                    return Math.min(panelWin.modelData.height - panelWin.margins.top - 10 - panel.cr, col.implicitHeight + 36 + extra)
                 }
 
                 Behavior on fullH {
@@ -293,27 +294,22 @@ Scope {
                 width: baseW * (0.55 + 0.45 * progress)
                 height: fullH * progress
 
-                // Aleta cóncava (lado derecho) que une el panel con la barra
-                ConcaveCorner {
-                    x: panel.width; y: 0
-                    mirror: true
-                    r: Math.min(panel.cr * panel.progress, panel.height)
-                    color: Theme.bgShell
+                HoverHandler {
+                    enabled: LeftSidebarState.visible
+                    blocking: false
+                    onHoveredChanged: UIState.setSidebarHovered("left", panelWin, hovered, false)
+                }
+
+                SidebarBackground {
+                    panelWidth: panel.width
+                    panelHeight: panel.height
+                    cornerRadius: panel.cr * panel.progress
                 }
 
                 // Cuerpo: sin borde, lado izquierdo recto, esquinas inferiores redondeadas
                 Item {
                     anchors.fill: parent
                     clip: true
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Theme.bgShell
-                        topLeftRadius: 0
-                        topRightRadius: 0
-                        bottomLeftRadius: panel.cr * panel.progress
-                        bottomRightRadius: panel.cr * panel.progress
-                    }
 
                     Item {
                         anchors.fill: parent
@@ -731,6 +727,7 @@ Scope {
                                 border.color: mpHover.hovered ? Theme.borderFocus : Theme.borderCard
                                 Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
                                 border.width: 1
+                                clip: true
 
                                 HoverHandler { id: mpHover }
 

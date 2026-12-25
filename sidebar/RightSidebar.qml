@@ -150,14 +150,15 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.OnDemand
             // Ventana ajustada al panel para no bloquear barra ni otros paneles.
             anchors.top: true; anchors.right: true
-            margins.top: 60
+            margins.top: Theme.barHeight
             margins.right: 10
             implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
             // Altura fija: evita redimensionar la superficie en cada frame de
             // las animaciones y al abrir/cerrar los desplegables internos.
             implicitHeight: panelWin.modelData.height - Theme.barH - 20
 
-            DropReveal { target: panel; open: root.isOpen }
+            DropReveal { target: panel; open: root.isOpen; openMs: 320; closeMs: 220 }
+            Component.onDestruction: UIState.setSidebarHovered("right", panelWin, false, false)
 
             // Cerrar con ESC.
             Shortcut {
@@ -180,7 +181,7 @@ Scope {
                 readonly property real cr: 22
                 readonly property real rightGap: 10
                 readonly property real baseW: 350
-                readonly property real fullH: Math.min(panelWin.modelData.height - Theme.barH - 20, scroll.contentHeight + 4)
+                readonly property real fullH: Math.min(panelWin.modelData.height - panelWin.margins.top - 10 - panel.cr, scroll.contentHeight + 4)
 
                 property real progress: 0
 
@@ -203,25 +204,23 @@ Scope {
                 y: 0
                 width: baseW * (0.55 + 0.45 * progress)
                 height: fullH * progress
-                ConcaveCorner {
-                    x: -r; y: 0
-                    r: Math.min(panel.cr * panel.progress, panel.height)
-                    color: Theme.bgShell
+                HoverHandler {
+                    enabled: root.isOpen
+                    blocking: false
+                    onHoveredChanged: UIState.setSidebarHovered("right", panelWin, hovered, false)
+                }
+                SidebarBackground {
+                    x: -r
+                    panelWidth: panel.width
+                    panelHeight: panel.height
+                    cornerRadius: panel.cr * panel.progress
+                    mirrored: true
                 }
 
                 Item {
                     id: body
                     anchors.fill: parent
                     clip: true
-
-                    Rectangle {
-                        anchors.fill: parent
-                        color: Theme.bgShell
-                        topLeftRadius: 0
-                        topRightRadius: 0
-                        bottomLeftRadius: panel.cr * panel.progress
-                        bottomRightRadius: panel.cr * panel.progress
-                    }
 
                     Item {
                         anchors.fill: parent

@@ -37,7 +37,7 @@ Scope {
             // Ventana ajustada al panel para no bloquear la barra ni el
             // capturador de clics externos.
             anchors.top: true; anchors.left: true
-            margins.top: 60
+            margins.top: Theme.barHeight
             margins.left: Math.max(10, Math.min(modelData.width - panelTotalW - 10,
                                                 anchorX - panelTotalW / 2))
             implicitWidth: panelTotalW

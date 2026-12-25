@@ -153,8 +153,6 @@ Scope {
 
                 Rectangle {
                     width: 90; height: 58; radius: 8
-                    // dragX/Y son coordenadas dentro de la barra, cuyos
-                    // márgenes respecto al monitor son de 10 píxeles.
                     x: win.dragX + win.margins.left - width / 2
                     y: win.dragY + win.margins.top - height / 2
                     opacity: 0.82
@@ -191,7 +189,7 @@ Scope {
                 visible: opened || pickerFrame.progress > 0
                 color: "transparent"
                 anchors.top: true; anchors.left: true; anchors.right: true
-                margins.top: 60
+                margins.top: Theme.barHeight
                 implicitHeight: 132
                 exclusionMode: ExclusionMode.Ignore
                 WlrLayershell.namespace: "qs-window-picker"
@@ -425,12 +423,7 @@ Scope {
             anchors.left: true
             anchors.right: true
 
-            margins {
-                top: 10
-                left: 10
-                right: 10
-            }
-            implicitHeight: 50
+            implicitHeight: Theme.barHeight
 
             WlrLayershell.namespace: "qs-bar"
             WlrLayershell.layer: WlrLayer.Overlay
@@ -475,14 +468,9 @@ Scope {
                     onTapped: if (trayMenu.visible) trayMenu.closeAll()
                 }
 
-                // Body: rounded top corners; straight bottom edge where panels attach
                 Rectangle {
                     anchors.fill: parent
                     color: Theme.bgShell
-                    topLeftRadius: Theme.panelR
-                    topRightRadius: Theme.panelR
-                    bottomLeftRadius: 0
-                    bottomRightRadius: 0
                 }
 
                 Item {
@@ -496,10 +484,13 @@ Scope {
                         spacing: 8
 
                             BarBtn {
+                                id: leftSidebarButton
                                 icon: "󱄅"
                                 iconColor: LeftSidebarState.visible ? Theme.accent : Theme.fg
                                 active: LeftSidebarState.visible
-                                onClicked: LeftSidebarState.toggle()
+                                hoverOnly: true
+                                onHoveredChangedByPointer: (hovered) => UIState.setSidebarHovered("left", leftSidebarButton, hovered, true)
+                                Component.onDestruction: UIState.setSidebarHovered("left", leftSidebarButton, false, true)
                             }
 
                             // Workspaces: liquid-drop pill jumping between capsules
@@ -1535,7 +1526,6 @@ Scope {
                                         }
                                     }
 
-                                    // Engranaje: entrada a RightSidebar con clic
                                     Rectangle {
                                         id: settingsBtn
                                         property real jellyX: 1
@@ -1567,8 +1557,11 @@ Scope {
                                         GummyMouseArea {
                                             id: rightMa
                                             anchors.fill: parent
-                                            onClicked: RightSidebarState.toggle()
+                                            acceptedButtons: Qt.NoButton
+                                            onEntered: UIState.setSidebarHovered("right", settingsBtn, true, true)
+                                            onExited: UIState.setSidebarHovered("right", settingsBtn, false, true)
                                         }
+                                        Component.onDestruction: UIState.setSidebarHovered("right", settingsBtn, false, true)
                                     }
                                 }
                             }

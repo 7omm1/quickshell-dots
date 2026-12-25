@@ -8,9 +8,15 @@ Item {
     property string icon: ""
     property color  iconColor: Theme.fgDim
     property bool   active: false
+    property bool   hoverOnly: false
     property int    leftPadding:  10
     property int    rightPadding: 10
     signal clicked()
+    signal hoveredChangedByPointer(bool hovered)
+
+    HoverHandler {
+        onHoveredChanged: root.hoveredChangedByPointer(hovered)
+    }
 
     implicitWidth:  lbl.implicitWidth + leftPadding + rightPadding
     implicitHeight: Theme.barH - 8
@@ -45,6 +51,7 @@ Item {
     GummyMouseArea {
         id: ma
         anchors.fill: parent
+        acceptedButtons: root.hoverOnly ? Qt.NoButton : Qt.LeftButton
         onClicked: root.clicked()
     }
 }

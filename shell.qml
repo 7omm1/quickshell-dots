@@ -12,6 +12,7 @@ import "launcher"
 ShellRoot {
     // Primero el capturador externo: queda debajo de la barra y de los paneles.
     PanelCatcher {}
+    ScreenFrame {}
     Bar {}
     AlarmPanel {}
     BarPopout {}

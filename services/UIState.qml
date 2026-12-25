@@ -17,6 +17,52 @@ Singleton {
     readonly property bool clipboardOpen: barPanel === "clipboard"
 
     property string hoveredBarPanel: ""
+    property var leftSidebarHoverSources: []
+    property var rightSidebarHoverSources: []
+    property bool leftSidebarHoverManaged: false
+    property bool rightSidebarHoverManaged: false
+
+    function setSidebarHovered(side, source, hovered, trigger) {
+        const sources = side === "left" ? leftSidebarHoverSources : rightSidebarHoverSources
+        const next = sources.filter(item => item !== source)
+        if (hovered) next.push(source)
+        if (side === "left") leftSidebarHoverSources = next
+        else rightSidebarHoverSources = next
+
+        if (trigger) {
+            const timer = side === "left" ? leftSidebarOpenDelay : rightSidebarOpenDelay
+            if (hovered) timer.restart()
+            else timer.stop()
+        }
+    }
+
+    Timer {
+        id: leftSidebarOpenDelay
+        interval: 175
+        onTriggered: {
+            root.leftSidebarHoverManaged = true
+            root.leftOpen = true
+        }
+    }
+    Timer {
+        id: rightSidebarOpenDelay
+        interval: 175
+        onTriggered: {
+            root.rightSidebarHoverManaged = true
+            root.rightOpen = true
+            root.unreadCount = 0
+        }
+    }
+    Timer {
+        interval: 250
+        running: root.leftOpen && root.leftSidebarHoverManaged && root.leftSidebarHoverSources.length === 0
+        onTriggered: { root.leftOpen = false; root.leftSidebarHoverManaged = false }
+    }
+    Timer {
+        interval: 250
+        running: root.rightOpen && root.rightSidebarHoverManaged && root.rightSidebarHoverSources.length === 0
+        onTriggered: { root.rightOpen = false; root.rightSidebarHoverManaged = false }
+    }
 
     function enterBarPanel(name) {
         hoveredBarPanel = name
@@ -154,6 +200,10 @@ Singleton {
     // función solo se usa para acciones que requieren despejar la pantalla
     // (grabar, capturar, cerrar sesión...).
     function closeAll() {
+        leftSidebarOpenDelay.stop()
+        rightSidebarOpenDelay.stop()
+        leftSidebarHoverManaged = false
+        rightSidebarHoverManaged = false
         leftOpen      = false
         rightOpen     = false
         launcherOpen  = false
