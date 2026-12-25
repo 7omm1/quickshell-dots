@@ -1230,6 +1230,103 @@ Item {
                 width: 280
                 height: 280
 
+                Canvas {
+                    id: aurora
+                    x: -26
+                    y: -26
+                    width: parent.width + 52
+                    height: parent.height + 52
+                    visible: artImg.status === Image.Ready
+                    property var colors: []
+                    property real phase: 0
+                    property string loadedSource: ""
+
+                    function updateSource() {
+                        colors = []
+                        loadedSource = root.artSource
+                        if (loadedSource !== "") loadImage(loadedSource)
+                        requestPaint()
+                    }
+
+                    Connections {
+                        target: root
+                        function onArtSourceChanged() { aurora.updateSource() }
+                    }
+                    Component.onCompleted: updateSource()
+                    onImageLoaded: requestPaint()
+                    onPhaseChanged: requestPaint()
+                    onPaint: {
+                        const ctx = getContext("2d")
+                        ctx.reset()
+                        if (colors.length === 0 && loadedSource !== "" && isImageLoaded(loadedSource)) {
+                            ctx.drawImage(loadedSource, 0, 0, 24, 24)
+                            const pixels = ctx.getImageData(0, 0, 24, 24).data
+                            const palette = []
+                            // Keep each sample in its original position on the cover.
+                            for (let side = 0; side < 4; side++) {
+                                for (let n = 0; n < 8; n++) {
+                                    const p = Math.round(n * 23 / 7)
+                                    const x = side === 0 ? p : side === 1 ? 23 : side === 2 ? 23 - p : 0
+                                    const y = side === 0 ? 0 : side === 1 ? p : side === 2 ? 23 : 23 - p
+                                    const i = (y * 24 + x) * 4
+                                    palette.push({ r: pixels[i], g: pixels[i + 1], b: pixels[i + 2] })
+                                }
+                            }
+                            colors = palette
+                        }
+                        ctx.clearRect(0, 0, width, height)
+                        if (colors.length === 0) return
+                        for (let i = 0; i < colors.length; i++) {
+                            const c = colors[i]
+                            // Let each light drift locally along its side of the cover.
+                            const side = Math.floor(i / 8)
+                            const offset = Math.max(0, Math.min(1,
+                                (i % 8) / 7 + 0.045 * Math.sin(phase * (0.7 + (i % 4) * 0.16) + i * 1.7)))
+                            const left = 26
+                            const top = 26
+                            const span = parent.width
+                            const x = side === 0 ? left + offset * span
+                                : side === 1 ? left + span
+                                : side === 2 ? left + span - offset * span : left
+                            const y = side === 0 ? top
+                                : side === 1 ? top + offset * span
+                                : side === 2 ? top + span : top + span - offset * span
+                            const radius = 75 + 25 * (0.5 + 0.5 * Math.sin(phase * (0.5 + (i % 3) * 0.13) + i))
+                            const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
+                            const intensity = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(phase * (0.8 + (i % 5) * 0.13) + i * 2.1))
+                            gradient.addColorStop(0, "rgba(" + c.r + "," + c.g + "," + c.b + "," + intensity + ")")
+                            gradient.addColorStop(1, "rgba(" + c.r + "," + c.g + "," + c.b + ",0)")
+                            ctx.fillStyle = gradient
+                            ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+                        }
+                        // Fade the outer edges so the light has no rectangular cutoff.
+                        ctx.globalCompositeOperation = "destination-out"
+                        for (let edge = 0; edge < 4; edge++) {
+                            const horizontal = edge < 2
+                            const start = edge === 0 || edge === 2 ? 0 : (horizontal ? width : height)
+                            const end = start + (edge === 0 || edge === 2 ? 26 : -26)
+                            const fade = horizontal
+                                ? ctx.createLinearGradient(start, 0, end, 0)
+                                : ctx.createLinearGradient(0, start, 0, end)
+                            fade.addColorStop(0, "rgba(0,0,0,1)")
+                            fade.addColorStop(1, "rgba(0,0,0,0)")
+                            ctx.fillStyle = fade
+                            if (horizontal)
+                                ctx.fillRect(Math.min(start, end), 0, 26, height)
+                            else
+                                ctx.fillRect(0, Math.min(start, end), width, 26)
+                        }
+                        ctx.globalCompositeOperation = "source-over"
+                    }
+                    NumberAnimation on phase {
+                        running: aurora.visible && root.visible
+                        from: 0
+                        to: Math.PI * 200
+                        duration: 1200000
+                        loops: Animation.Infinite
+                    }
+                }
+
                 Image {
                     id: artImg
                     anchors.fill: parent
