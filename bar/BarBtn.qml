@@ -6,6 +6,7 @@ Item {
     property real jellyY: 1
     id: root
     property string icon: ""
+    property int    iconSize: 16
     property color  iconColor: Theme.fgDim
     property bool   active: false
     property bool   hoverOnly: false
@@ -46,7 +47,7 @@ Item {
         text: root.icon
         color: root.active ? Theme.accent : (ma.containsMouse ? Theme.fg : root.iconColor)
         font.family: Theme.font
-        font.pixelSize: 16
+        font.pixelSize: root.iconSize
         Behavior on color { ColorAnimation { duration: 150 } }
     }
 

@@ -486,6 +486,7 @@ Scope {
                             BarBtn {
                                 id: leftSidebarButton
                                 icon: System.distroGlyph
+                                iconSize: 20
                                 iconColor: LeftSidebarState.visible ? Theme.accent : Theme.fg
                                 active: LeftSidebarState.visible
                                 hoverOnly: true
