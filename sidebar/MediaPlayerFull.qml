@@ -104,6 +104,7 @@ Item {
     property string artDownloadPath: ""
     property int    artSeq:          0
     property int    artGen:          0
+    property string artFallbackUrl: ""
 
     // --- ESTADO DE KARAOKE / LETRAS ---
     property bool   showLyrics:       false
@@ -172,7 +173,10 @@ Item {
 
     function refreshArt() {
         root.artGen++
-        const url = root.artRemoteUrl
+        const originalUrl = root.artRemoteUrl
+        const youtube = originalUrl.match(/^(https?:\/\/(?:i\.)?ytimg\.com\/vi\/[A-Za-z0-9_-]{11}\/)[^?#]+/i)
+        const url = youtube ? youtube[1] + "maxresdefault.jpg" : originalUrl
+        root.artFallbackUrl = youtube && url !== originalUrl ? originalUrl : ""
         if (url === "") {
             root.pendingArtUrl = ""
             root.artSource = ""
@@ -196,7 +200,7 @@ Item {
         const path = "/tmp/quickshell-cover-" + (root.artSeq++) + ext
         root.artDownloadPath = path
         artProc.gen = root.artGen
-        artProc.command = ["curl", "-sL", "--max-time", "10", "-o", path, url]
+        artProc.command = ["curl", "-fsSL", "--max-time", "10", "-o", path, url]
         artProc.running = true
     }
 
@@ -1125,6 +1129,10 @@ Item {
         onExited: (exitCode, exitStatus) => {
             if (exitCode === 0 && artProc.gen === root.artGen)
                 root.artSource = "file://" + root.artDownloadPath
+            if (exitCode !== 0 && artProc.gen === root.artGen && root.artFallbackUrl !== "") {
+                root.pendingArtUrl = root.artFallbackUrl
+                root.artFallbackUrl = ""
+            }
             if (root.pendingArtUrl !== "") root.startArtDownload()
         }
     }
@@ -1239,6 +1247,40 @@ Item {
                     visible: artImg.status === Image.Ready
                     property var colors: []
                     property real phase: 0
+                    property real level: 0
+                    property real driftX: 0
+                    property real driftY: 0
+
+                    Behavior on level { NumberAnimation { duration: 120 } }
+                    Behavior on driftX { NumberAnimation { duration: 600; easing.type: Easing.InOutSine } }
+                    Behavior on driftY { NumberAnimation { duration: 600; easing.type: Easing.InOutSine } }
+                    onLevelChanged: requestPaint()
+                    onDriftXChanged: requestPaint()
+                    onDriftYChanged: requestPaint()
+
+                    Process {
+                        id: audioMonitor
+                        command: ["python3", Quickshell.shellDir + "/scripts/aurora-audio.py"]
+                        running: aurora.visible && root.visible && !root.showLyrics && root.isPlaying
+                        stdout: SplitParser {
+                            onRead: (line) => {
+                                const value = Number(line)
+                                if (line.trim() !== "" && Number.isFinite(value))
+                                    aurora.level = Math.sqrt(Math.max(0, Math.min(1, value)))
+                            }
+                        }
+                        onExited: aurora.level = 0
+                    }
+
+                    Timer {
+                        interval: 600
+                        repeat: true
+                        running: audioMonitor.running
+                        onTriggered: {
+                            aurora.driftX = Math.random() * 2 - 1
+                            aurora.driftY = Math.random() * 2 - 1
+                        }
+                    }
                     property string loadedSource: ""
 
                     function updateSource() {
@@ -1281,19 +1323,19 @@ Item {
                             // Let each light drift locally along its side of the cover.
                             const side = Math.floor(i / 8)
                             const offset = Math.max(0, Math.min(1,
-                                (i % 8) / 7 + 0.045 * Math.sin(phase * (0.7 + (i % 4) * 0.16) + i * 1.7)))
+                                (i % 8) / 7 + (0.045 + level * 0.22) * Math.sin(phase * (1.3 + (i % 4) * 0.24) + i * 1.7)))
                             const left = 26
                             const top = 26
                             const span = parent.width
-                            const x = side === 0 ? left + offset * span
+                            const x = (side === 0 ? left + offset * span
                                 : side === 1 ? left + span
-                                : side === 2 ? left + span - offset * span : left
-                            const y = side === 0 ? top
+                                : side === 2 ? left + span - offset * span : left) + driftX * level * (24 + (i % 4) * 10)
+                            const y = (side === 0 ? top
                                 : side === 1 ? top + offset * span
-                                : side === 2 ? top + span : top + span - offset * span
-                            const radius = 75 + 25 * (0.5 + 0.5 * Math.sin(phase * (0.5 + (i % 3) * 0.13) + i))
+                                : side === 2 ? top + span : top + span - offset * span) + driftY * level * (24 + (i % 5) * 8)
+                            const radius = 65 + level * 45 + 25 * (0.5 + 0.5 * Math.sin(phase * (0.5 + (i % 3) * 0.13) + i))
                             const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
-                            const intensity = 0.35 + 0.5 * (0.5 + 0.5 * Math.sin(phase * (0.8 + (i % 5) * 0.13) + i * 2.1))
+                            const intensity = 0.25 + level * 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(phase * (0.8 + (i % 5) * 0.13) + i * 2.1))
                             gradient.addColorStop(0, "rgba(" + c.r + "," + c.g + "," + c.b + "," + intensity + ")")
                             gradient.addColorStop(1, "rgba(" + c.r + "," + c.g + "," + c.b + ",0)")
                             ctx.fillStyle = gradient
@@ -1322,7 +1364,7 @@ Item {
                         running: aurora.visible && root.visible
                         from: 0
                         to: Math.PI * 200
-                        duration: 1200000
+                        duration: 360000
                         loops: Animation.Infinite
                     }
                 }

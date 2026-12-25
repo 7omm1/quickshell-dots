@@ -61,7 +61,7 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](../assets/de
 | [Hyprland](https://hyprland.org) 0.56+ with Lua config | Wayland compositor (required) |
 | Qt 6 with 5Compat | Runtime |
 | [JetBrainsMono Nerd Font](https://www.nerdfonts.com/) | UI font |
-| PipeWire (`pactl`) | Audio and per-app mixer |
+| PipeWire (`pactl`, `parec`) | Audio, per-app mixer and audio-reactive cover glow |
 | cliphist + wl-clipboard | Clipboard history panel |
 | brightnessctl | Brightness |
 | NetworkManager (`nmcli`) | Wi-Fi |
