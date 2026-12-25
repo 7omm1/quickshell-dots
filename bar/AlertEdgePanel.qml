@@ -43,8 +43,9 @@ Scope {
             color: "transparent"
             anchors.bottom: true
             anchors.right: true
-            implicitWidth: 80
-            implicitHeight: 10
+            margins.right: 10
+            implicitWidth: Math.max(0, Math.min(350, Math.min(400, modelData.width) - 32))
+            implicitHeight: 34
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "qs-alert-trigger"
             WlrLayershell.layer: WlrLayer.Overlay
