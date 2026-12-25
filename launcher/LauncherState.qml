@@ -157,7 +157,11 @@ Singleton {
             }
         }
         if (ql !== "") {
-            out.sort((a, b) => a.name.toLowerCase().indexOf(ql) - b.name.toLowerCase().indexOf(ql))
+            out.sort((a, b) => {
+                const aIndex = a.name.toLowerCase().indexOf(ql)
+                const bIndex = b.name.toLowerCase().indexOf(ql)
+                return (aIndex < 0 ? Infinity : aIndex) - (bIndex < 0 ? Infinity : bIndex)
+            })
         }
         results = out.slice(0, 50)
     }
