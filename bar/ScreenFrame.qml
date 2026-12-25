@@ -78,7 +78,7 @@ Scope {
                         y: frame.height - frame.edge
                         radiusX: frame.alertGeometry ? frame.alertCorner : frame.corner
                         radiusY: frame.alertGeometry ? frame.alertCorner : frame.corner
-                        direction: frame.alertGeometry ? PathArc.Clockwise : PathArc.Counterclockwise
+                        direction: PathArc.Clockwise
                     }
                     PathLine { x: frame.edge + frame.corner; y: frame.height - frame.edge }
                     PathArc { x: frame.edge; y: frame.height - frame.edge - frame.corner; radiusX: frame.corner; radiusY: frame.corner }
