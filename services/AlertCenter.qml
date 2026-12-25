@@ -14,10 +14,6 @@ Singleton {
     // Id de la alerta con el detalle desplegado ("" = ninguna)
     property string expandedId: ""
 
-    // Posición global del centro del carrusel (la publica AlertCapsule).
-    // El panel se despliega centrado debajo de él.
-    property real capsuleCX: 0
-
     // ═══ Datos ═══
     // Lista más reciente primero. Cada alerta:
     // { id, severity, icon, appName, appIconPath, title, body, time, stamp }
@@ -162,10 +158,7 @@ Singleton {
     }
 
     onOpenChanged: {
-        if (!open) {
-            expandedId = ""
-            return
-        }
+        if (!open) return
         unread = 0
         // Marca todo como leído para que el contador no descuadre al
         // desaparecer alertas resueltas más tarde.

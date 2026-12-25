@@ -17,6 +17,14 @@ Singleton {
     property bool launcherHoverManaged: false
     readonly property bool calendarOpen: barPanel === "calendar"
     property string barPanel: ""
+    property var alertPanelGeometry: ({})
+
+    function setAlertPanelGeometry(name, geometry) {
+        const updated = Object.assign({}, alertPanelGeometry)
+        if (geometry) updated[name] = geometry
+        else delete updated[name]
+        alertPanelGeometry = updated
+    }
     readonly property bool clipboardOpen: barPanel === "clipboard"
 
     property string hoveredBarPanel: ""

@@ -16,6 +16,7 @@ ShellRoot {
     Bar {}
     AlarmPanel {}
     BarPopout {}
+    AlertEdgePanel {}
     LeftSidebar {}
     RightSidebar {}
     PersistentProperties {

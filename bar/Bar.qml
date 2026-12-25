@@ -1178,22 +1178,6 @@ Scope {
 
                         }
 
-                        // ── Carrusel de alertas: centrado en el hueco entre reloj y zona derecha ──
-                        AlertCapsule {
-                            id: alertCapsule
-                            anchors.verticalCenter: parent.verticalCenter
-
-                            readonly property real clockRight: clockPill.x + clockPill.width
-                            readonly property real gapW: Math.max(0, rightZone.x - clockRight)
-
-                            // Con alertas ocupa el hueco central; sin ellas queda
-                            // como un botón compacto siempre accesible.
-                            width: alertCapsule.total > 0
-                                ? Math.min(300, Math.max(0, gapW - 16))
-                                : alertCapsule.compactWidth
-                            x: clockRight + (gapW - width) / 2
-                        }
-
                         // Right zone: volume + battery + RightSidebar button (anclada a la derecha)
                         RowLayout {
                             id: rightZone

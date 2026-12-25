@@ -21,7 +21,7 @@ Scope {
     // Da tiempo para cruzar desde el icono hasta el panel bajo la barra.
     Timer {
         interval: 250
-        running: UIState.barPanel !== "" && UIState.hoveredBarPanel === ""
+        running: UIState.barPanel !== "" && UIState.barPanel !== "alerts" && UIState.hoveredBarPanel === ""
             && root.hoveredWindows.length === 0
         onTriggered: UIState.barPanel = ""
     }
@@ -33,11 +33,11 @@ Scope {
             id: win
 
             required property var modelData
-            readonly property string selectedPanel: UIState.barPanel
+            readonly property string selectedPanel: UIState.barPanel === "alerts" ? "" : UIState.barPanel
             // Conserva el tamaño y el contenido durante la retirada del panel.
             property string lastPanel: ""
             readonly property string sizePanel: selectedPanel || lastPanel
-            readonly property Page sizePage: [wifi, vpn, bluetooth, volume, clipboard, battery, alerts, calendarPage]
+            readonly property Page sizePage: [wifi, vpn, bluetooth, volume, clipboard, battery, calendarPage]
                 .find(page => page.name === sizePanel) ?? volume
             readonly property real cornerRadius: 22
             readonly property real edgeInset: 10 + cornerRadius
@@ -262,14 +262,6 @@ Scope {
                         centerX: BatteryPanelState.batX + BatteryPanelState.batW / 2 + win.leftShift
                         panelState: BatteryPanelState
                         sourceComponent: BatteryPanel {}
-                    }
-
-                    Page {
-                        id: alerts
-                        name: "alerts"
-                        pageWidth: 350
-                        centerX: AlertCenter.capsuleCX || win.width / 2
-                        sourceComponent: AlertPanel { heightLimit: win.heightLimit }
                     }
 
                     Page {
