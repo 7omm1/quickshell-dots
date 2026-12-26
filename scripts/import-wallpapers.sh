@@ -11,7 +11,7 @@ for source in "$@"; do
     name=${source##*/}
     extension=${name##*.}
     case ${extension,,} in
-        jpg|jpeg|png|webp|gif|bmp) ;;
+        jpg|jpeg|png|webp|gif|bmp|mp4|mkv|webm|mov|avi) ;;
         *) failed=1; continue ;;
     esac
     if [[ ! -f $source || $name == *$'\n'* || $name == *$'\r'* ]]; then

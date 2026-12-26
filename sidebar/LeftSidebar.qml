@@ -1565,7 +1565,7 @@ Scope {
 
                                     Text {
                                         Layout.fillWidth: true
-                                        text: wallTab.cur ? wallTab.cur.split("/").pop() : "Sin wallpapers en " + wallTab.wDir
+                                        text: WallApply.error || (wallTab.cur ? wallTab.cur.split("/").pop() : "Sin wallpapers en " + wallTab.wDir)
                                         color: Theme.fg
                                         font.family: Theme.font
                                         font.pixelSize: Theme.fontXs

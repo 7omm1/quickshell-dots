@@ -23,9 +23,9 @@ Rectangle {
 
     FileDialog {
         id: picker
-        title: "Importar imágenes de fondo"
+        title: "Importar fondos"
         fileMode: FileDialog.OpenFiles
-        nameFilters: ["Imágenes (*.jpg *.jpeg *.png *.webp *.gif *.bmp *.JPG *.JPEG *.PNG *.WEBP *.GIF *.BMP)"]
+        nameFilters: ["Fondos (*.jpg *.jpeg *.png *.webp *.gif *.bmp *.mp4 *.mkv *.webm *.mov *.avi *.JPG *.JPEG *.PNG *.WEBP *.GIF *.BMP *.MP4 *.MKV *.WEBM *.MOV *.AVI)"]
         onAccepted: {
             const paths = selectedFiles.map(url => decodeURIComponent(String(url).replace(/^file:\/\//, "")));
             card.result = "";
@@ -45,9 +45,9 @@ Rectangle {
             if (card.imported.length)
                 WallApply.libraryChanged();
             if (code !== 0)
-                card.result = card.imported.length ? "Se importaron " + card.imported.length + " imágenes. Algunos archivos quedaron sin copiar." : "No se pudieron importar las imágenes.";
+                card.result = card.imported.length ? "Se importaron " + card.imported.length + " fondos. Algunos archivos quedaron sin copiar." : "No se pudieron importar los fondos.";
             else
-                card.result = card.imported.length === 1 ? "1 imagen disponible en la carpeta de fondos." : card.imported.length + " imágenes disponibles en la carpeta de fondos.";
+                card.result = card.imported.length === 1 ? "1 fondo disponible en la carpeta de fondos." : card.imported.length + " fondos disponibles en la carpeta de fondos.";
         }
     }
 
@@ -108,7 +108,7 @@ Rectangle {
 
             MiniBtn {
                 icon: "󰋩"
-                label: imports.running ? "Importando…" : "Importar imágenes"
+                label: imports.running ? "Importando…" : "Importar fondos"
                 enabled: !imports.running
                 onAct: picker.open()
             }
@@ -117,6 +117,11 @@ Rectangle {
                 label: "Abrir carpeta"
                 onAct: Qt.openUrlExternally(card.fileUrl(WallApply.libraryPath))
             }
+        }
+
+        SettingsCaption {
+            visible: !!WallApply.error
+            text: WallApply.error
         }
 
         SettingsCaption {
@@ -129,13 +134,13 @@ Rectangle {
             Layout.fillWidth: true
             visible: count > 0
             model: card.imported.map(path => path.split("/").pop())
-            Accessible.name: "Imagen importada"
+            Accessible.name: "Fondo importado"
         }
         MiniBtn {
             visible: importedChoice.visible
             enabled: importedChoice.currentIndex >= 0 && !WallApply.applying
             icon: "󰸉"
-            label: "Aplicar imagen seleccionada"
+            label: "Aplicar fondo seleccionado"
             onAct: WallApply.apply(card.imported[importedChoice.currentIndex])
         }
     }

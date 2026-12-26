@@ -107,34 +107,7 @@ hl.config({
 		accel_profile = "flat",
 	},
 
-	animations = {
-		enabled = true,
-
-		bezier = {
-			"easeOutExpo,    0.16,  1,     0.3,   1",
-			"easeOutQuart,   0.25,  1,     0.5,   1",
-			"easeInOutCubic, 0.65,  0,     0.35,  1",
-			"spring,         0.155, 1.105, 0.295, 1.12",
-			"linear,         0,     0,     1,     1",
-		},
-
-		animation = {
-			"windows,          1, 4,  spring,         popin 75%",
-			"windowsIn,        1, 4,  easeOutExpo,    popin 75%",
-			"windowsOut,       1, 3,  easeInOutCubic, popin 85%",
-			"windowsMove,      1, 3,  easeOutQuart,   slide",
-			"border,           1, 8,  linear",
-			"borderangle,      1, 60, linear,         loop",
-			"fade,             1, 4,  easeOutExpo",
-			"fadeIn,           1, 4,  easeOutExpo",
-			"fadeOut,          1, 3,  easeInOutCubic",
-			"workspaces,       1, 4,  easeOutQuart,   slidefade 25%",
-			"specialWorkspace, 1, 4,  easeOutExpo,    slidevert",
-			"layers,           1, 3,  easeOutExpo,    slide",
-			"layersIn,         1, 2.2, spring,        slide",
-			"layersOut,        1, 1.6, easeOutQuart,  slide",
-		},
-	},
+	animations = { enabled = true },
 
 	dwindle = {
 		preserve_split = true,
@@ -155,6 +128,29 @@ hl.config({
 		key_press_enables_dpms = true,
 	},
 })
+
+
+-- Animation curves and leaves are registered separately from hl.config.
+hl.curve("easeOutExpo", { type = "bezier", points = { { 0.16, 1 }, { 0.3, 1 } } })
+hl.curve("easeOutQuart", { type = "bezier", points = { { 0.25, 1 }, { 0.5, 1 } } })
+hl.curve("easeInOutCubic", { type = "bezier", points = { { 0.65, 0 }, { 0.35, 1 } } })
+hl.curve("spring", { type = "bezier", points = { { 0.155, 1.105 }, { 0.295, 1.12 } } })
+hl.curve("linear", { type = "bezier", points = { { 0, 0 }, { 1, 1 } } })
+
+hl.animation({ leaf = "windows", enabled = true, speed = 4, bezier = "spring", style = "popin 75%" })
+hl.animation({ leaf = "windowsIn", enabled = true, speed = 4, bezier = "easeOutExpo", style = "popin 75%" })
+hl.animation({ leaf = "windowsOut", enabled = true, speed = 3, bezier = "easeInOutCubic", style = "popin 85%" })
+hl.animation({ leaf = "windowsMove", enabled = true, speed = 3, bezier = "easeOutQuart", style = "slide" })
+hl.animation({ leaf = "border", enabled = true, speed = 8, bezier = "linear" })
+hl.animation({ leaf = "borderangle", enabled = true, speed = 60, bezier = "linear", style = "loop" })
+hl.animation({ leaf = "fade", enabled = true, speed = 4, bezier = "easeOutExpo" })
+hl.animation({ leaf = "fadeIn", enabled = true, speed = 4, bezier = "easeOutExpo" })
+hl.animation({ leaf = "fadeOut", enabled = true, speed = 3, bezier = "easeInOutCubic" })
+hl.animation({ leaf = "workspaces", enabled = true, speed = 4, bezier = "easeOutQuart", style = "slidefade 25%" })
+hl.animation({ leaf = "specialWorkspace", enabled = true, speed = 4, bezier = "easeOutExpo", style = "slidevert" })
+hl.animation({ leaf = "layers", enabled = true, speed = 3, bezier = "easeOutExpo", style = "slide" })
+hl.animation({ leaf = "layersIn", enabled = true, speed = 2.2, bezier = "spring", style = "slide" })
+hl.animation({ leaf = "layersOut", enabled = true, speed = 1.6, bezier = "easeOutQuart", style = "slide" })
 
 -- ==========================================================
 -- Autostart

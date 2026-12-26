@@ -12,6 +12,7 @@ Singleton {
     // Ruta del wallpaper aplicado actualmente (vacío = desconocido)
     property string applied: ""
     property bool applying: false
+    property string error: ""
     readonly property string libraryPath: Quickshell.env("HOME") + "/Pictures/Wallpapers"
     signal libraryChanged()
     property var onDone: null   // callback opcional tras aplicar
@@ -20,22 +21,24 @@ Singleton {
     function apply(path) {
         if (!path || s.applying) return
         s.applying = true
+        s.error = ""
         const isVideo = /\.(mp4|mkv|webm|mov|avi)$/i.test(path)
         const quoted = "'" + path.replace(/'/g, "'\\''") + "'"
-        // ffmpeg extrae la paleta también de vídeos (primer frame), así que
-        // serializamos SIEMPRE la ruta
-        const saveCmd = "printf '%s' " + quoted + " > \"$HOME/.cache/quickshell_last_wallpaper\"; "
-        const cmd = saveCmd +
+        const saveCmd = "mkdir -p \"$HOME/.cache\" && printf '%s' " + quoted + " > \"$HOME/.cache/quickshell_last_wallpaper\""
+        const controller = "'" + (Quickshell.shellDir + "/scripts/live-wallpaper.py").replace(/'/g, "'\\''") + "'"
+        const stopController = "python3 " + controller + " --stop; "
+        const cmd = "[ -f " + quoted + " ] || { echo 'No se encontró el archivo.' >&2; exit 1; }; " +
             (isVideo
-                ? "pkill -x mpvpaper 2>/dev/null; sleep 0.4; " +
-                  "HZ=$(hyprctl monitors -j 2>/dev/null | grep -oE '\"refreshRate\":[0-9.]+' | head -n1 | cut -d: -f2); " +
-                  "HZ=${HZ:-60}; " +
-                  "mpvpaper -f -p -a FULL -o \"loop no-audio hwdec=auto panscan=1.0 video-sync=display-vdrop display-fps-override=$HZ interpolation=yes tscale=linear\" ALL " + quoted +
-                  " >/dev/null 2>&1 &"
-                : "pkill -x mpvpaper 2>/dev/null; sleep 0.4; " +
-                  "if command -v awww >/dev/null 2>&1; then " +
-                  "awww img " + quoted + " --transition-type grow --transition-duration 1.2 --transition-fps 60; " +
-                  "else swww img " + quoted + " --transition-type grow --transition-duration 1.2 --transition-fps 60; fi")
+                ? "command -v mpvpaper >/dev/null 2>&1 || { echo 'Instala mpvpaper para usar fondos de video.' >&2; exit 1; }; " +
+                  stopController + "pkill -x mpvpaper 2>/dev/null; sleep 0.4; " +
+                  "python3 " + controller + " " + quoted +
+                  " >/dev/null 2>&1 & pid=$!; sleep 1; " +
+                  "kill -0 \"$pid\" 2>/dev/null || { echo 'No se pudo iniciar el fondo de video.' >&2; exit 1; }; "
+                : "if command -v awww >/dev/null 2>&1; then wallpaper_cmd=awww; " +
+                  "elif command -v swww >/dev/null 2>&1; then wallpaper_cmd=swww; " +
+                  "else echo 'Instala awww o swww para usar fondos de imagen.' >&2; exit 1; fi; " +
+                  "\"$wallpaper_cmd\" img " + quoted + " --transition-type grow --transition-duration 1.2 --transition-fps 60 || exit 1; " +
+                  stopController + "pkill -x mpvpaper 2>/dev/null || true; ") + saveCmd
         applyProc.wasVideo = isVideo
         applyProc.appliedPath = path
         applyProc.command = ["bash", "-c", cmd]
@@ -46,8 +49,14 @@ Singleton {
         id: applyProc
         property bool wasVideo: false
         property string appliedPath: ""
-        onExited: {
+        stderr: StdioCollector { id: applyError }
+        onExited: function (code) {
             s.applying = false
+            if (code !== 0) {
+                s.error = applyError.text.trim() || "No se pudo aplicar el fondo."
+                s.onDone = null
+                return
+            }
             s.applied = appliedPath
             // El tema dinámico re-extrae la paleta del nuevo fondo
             if (!wasVideo && Theme.currentTheme === "pywal") Theme.reloadWalColors()
