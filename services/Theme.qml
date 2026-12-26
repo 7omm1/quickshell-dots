@@ -242,8 +242,34 @@ Singleton {
         return Qt.hsva(h, sat, val, 1.0)
     }
 
+    function _accentScore(c, background) {
+        const dr = c.r - background.r
+        const dg = c.g - background.g
+        const db = c.b - background.b
+        const hueDifference = Math.abs(c.hsvHue - background.hsvHue)
+        const hueContrast = background.hsvSaturation > 0.15 && c.hsvHue >= 0 && background.hsvHue >= 0
+            ? 1 + 2 * Math.min(hueDifference, 1 - hueDifference) : 1
+        return c.hsvSaturation * Math.sqrt(dr * dr + dg * dg + db * db) * hueContrast
+    }
+
+    function _selectAccent(colors, background) {
+        const bg = Qt.color(background)
+        let best = null
+        let score = 0
+        for (const value of colors) {
+            if (!/^#[0-9a-f]{6}$/i.test(value)) continue
+            const c = Qt.color(value)
+            const candidateScore = _accentScore(c, bg)
+            if (candidateScore > score) {
+                best = c
+                score = candidateScore
+            }
+        }
+        return best
+    }
+
     // Construye la paleta completa desde colores hex extraídos del wallpaper
-    function _applyWallpaperPalette(hexLines) {
+    function _applyWallpaperPalette(hexLines, accentBackground) {
         const cols = []
         for (const line of hexLines) {
             const m = line.match(/#[0-9A-Fa-f]{6}/)
@@ -278,7 +304,7 @@ Singleton {
         let accs = cols.filter(p =>
             p.hex !== bgHex && p.hex !== fgHex &&
             p.sat > 0.22 && p.lum > (isLight ? 0.35 : 0.18) && p.lum < 0.92)
-            .sort((x, y) => y.sat - x.sat)
+            .sort((x, y) => _accentScore(y.c, accentBackground || b) - _accentScore(x.c, accentBackground || b))
         if (accs.length === 0) {
             // Wallpaper poco saturado: sintetiza tono desde el más medio
             const midT = cols.reduce((best, p) =>
@@ -343,16 +369,21 @@ Singleton {
             let separated = true
             for (const e of hexes) {
                 const d = Qt.color(e)
-                if (Math.abs(d.r - col.r) * 2 + Math.abs(d.g - col.g) * 3 + Math.abs(d.b - col.b) < 90) {
+                if (Math.abs(d.r - col.r) * 2 + Math.abs(d.g - col.g) * 3 + Math.abs(d.b - col.b) < 90 / 255) {
                     separated = false
                     break
                 }
             }
             if (separated) hexes.push(col.toString())
         }
+        // Include vivid colors outside the most common background shades.
+        const base = Qt.color(hexes[0] || darkest.hex)
+        const vivid = freq.filter(c => c.n >= 2).map(c => _toHex(c.r / c.n, c.g / c.n, c.b / c.n))
+            .sort((a, b) => _accentScore(Qt.color(b), base) - _accentScore(Qt.color(a), base))
+        for (const hex of vivid.slice(0, 5)) hexes.push(hex)
         if (!hexes.includes(brightest.hex)) hexes.push(brightest.hex)
         if (!hexes.includes(darkest.hex)) hexes.push(darkest.hex)
-        root._applyWallpaperPalette(hexes)
+        root._applyWallpaperPalette(hexes, base)
     }
 
     function applyTheme(themeId, saveToDisk = true) {
@@ -516,7 +547,9 @@ Singleton {
                             root.fgMute   = _mix(f, Qt.color(baseHex), 0.52)
                             root.fgSubtle = _mix(f, Qt.color(baseHex), 0.74)
                         }
-                        if (c && c.color4) root.accent = c.color4
+                        const candidates = c ? Object.keys(c).map(key => c[key]) : []
+                        const accent = root._selectAccent(candidates, baseHex)
+                        if (accent) root.accent = accent
                         // Los antiguos tokens de color son alias del acento.
                         root.gold = root.accent
                         root.rose = root.accent
