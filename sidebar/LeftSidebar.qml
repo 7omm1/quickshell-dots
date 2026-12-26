@@ -22,6 +22,7 @@ Scope {
         property bool mark: false   // este fondo ya está aplicado
         property real cardW: 220
         property real cardH: 100
+        property bool loadImage: true
 
         readonly property bool isVideo: /\.(mp4|mkv|webm|mov|avi)$/i.test(path)
         property bool thumbFailed: false
@@ -29,8 +30,8 @@ Scope {
         function toFileUrl(p) {
             return p ? "file://" + p.split("/").map(encodeURIComponent).join("/") : ""
         }
-        readonly property string imgSource: path
-            ? toFileUrl((!thumbFailed && thumbPath) ? thumbPath : path) : ""
+        readonly property string imgSource: path && loadImage
+            ? toFileUrl((isVideo && !thumbFailed && thumbPath) ? thumbPath : path) : ""
 
         width: cardW; height: cardH
         radius: isCenter ? Theme.radiusLg : Theme.radiusMd
@@ -51,6 +52,13 @@ Scope {
 
         function stashUpdate() {
             const target = vcard.imgSource
+            if (!target) {
+                vimgA.source = ""
+                vimgB.source = ""
+                pendingA = ""
+                pendingB = ""
+                return
+            }
             const frontIdx = vcard.front
             const frontImg = frontIdx === 0 ? vimgA : vimgB
             const backImg  = frontIdx === 0 ? vimgB : vimgA
@@ -79,7 +87,7 @@ Scope {
             anchors.fill: parent
             z: vcard.front === 0 ? 1 : 0
             opacity: vcard.front === 0 ? 1 : 0
-            sourceSize.width: vcard.isCenter ? 360 : 220
+            sourceSize.width: 360
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true
@@ -100,7 +108,7 @@ Scope {
             anchors.fill: parent
             z: vcard.front === 1 ? 1 : 0
             opacity: vcard.front === 1 ? 1 : 0
-            sourceSize.width: vcard.isCenter ? 360 : 220
+            sourceSize.width: 360
             fillMode: Image.PreserveAspectCrop
             asynchronous: true
             cache: true
@@ -116,16 +124,7 @@ Scope {
             Behavior on opacity { NumberAnimation { duration: 55 } }
         }
 
-        // Gomita al cambiar de contenido
-        SequentialAnimation {
-            id: vgummy
-            NumberAnimation { target: vcard; property: "scale"; to: 1.04; duration: 55; easing.type: Easing.InOutSine }
-            NumberAnimation { target: vcard; property: "scale"; to: 1.0; duration: 95; easing.type: Easing.OutCubic }
-        }
-        onPathChanged: {
-            thumbFailed = false
-            if (isCenter && !vgummy.running) vgummy.restart()
-        }
+        onPathChanged: thumbFailed = false
 
         // Indicador sutil de video en la esquina superior derecha
         Rectangle {
@@ -1386,9 +1385,13 @@ Scope {
 
                                 property var walls: []
                                 property int idx: 0
-                                property real slideY: 0
+                                property real carouselPosition: idx
                                 property real wheelAcc: 0
                                 property var thumbMap: ({})
+
+                                Behavior on carouselPosition {
+                                    NumberAnimation { duration: 280; easing.type: Easing.OutCubic }
+                                }
 
                                 readonly property string cur: walls.length ? walls[idx] : ""
 
@@ -1396,14 +1399,33 @@ Scope {
                                     if (walls.length === 0) return
                                     const next = idx + dir
                                     if (next < 0 || next >= walls.length) return
-                                    slideY = dir * 22
-                                    slideAnimV.restart()
                                     idx = next
                                 }
 
                                 function applyCurrent() {
                                     if (cur === "" || WallApply.applying) return
                                     WallApply.apply(cur)
+                                }
+
+                                function focusApplied() {
+                                    const index = walls.indexOf(WallApply.applied)
+                                    if (index >= 0) idx = index
+                                    wheelAcc = 0
+                                }
+
+                                Connections {
+                                    target: panel
+                                    function onRequestedTabChanged() {
+                                        if (panel.requestedTab === 2) wallTab.focusApplied()
+                                    }
+                                }
+
+                                Connections {
+                                    target: LeftSidebarState
+                                    function onVisibleChanged() {
+                                        if (LeftSidebarState.visible && panel.requestedTab === 2)
+                                            wallTab.focusApplied()
+                                    }
                                 }
 
                                 // Sigue al fondo aplicado (cargue donde quedó o cambie desde otros módulos)
@@ -1445,12 +1467,6 @@ Scope {
                                 }
 
                                 property bool refreshPending: false
-
-                                NumberAnimation {
-                                    id: slideAnimV
-                                    target: wallTab; property: "slideY"; to: 0
-                                    duration: 130; easing.type: Easing.OutCubic
-                                }
 
                                 // Lee imágenes y videos, y genera miniaturas de videos faltantes para previsualizar
                                 Process {
@@ -1515,37 +1531,31 @@ Scope {
                                 Item {
                                     anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14; topMargin: 14 }
                                     implicitHeight: 370
-                                    transform: Translate { y: wallTab.slideY }
+                                    clip: true
+                                    Repeater {
+                                        model: wallTab.walls
 
-                                    WallCardV {
-                                        tab: wallTab
-                                        visible: wallTab.idx > 0
-                                        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-                                        anchors.verticalCenterOffset: -132
-                                        cardW: 260; cardH: 80; opacity: 0.55
-                                        navDir: -1
-                                        path: wallTab.idx > 0 ? wallTab.walls[wallTab.idx - 1] : ""
-                                    }
-
-                                    WallCardV {
-                                        tab: wallTab
-                                        visible: wallTab.walls.length > 0 && wallTab.idx < wallTab.walls.length - 1
-                                        anchors { horizontalCenter: parent.horizontalCenter; verticalCenter: parent.verticalCenter }
-                                        anchors.verticalCenterOffset: 132
-                                        cardW: 260; cardH: 80; opacity: 0.55
-                                        navDir: 1
-                                        path: (wallTab.walls.length > 0 && wallTab.idx < wallTab.walls.length - 1) ? wallTab.walls[wallTab.idx + 1] : ""
-                                    }
-
-                                    WallCardV {
-                                        tab: wallTab
-                                        visible: wallTab.walls.length > 0
-                                        anchors.centerIn: parent
-                                        cardW: 320; cardH: 160
-                                        isCenter: true
-                                        path: wallTab.cur
-                                        // Marca el fondo ya aplicado
-                                        mark: wallTab.cur !== "" && wallTab.cur === WallApply.applied
+                                        WallCardV {
+                                            required property int index
+                                            required property string modelData
+                                            readonly property int offset: index - wallTab.idx
+                                            readonly property real position: index - wallTab.carouselPosition
+                                            readonly property real emphasis: Math.max(0, 1 - Math.abs(position))
+                                            tab: wallTab
+                                            path: modelData
+                                            loadImage: Math.abs(position) <= 2.5 || Math.abs(offset) <= 2
+                                            isCenter: offset === 0
+                                            navDir: Math.sign(offset)
+                                            mark: path === WallApply.applied
+                                            cardW: 260 + 60 * emphasis
+                                            cardH: 80 + 80 * emphasis
+                                            x: (parent.width - width) / 2
+                                            y: (parent.height - height) / 2 + position * 132
+                                            opacity: 0.55 * Math.max(0, Math.min(1, 2 - Math.abs(position))) + 0.45 * emphasis
+                                            visible: opacity > 0
+                                            enabled: Math.abs(offset) <= 1
+                                            z: emphasis
+                                        }
                                     }
                                 }
 
