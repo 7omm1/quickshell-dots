@@ -55,12 +55,12 @@ Scope {
                 // en el destino hace que dwindle recalcule su tamaño.
                 let commands = 'hl.dispatch(hl.dsp.window.fullscreen({ mode = "fullscreen", action = "unset", ' + selector + ' }))\n'
                     + 'hl.dispatch(hl.dsp.window.fullscreen({ mode = "maximized", action = "unset", ' + selector + ' }))\n'
-                commands += 'hl.dispatch(hl.dsp.window.pseudo({ action = "unset", ' + selector + ' }))\n'
-                    + 'hl.dispatch(hl.dsp.window.float({ action = "set", ' + selector + ' }))\n'
+                commands += 'hl.dispatch(hl.dsp.window.pseudo({ action = "disable", ' + selector + ' }))\n'
+                    + 'hl.dispatch(hl.dsp.window.float({ action = "enable", ' + selector + ' }))\n'
                 commands += 'hl.dispatch(hl.dsp.window.move({ workspace = ' + workspace + ', follow = false, ' + selector + ' }))\n'
                 if (targetAddress)
                     commands += 'hl.dispatch(hl.dsp.focus({ window = "address:' + targetAddress + '" }))\n'
-                commands += 'hl.dispatch(hl.dsp.window.float({ action = "unset", ' + selector + ' }))'
+                commands += 'hl.dispatch(hl.dsp.window.float({ action = "disable", ' + selector + ' }))'
                 Quickshell.execDetached(["hyprctl", "eval", commands])
             }
 
