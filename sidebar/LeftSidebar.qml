@@ -556,27 +556,12 @@ Scope {
                                             Layout.fillWidth: true
                                             spacing: 2
                                             Text {
-                                                text: Weather.cityLabel !== "" ? Weather.cityLabel : "—"
-                                                color: Theme.fg
-                                                font.family: Theme.font
-                                                font.pixelSize: 17
-                                                font.bold: true
-                                            }
-                                            Text {
                                                 text: Weather.desc !== "" ? Weather.desc : "Clima en vivo"
                                                 color: Theme.fgDim
                                                 font.family: Theme.font
                                                 font.pixelSize: 12
                                                 font.weight: Font.Medium
                                                 elide: Text.ElideRight
-                                                Layout.fillWidth: true
-                                            }
-                                            Text {
-                                                text: Weather.updatedAt !== "" ? "Actualizado " + Weather.updatedAt : "Pronóstico en vivo"
-                                                color: Theme.fgDim
-                                                opacity: 0.78
-                                                font.family: Theme.font
-                                                font.pixelSize: 9
                                                 Layout.fillWidth: true
                                             }
                                         }
