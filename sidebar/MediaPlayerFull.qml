@@ -112,6 +112,10 @@ Item {
     property string lastFetchedKey:   ""
     property var    syncedLines:      []   // { time: segundos, text: "verso" }
     property string plainLyrics:      ""
+    readonly property bool hasLyrics: root.hasPlayer
+        && root.lyricKey === root.displayTitle + "__" + root.displayArtist
+        && (root.syncedLines.length > 0
+            || (root.lyricsDone && root.plainFallback !== "" && root.plainLyrics === root.plainFallback))
     property int    currentLineIndex: -1
     property real   karaokeProgress:  0    // 0..1 dentro del verso activo
     property var    lineDurations:    []    // duración de relleno por verso (LRC sin "end")
@@ -1545,10 +1549,8 @@ Item {
                         root.player.position = Math.min(root.length > 0 ? root.length : Number.MAX_VALUE, root.position + 10)
                 } }
 
-                // Botón de karaoke: muestra/oculta la letra; si ya se buscó
-                // al cambiar de canción (prefetch) solo se muestra, y si
-                // terminó sin letra reintenta la búsqueda.
                 Rectangle {
+                    visible: root.hasLyrics
                     width: 32
                     height: 32
                     radius: 9
@@ -1569,12 +1571,7 @@ Item {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: {
                             root.showLyrics = !root.showLyrics
-                            if (root.showLyrics) {
-                                if (root.syncedLines.length === 0 && !root.isLoadingLrc)
-                                    root.fetchLyrics()   // reintento: si no encontró nada
-                                else
-                                    root.updateKaraokeLine()
-                            }
+                            if (root.showLyrics) root.updateKaraokeLine()
                         }
                     }
                 }
