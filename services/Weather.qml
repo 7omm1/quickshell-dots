@@ -82,7 +82,8 @@ Singleton {
                         fc.push({
                             day:   labels[i] || w[i].date,
                             emoji: root.emo(mid.weatherCode),
-                            range: w[i].mintempC + "°/" + w[i].maxtempC + "°",
+                            min:   w[i].mintempC != null ? w[i].mintempC + "°" : "--",
+                            max:   w[i].maxtempC != null ? w[i].maxtempC + "°" : "--",
                             rain:  mid.chanceofrain != null ? mid.chanceofrain + "%" : "--"
                         })
                     }

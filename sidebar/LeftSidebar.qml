@@ -676,7 +676,7 @@ Scope {
                                             delegate: Rectangle {
                                                 required property var modelData
                                                 Layout.fillWidth: true
-                                                implicitHeight: 68
+                                                implicitHeight: 112
                                                 radius: Theme.radiusSm
                                                 color: Theme.bgInput
                                                 border.color: Theme.border
@@ -702,12 +702,27 @@ Scope {
                                                         Layout.alignment: Qt.AlignHCenter
                                                     }
                                                     Text {
-                                                        text: modelData.range + " · 󰖌" + modelData.rain
+                                                        text: "Máx. " + modelData.max
+                                                        color: Theme.fg
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 11
+                                                        font.weight: Font.Medium
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        Layout.fillWidth: true
+                                                    }
+                                                    Text {
+                                                        text: "Mín. " + modelData.min
+                                                        color: Theme.fgDim
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 11
+                                                        horizontalAlignment: Text.AlignHCenter
+                                                        Layout.fillWidth: true
+                                                    }
+                                                    Text {
+                                                        text: "Lluvia " + modelData.rain
                                                         color: Theme.fgDim
                                                         font.family: Theme.font
                                                         font.pixelSize: 10
-                                                        font.weight: Font.Medium
-                                                        elide: Text.ElideRight
                                                         horizontalAlignment: Text.AlignHCenter
                                                         Layout.fillWidth: true
                                                     }
