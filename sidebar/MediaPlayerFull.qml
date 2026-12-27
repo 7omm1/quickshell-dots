@@ -1238,140 +1238,12 @@ Item {
 
             // Carátula centrada
             Item {
+                id: normalCover
                 Layout.alignment: Qt.AlignHCenter
                 width: 280
                 height: 280
+                opacity: karaokeTransition.running ? 0 : 1
 
-                Canvas {
-                    id: aurora
-                    x: -26
-                    y: -26
-                    width: parent.width + 52
-                    height: parent.height + 52
-                    visible: artImg.status === Image.Ready
-                    property var colors: []
-                    property real phase: 0
-                    property real level: 0
-                    property real driftX: 0
-                    property real driftY: 0
-
-                    Behavior on level { NumberAnimation { duration: 120 } }
-                    Behavior on driftX { NumberAnimation { duration: 600; easing.type: Easing.InOutSine } }
-                    Behavior on driftY { NumberAnimation { duration: 600; easing.type: Easing.InOutSine } }
-                    onLevelChanged: requestPaint()
-                    onDriftXChanged: requestPaint()
-                    onDriftYChanged: requestPaint()
-
-                    Process {
-                        id: audioMonitor
-                        command: ["python3", Quickshell.shellDir + "/scripts/aurora-audio.py"]
-                        running: aurora.visible && root.visible && !root.showLyrics && root.isPlaying
-                        stdout: SplitParser {
-                            onRead: (line) => {
-                                const value = Number(line)
-                                if (line.trim() !== "" && Number.isFinite(value))
-                                    aurora.level = Math.sqrt(Math.max(0, Math.min(1, value)))
-                            }
-                        }
-                        onExited: aurora.level = 0
-                    }
-
-                    Timer {
-                        interval: 600
-                        repeat: true
-                        running: audioMonitor.running
-                        onTriggered: {
-                            aurora.driftX = Math.random() * 2 - 1
-                            aurora.driftY = Math.random() * 2 - 1
-                        }
-                    }
-                    property string loadedSource: ""
-
-                    function updateSource() {
-                        colors = []
-                        loadedSource = root.artSource
-                        if (loadedSource !== "") loadImage(loadedSource)
-                        requestPaint()
-                    }
-
-                    Connections {
-                        target: root
-                        function onArtSourceChanged() { aurora.updateSource() }
-                    }
-                    Component.onCompleted: updateSource()
-                    onImageLoaded: requestPaint()
-                    onPhaseChanged: requestPaint()
-                    onPaint: {
-                        const ctx = getContext("2d")
-                        ctx.reset()
-                        if (colors.length === 0 && loadedSource !== "" && isImageLoaded(loadedSource)) {
-                            ctx.drawImage(loadedSource, 0, 0, 24, 24)
-                            const pixels = ctx.getImageData(0, 0, 24, 24).data
-                            const palette = []
-                            // Keep each sample in its original position on the cover.
-                            for (let side = 0; side < 4; side++) {
-                                for (let n = 0; n < 8; n++) {
-                                    const p = Math.round(n * 23 / 7)
-                                    const x = side === 0 ? p : side === 1 ? 23 : side === 2 ? 23 - p : 0
-                                    const y = side === 0 ? 0 : side === 1 ? p : side === 2 ? 23 : 23 - p
-                                    const i = (y * 24 + x) * 4
-                                    palette.push({ r: pixels[i], g: pixels[i + 1], b: pixels[i + 2] })
-                                }
-                            }
-                            colors = palette
-                        }
-                        ctx.clearRect(0, 0, width, height)
-                        if (colors.length === 0) return
-                        for (let i = 0; i < colors.length; i++) {
-                            const c = colors[i]
-                            // Let each light drift locally along its side of the cover.
-                            const side = Math.floor(i / 8)
-                            const offset = Math.max(0, Math.min(1,
-                                (i % 8) / 7 + (0.045 + level * 0.22) * Math.sin(phase * (1.3 + (i % 4) * 0.24) + i * 1.7)))
-                            const left = 26
-                            const top = 26
-                            const span = parent.width
-                            const x = (side === 0 ? left + offset * span
-                                : side === 1 ? left + span
-                                : side === 2 ? left + span - offset * span : left) + driftX * level * (24 + (i % 4) * 10)
-                            const y = (side === 0 ? top
-                                : side === 1 ? top + offset * span
-                                : side === 2 ? top + span : top + span - offset * span) + driftY * level * (24 + (i % 5) * 8)
-                            const radius = 65 + level * 45 + 25 * (0.5 + 0.5 * Math.sin(phase * (0.5 + (i % 3) * 0.13) + i))
-                            const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
-                            const intensity = 0.25 + level * 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(phase * (0.8 + (i % 5) * 0.13) + i * 2.1))
-                            gradient.addColorStop(0, "rgba(" + c.r + "," + c.g + "," + c.b + "," + intensity + ")")
-                            gradient.addColorStop(1, "rgba(" + c.r + "," + c.g + "," + c.b + ",0)")
-                            ctx.fillStyle = gradient
-                            ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
-                        }
-                        // Fade the outer edges so the light has no rectangular cutoff.
-                        ctx.globalCompositeOperation = "destination-out"
-                        for (let edge = 0; edge < 4; edge++) {
-                            const horizontal = edge < 2
-                            const start = edge === 0 || edge === 2 ? 0 : (horizontal ? width : height)
-                            const end = start + (edge === 0 || edge === 2 ? 26 : -26)
-                            const fade = horizontal
-                                ? ctx.createLinearGradient(start, 0, end, 0)
-                                : ctx.createLinearGradient(0, start, 0, end)
-                            fade.addColorStop(0, "rgba(0,0,0,1)")
-                            fade.addColorStop(1, "rgba(0,0,0,0)")
-                            ctx.fillStyle = fade
-                            if (horizontal)
-                                ctx.fillRect(Math.min(start, end), 0, 26, height)
-                            else
-                                ctx.fillRect(0, Math.min(start, end), width, 26)
-                        }
-                        ctx.globalCompositeOperation = "source-over"
-                    }
-                    NumberAnimation on phase {
-                        running: aurora.visible && root.visible
-                        from: 0
-                        to: Math.PI * 200
-                        duration: 360000
-                        loops: Animation.Infinite
-                    }
-                }
 
                 Image {
                     id: artImg
@@ -1420,6 +1292,7 @@ Item {
             // Título (blanco) con carrusel horizontal
             Item {
                 id: titleClip
+                opacity: karaokeTransition.running ? 0 : 1
                 Layout.fillWidth: true
                 Layout.topMargin: 46
                 implicitHeight: titleText.implicitHeight
@@ -1458,6 +1331,8 @@ Item {
 
             // Artista (gris)
             Text {
+                id: normalArtist
+                opacity: karaokeTransition.running ? 0 : 1
                 text: root.displayArtist
                 color: Theme.fgDim
                 Layout.topMargin: 14
@@ -1602,6 +1477,149 @@ Item {
         }
     }
 
+    Item {
+        id: coverGlow
+        z: -1
+        x: transitionLayer.interpolate(transitionLayer.coordinate(normalCover, "x"), transitionLayer.coordinate(karaokeCover, "x"))
+        y: transitionLayer.interpolate(transitionLayer.coordinate(normalCover, "y"), transitionLayer.coordinate(karaokeCover, "y"))
+        width: transitionLayer.interpolate(normalCover.width, karaokeCover.width)
+        height: width
+
+        Canvas {
+            id: aurora
+            x: -26 * scale
+            y: -26 * scale
+            width: 332
+            height: 332
+            scale: parent.width / 280
+            transformOrigin: Item.TopLeft
+            visible: artImg.status === Image.Ready
+            property var colors: []
+            property real phase: 0
+            property real level: 0
+            property real driftX: 0
+            property real driftY: 0
+
+            Behavior on level { NumberAnimation { duration: 120 } }
+            Behavior on driftX { NumberAnimation { duration: 600; easing.type: Easing.InOutSine } }
+            Behavior on driftY { NumberAnimation { duration: 600; easing.type: Easing.InOutSine } }
+            onLevelChanged: requestPaint()
+            onDriftXChanged: requestPaint()
+            onDriftYChanged: requestPaint()
+
+            Process {
+                id: audioMonitor
+                command: ["python3", Quickshell.shellDir + "/scripts/aurora-audio.py"]
+                running: root.visible && root.isPlaying && root.artSource !== ""
+                stdout: SplitParser {
+                    onRead: (line) => {
+                        const value = Number(line)
+                        if (line.trim() !== "" && Number.isFinite(value))
+                            aurora.level = Math.sqrt(Math.max(0, Math.min(1, value)))
+                    }
+                }
+                onExited: aurora.level = 0
+            }
+
+            Timer {
+                interval: 600
+                repeat: true
+                running: audioMonitor.running
+                onTriggered: {
+                    aurora.driftX = Math.random() * 2 - 1
+                    aurora.driftY = Math.random() * 2 - 1
+                }
+            }
+            property string loadedSource: ""
+
+            function updateSource() {
+                colors = []
+                loadedSource = root.artSource
+                if (loadedSource !== "") loadImage(loadedSource)
+                requestPaint()
+            }
+
+            Connections {
+                target: root
+                function onArtSourceChanged() { aurora.updateSource() }
+            }
+            Component.onCompleted: updateSource()
+            onImageLoaded: requestPaint()
+            onPhaseChanged: requestPaint()
+            onPaint: {
+                const ctx = getContext("2d")
+                ctx.reset()
+                if (colors.length === 0 && loadedSource !== "" && isImageLoaded(loadedSource)) {
+                    ctx.drawImage(loadedSource, 0, 0, 24, 24)
+                    const pixels = ctx.getImageData(0, 0, 24, 24).data
+                    const palette = []
+                    // Keep each sample in its original position on the cover.
+                    for (let side = 0; side < 4; side++) {
+                        for (let n = 0; n < 8; n++) {
+                            const p = Math.round(n * 23 / 7)
+                            const x = side === 0 ? p : side === 1 ? 23 : side === 2 ? 23 - p : 0
+                            const y = side === 0 ? 0 : side === 1 ? p : side === 2 ? 23 : 23 - p
+                            const i = (y * 24 + x) * 4
+                            palette.push({ r: pixels[i], g: pixels[i + 1], b: pixels[i + 2] })
+                        }
+                    }
+                    colors = palette
+                }
+                ctx.clearRect(0, 0, width, height)
+                if (colors.length === 0) return
+                for (let i = 0; i < colors.length; i++) {
+                    const c = colors[i]
+                    // Let each light drift locally along its side of the cover.
+                    const side = Math.floor(i / 8)
+                    const offset = Math.max(0, Math.min(1,
+                        (i % 8) / 7 + (0.045 + level * 0.22) * Math.sin(phase * (1.3 + (i % 4) * 0.24) + i * 1.7)))
+                    const left = 26
+                    const top = 26
+                    const span = 280
+                    const x = (side === 0 ? left + offset * span
+                        : side === 1 ? left + span
+                        : side === 2 ? left + span - offset * span : left) + driftX * level * (24 + (i % 4) * 10)
+                    const y = (side === 0 ? top
+                        : side === 1 ? top + offset * span
+                        : side === 2 ? top + span : top + span - offset * span) + driftY * level * (24 + (i % 5) * 8)
+                    const radius = 65 + level * 45 + 25 * (0.5 + 0.5 * Math.sin(phase * (0.5 + (i % 3) * 0.13) + i))
+                    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
+                    const intensity = 0.25 + level * 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(phase * (0.8 + (i % 5) * 0.13) + i * 2.1))
+                    gradient.addColorStop(0, "rgba(" + c.r + "," + c.g + "," + c.b + "," + intensity + ")")
+                    gradient.addColorStop(1, "rgba(" + c.r + "," + c.g + "," + c.b + ",0)")
+                    ctx.fillStyle = gradient
+                    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+                }
+                // Fade the outer edges so the light has no rectangular cutoff.
+                ctx.globalCompositeOperation = "destination-out"
+                for (let edge = 0; edge < 4; edge++) {
+                    const horizontal = edge < 2
+                    const start = edge === 0 || edge === 2 ? 0 : (horizontal ? width : height)
+                    const end = start + (edge === 0 || edge === 2 ? 26 : -26)
+                    const fade = horizontal
+                        ? ctx.createLinearGradient(start, 0, end, 0)
+                        : ctx.createLinearGradient(0, start, 0, end)
+                    fade.addColorStop(0, "rgba(0,0,0,1)")
+                    fade.addColorStop(1, "rgba(0,0,0,0)")
+                    ctx.fillStyle = fade
+                    if (horizontal)
+                        ctx.fillRect(Math.min(start, end), 0, 26, height)
+                    else
+                        ctx.fillRect(0, Math.min(start, end), width, 26)
+                }
+                ctx.globalCompositeOperation = "source-over"
+            }
+            NumberAnimation on phase {
+                running: aurora.visible && root.visible
+                from: 0
+                to: Math.PI * 200
+                duration: 360000
+                loops: Animation.Infinite
+            }
+        }
+
+    }
+
     // ── 2. VISOR KARAOKE: se superpone sobre todo el reproductor (estilo Apple Music) ──
     Rectangle {
         id: karaokeOverlay
@@ -1610,15 +1628,112 @@ Item {
         visible: opacity > 0.01
         opacity: root.showLyrics ? 1.0 : 0.0
         Behavior on opacity { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
-        scale: root.showLyrics ? 1.0 : 0.96
-        Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
         color: "transparent"
         clip: true
+
+        RowLayout {
+            id: karaokeHeader
+            anchors { top: parent.top; left: parent.left; right: parent.right; topMargin: 2; leftMargin: 10; rightMargin: 10 }
+            height: 64
+            spacing: 10
+
+            Item {
+                id: karaokeCover
+                Layout.preferredWidth: 64
+                Layout.preferredHeight: 64
+                opacity: karaokeTransition.running ? 0 : 1
+
+                Image {
+                    id: karaokeArt
+                    anchors.fill: parent
+                    source: root.artSource
+                    fillMode: Image.PreserveAspectCrop
+                    asynchronous: true
+                    cache: true
+                    smooth: true
+                    visible: false
+                }
+                Rectangle {
+                    id: karaokeArtMask
+                    anchors.fill: parent
+                    radius: Theme.radiusMd
+                    visible: false
+                }
+                OpacityMask {
+                    anchors.fill: parent
+                    source: karaokeArt
+                    maskSource: karaokeArtMask
+                    visible: karaokeArt.status === Image.Ready
+                }
+                Rectangle {
+                    anchors.fill: parent
+                    radius: Theme.radiusMd
+                    color: karaokeArt.status === Image.Ready ? "transparent" : Theme.tint
+                    border.color: Theme.borderCard
+                    border.width: 1
+                    Text {
+                        anchors.centerIn: parent
+                        visible: karaokeArt.status !== Image.Ready
+                        text: "󰝚"
+                        color: Theme.tintStrong
+                        font.family: Theme.font
+                        font.pixelSize: 24
+                    }
+                }
+            }
+
+            ColumnLayout {
+                Layout.fillWidth: true
+                spacing: 4
+                Text {
+                    id: karaokeTitle
+                    opacity: karaokeTransition.running ? 0 : 1
+                    Layout.fillWidth: true
+                    text: root.displayTitle
+                    color: Theme.fg
+                    font.family: Theme.font
+                    font.pixelSize: 15
+                    font.bold: true
+                    elide: Text.ElideRight
+                }
+                Text {
+                    id: karaokeArtist
+                    opacity: karaokeTransition.running ? 0 : 1
+                    Layout.fillWidth: true
+                    text: root.displayArtist
+                    color: Theme.fgDim
+                    font.family: Theme.font
+                    font.pixelSize: 11
+                    elide: Text.ElideRight
+                }
+            }
+
+            Rectangle {
+                Layout.preferredWidth: 32
+                Layout.preferredHeight: 32
+                radius: 9
+                color: Theme.tintStrong
+                border.color: Theme.borderFocus
+                border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    text: "󰍬"
+                    color: Theme.accent
+                    font.family: Theme.font
+                    font.pixelSize: 15
+                }
+                MouseArea {
+                    anchors.fill: parent
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: root.showLyrics = false
+                }
+            }
+        }
 
         ListView {
             id: karaokeList
             visible: root.syncedLines.length > 0
-            anchors.fill: parent
+            anchors { top: karaokeHeader.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; topMargin: 8 }
             anchors.leftMargin: 32
             anchors.rightMargin: 32
             model: root.syncedLines
@@ -1884,7 +1999,7 @@ Item {
 
         Flickable {
             visible: root.syncedLines.length === 0
-            anchors { fill: parent; topMargin: 44; leftMargin: 32; rightMargin: 32; bottomMargin: 32 }
+            anchors { top: karaokeHeader.bottom; bottom: parent.bottom; left: parent.left; right: parent.right; topMargin: 8; leftMargin: 32; rightMargin: 32; bottomMargin: 32 }
             contentHeight: fallbackTxt.contentHeight
             clip: true
 
@@ -1904,29 +2019,77 @@ Item {
             }
         }
 
-        // Botón para cerrar el karaoke y volver a la carátula
-        Rectangle {
-            width: 32
-            height: 32
-            radius: 9
-            anchors { top: parent.top; right: parent.right; margins: 10 }
-            color: Theme.tintStrong
-            border.color: Theme.borderFocus
-            border.width: 1
+    }
 
-            Text {
-                anchors.centerIn: parent
-                text: "󰍬"
-                color: Theme.accent
-                font.family: Theme.font
-                font.pixelSize: 15
-            }
+    Item {
+        id: transitionLayer
+        anchors.fill: parent
+        z: 20
+        visible: karaokeTransition.running
+        property real progress: root.showLyrics ? 1 : 0
+        Behavior on progress {
+            NumberAnimation { id: karaokeTransition; duration: 360; easing.type: Easing.InOutCubic }
+        }
 
-            MouseArea {
+        function coordinate(item, axis) {
+            const point = item.mapToItem(root, 0, 0)
+            return axis === "x" ? point.x : point.y
+        }
+        function interpolate(from, to) { return from + (to - from) * progress }
+
+        Item {
+            x: transitionLayer.interpolate(transitionLayer.coordinate(normalCover, "x"), transitionLayer.coordinate(karaokeCover, "x"))
+            y: transitionLayer.interpolate(transitionLayer.coordinate(normalCover, "y"), transitionLayer.coordinate(karaokeCover, "y"))
+            width: transitionLayer.interpolate(normalCover.width, karaokeCover.width)
+            height: width
+            Image {
+                id: transitionArt
                 anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: root.showLyrics = false
+                source: root.artSource
+                fillMode: Image.PreserveAspectCrop
+                asynchronous: true
+                cache: true
+                smooth: true
+                visible: false
             }
+            Rectangle { id: transitionMask; anchors.fill: parent; radius: Theme.radiusMd; visible: false }
+            OpacityMask { anchors.fill: parent; source: transitionArt; maskSource: transitionMask; visible: transitionArt.status === Image.Ready }
+            Rectangle {
+                anchors.fill: parent
+                radius: Theme.radiusMd
+                color: transitionArt.status === Image.Ready ? "transparent" : Theme.tint
+                border.color: Theme.borderCard
+                border.width: 1
+                Text {
+                    anchors.centerIn: parent
+                    visible: transitionArt.status !== Image.Ready
+                    text: "󰝚"
+                    color: Theme.tintStrong
+                    font.family: Theme.font
+                    font.pixelSize: transitionLayer.interpolate(56, 24)
+                }
+            }
+        }
+        Text {
+            x: transitionLayer.interpolate(transitionLayer.coordinate(titleClip, "x"), transitionLayer.coordinate(karaokeTitle, "x"))
+            y: transitionLayer.interpolate(transitionLayer.coordinate(titleClip, "y"), transitionLayer.coordinate(karaokeTitle, "y"))
+            width: transitionLayer.interpolate(titleClip.width, karaokeTitle.width)
+            text: root.displayTitle
+            color: Theme.fg
+            font.family: Theme.font
+            font.pixelSize: 15
+            font.bold: true
+            elide: Text.ElideRight
+        }
+        Text {
+            x: transitionLayer.interpolate(transitionLayer.coordinate(normalArtist, "x"), transitionLayer.coordinate(karaokeArtist, "x"))
+            y: transitionLayer.interpolate(transitionLayer.coordinate(normalArtist, "y"), transitionLayer.coordinate(karaokeArtist, "y"))
+            width: transitionLayer.interpolate(normalArtist.width, karaokeArtist.width)
+            text: root.displayArtist
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 11
+            elide: Text.ElideRight
         }
     }
 
