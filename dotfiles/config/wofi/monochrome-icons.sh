@@ -110,8 +110,11 @@ Context=Apps
 EOF
 
 mkdir -p "$DATA_HOME/icons"
-rm -rf "$THEME_DIR"
-mv "$tmpdir" "$THEME_DIR"
+if [[ -e $THEME_DIR || -L $THEME_DIR ]]; then
+    backup=$(mktemp -d "$THEME_DIR.backup.XXXXXXXX")
+    mv -T -- "$THEME_DIR" "$backup/original"
+fi
+mv -T -- "$tmpdir" "$THEME_DIR"
 trap - EXIT
 
 echo "Tema '$THEME_NAME' generado en $THEME_DIR ($count iconos)."

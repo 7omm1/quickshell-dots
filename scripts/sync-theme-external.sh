@@ -19,12 +19,14 @@ CACHE_DIR="${XDG_CACHE_HOME:-$HOME/.cache}"
 COLORS_FILE="$CACHE_DIR/quickshell_theme_colors"
 WOFI_CSS="$CACHE_DIR/quickshell_wofi.css"
 
+APPLY=1
 PRIMARY=""
 FG=""
 ACCENT=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
+        --generate-only) APPLY=0; shift ;;
         --primary) PRIMARY="${2:?}"; shift 2 ;;
         --fg)      FG="${2:?}";      shift 2 ;;
         --accent)  ACCENT="${2:?}";  shift 2 ;;
@@ -35,11 +37,14 @@ done
 # Fallback: fichero de colores generado por el shell.
 if [ -z "$PRIMARY" ] || [ -z "$FG" ] || [ -z "$ACCENT" ]; then
     if [ -r "$COLORS_FILE" ]; then
-        # shellcheck disable=SC1090
-        . "$COLORS_FILE"
-        PRIMARY="${PRIMARY:-${PRIMARY_HEX:-}}"
-        FG="${FG:-${FG_HEX:-}}"
-        ACCENT="${ACCENT:-${ACCENT_HEX:-}}"
+        while IFS='=' read -r key value; do
+            [[ $value =~ ^#[[:xdigit:]]{6}$ ]] || continue
+            case "$key" in
+                PRIMARY|PRIMARY_HEX) PRIMARY="${PRIMARY:-$value}" ;;
+                FG|FG_HEX) FG="${FG:-$value}" ;;
+                ACCENT|ACCENT_HEX) ACCENT="${ACCENT:-$value}" ;;
+            esac
+        done < "$COLORS_FILE"
     fi
 fi
 
@@ -47,6 +52,10 @@ fi
 PRIMARY="${PRIMARY:-#EEE2CB}"
 FG="${FG:-#1B4532}"
 ACCENT="${ACCENT:-#EE4129}"
+
+for color in "$PRIMARY" "$FG" "$ACCENT"; do
+    [[ $color =~ ^#?([[:xdigit:]]{3}|[[:xdigit:]]{6})$ ]] || exit 1
+done
 
 # Normaliza a RRGGBB (sin '#').
 norm_hex() {
@@ -112,13 +121,19 @@ DAF=$(( LA > LF ? LA - LF : LF - LA ))
 if [ "$DAP" -ge "$DAF" ]; then ON_ACC="$P_HEX"; else ON_ACC="$F_HEX"; fi
 
 # ── Hyprland: bordes de ventanas ─────────────────────────────────────────
-if command -v hyprctl >/dev/null 2>&1 && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+if [[ $APPLY == 1 ]] && command -v hyprctl >/dev/null 2>&1 && [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
     LUA_CONFIG='hl.config({ general = { ["col.active_border"] = { colors = { "rgba('"$A_HEX"'ff)", "rgba('"$A_LIGHT"'ff)" }, angle = 45 }, ["col.inactive_border"] = { colors = { "rgba('"$INACTIVE"'aa)" } } } })'
     hyprctl eval "$LUA_CONFIG" >/dev/null 2>&1 || true
 fi
 
 # ── Wofi: hoja de estilos generada ───────────────────────────────────────
 mkdir -p "$CACHE_DIR"
+for output in "$WOFI_CSS" "$CACHE_DIR/quickshell_yazi_theme.toml" "$CACHE_DIR/quickshell_kitty.conf"; do
+    if [[ -L $output || ( -e $output && ! -f $output ) ]]; then
+        echo "Unsafe cache destination: $output" >&2
+        exit 1
+    fi
+done
 cat > "$WOFI_CSS" <<EOF
 /* Generado por sync-theme-external.sh — no editar a mano. */
 
@@ -183,7 +198,6 @@ window {
 EOF
 
 # ── Yazi: theme.toml generado ─────────────────────────────────────────────
-YAZI_CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}/yazi"
 YAZI_THEME="$CACHE_DIR/quickshell_yazi_theme.toml"
 
 cat > "$YAZI_THEME" <<EOF
@@ -311,18 +325,6 @@ updated = { fg = "#$A_HEX" }
 clean = { fg = "#$DIM_HEX" }
 EOF
 
-# Enlaza ~/.config/yazi/theme.toml con el tema generado, conservando
-# cualquier theme.toml propio que hubiera antes.
-mkdir -p "$YAZI_CONFIG"
-if [ -d "$YAZI_CONFIG/theme.toml" ]; then
-    rm -rf "$YAZI_CONFIG/theme.toml"
-fi
-if [ -e "$YAZI_CONFIG/theme.toml" ] && [ ! -L "$YAZI_CONFIG/theme.toml" ]; then
-    mv "$YAZI_CONFIG/theme.toml" "$YAZI_CONFIG/theme.toml.backup.$(date +%s)"
-fi
-ln -sfn "$YAZI_THEME" "$YAZI_CONFIG/theme.toml"
-
-# ── Kitty: tema de colores generado ──────────────────────────────────────
 KITTY_THEME="$CACHE_DIR/quickshell_kitty.conf"
 K_C2="$(mix "$A_HEX" "$F_HEX" 55)"
 K_C3="$(mix "$A_HEX" "$F_HEX" 45)"
@@ -375,7 +377,7 @@ color15 #$F_HEX
 EOF
 
 # Recarga Kitty en caliente (SIGUSR1 relee la configuración).
-if command -v pkill >/dev/null 2>&1; then
+if [[ $APPLY == 1 ]] && command -v pkill >/dev/null 2>&1; then
     pkill -USR1 -x kitty >/dev/null 2>&1 || true
 fi
 
