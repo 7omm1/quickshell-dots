@@ -481,12 +481,40 @@ Scope {
                                             x: (weatherSky.width - width) * (index === 1 ? 0.8 : index === 2 ? 0.5 : 0.1)
                                             y: (weatherSky.height - height) * (0.5 + (index - 1) * 0.35 * Math.min(1, weatherCard.progress))
 
-                                            Image {
+                                            Item {
                                                 id: weatherArt
                                                 anchors.fill: parent
-                                                source: Qt.resolvedUrl("../assets/weather/" + weatherSky.iconName + ".svg")
-                                                fillMode: Image.PreserveAspectFit
-                                                asynchronous: true
+                                                readonly property bool raining: Weather.condition === "rain" || Weather.condition === "storm"
+
+                                                Image {
+                                                    anchors.fill: parent
+                                                    source: Qt.resolvedUrl("../assets/weather/" + weatherSky.iconName + (weatherArt.raining ? "-background" : "") + ".svg")
+                                                    fillMode: Image.PreserveAspectFit
+                                                    asynchronous: true
+                                                }
+
+                                                Image {
+                                                    id: rainDrops
+                                                    anchors.fill: parent
+                                                    visible: weatherArt.raining
+                                                    source: weatherArt.raining ? Qt.resolvedUrl("../assets/weather/" + weatherSky.iconName + "-drops.svg") : ""
+                                                    fillMode: Image.PreserveAspectFit
+                                                    asynchronous: true
+                                                    transform: Translate {
+                                                        SequentialAnimation on y {
+                                                            loops: Animation.Infinite
+                                                            running: weatherCard.visible && weatherArt.raining
+                                                            NumberAnimation { from: -8; to: 12; duration: 1100 + index * 180 }
+                                                        }
+                                                    }
+                                                    SequentialAnimation on opacity {
+                                                        loops: Animation.Infinite
+                                                        running: weatherCard.visible && weatherArt.raining
+                                                        NumberAnimation { from: 0; to: 1; duration: 250 }
+                                                        PauseAnimation { duration: 500 + index * 180 }
+                                                        NumberAnimation { to: 0; duration: 350 }
+                                                    }
+                                                }
 
                                                 transform: Translate {
                                                     id: weatherDrift
