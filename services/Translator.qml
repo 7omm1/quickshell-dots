@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import QtCore
 
 // Traductor rápido sobre translate-shell (trans).
 // - Detecta el idioma de origen automáticamente.
@@ -10,8 +11,14 @@ import QtQuick
 Singleton {
     id: root
 
-    property string sourceLang: "auto"
-    property string targetLang: "es"
+    property alias sourceLang: translatorPrefs.sourceLang
+    property alias targetLang: translatorPrefs.targetLang
+    Settings {
+        id: translatorPrefs
+        location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/quickshell-translator.ini"
+        property string sourceLang: "auto"
+        property string targetLang: "es"
+    }
     property string inputText: ""
     property string resultText: ""
     property string detectedLang: ""
@@ -19,6 +26,7 @@ Singleton {
     property var alternatives: []
     property bool busy: false
     property bool _restarting: false
+    property string _requestText: ""
 
     // Análisis de naturalidad (solo se aplica a textos en inglés).
     property var styleSuggestions: []
@@ -350,6 +358,19 @@ Singleton {
         busy = false
     }
 
+    function editInput(text) {
+        if (inputText === text) return
+        inputText = text
+        resultText = ""
+        detectedLang = ""
+        errorText = ""
+        alternatives = []
+        styleSuggestions = []
+        styleText = ""
+        styleWhere = ""
+        conciseRewrite = ""
+    }
+
     function translate() {
         const text = String(inputText || "").trim()
         if (text === "") {
@@ -370,6 +391,7 @@ Singleton {
         }
 
         busy = true
+        _requestText = text
         errorText = ""
         resultText = ""
         alternatives = []
@@ -417,6 +439,10 @@ Singleton {
     }
 
     function _parseResponse(raw) {
+        if (_requestText !== String(inputText || "").trim()) {
+            busy = false
+            return
+        }
         const text = String(raw || "")
         if (text.indexOf("__MISSING__") >= 0) {
             errorText = "translate-shell (trans) no está instalado."
@@ -439,17 +465,22 @@ Singleton {
 
         try {
             const data = JSON.parse(text.substring(start, end + 2))
-            const main = data?.[0]?.[0]?.[0] || ""
+            const segments = Array.isArray(data?.[0]) ? data[0] : []
+            const main = segments.map(function(segment) {
+                return typeof segment?.[0] === "string" ? segment[0] : ""
+            }).join("")
             const detected = data?.[2] || ""
             const alts = []
             const group = data?.[5]?.[0]?.[2]
 
-            if (Array.isArray(group)) {
+            if (segments.length === 1 && Array.isArray(group)) {
                 for (let i = 0; i < group.length; i++) {
                     const candidate = group[i]?.[0]
-                    if (typeof candidate === "string" && candidate !== "" &&
-                        candidate !== main && alts.indexOf(candidate) < 0)
-                        alts.push(candidate)
+                    if (typeof candidate !== "string") continue
+                    const alternative = candidate.trim()
+                    if (alternative !== "" && alternative !== main.trim() &&
+                        alts.indexOf(alternative) < 0)
+                        alts.push(alternative)
                 }
             }
 
@@ -478,6 +509,10 @@ Singleton {
         onExited: (code) => {
             if (root._restarting) {
                 root._restarting = false
+                return
+            }
+            if (root._requestText !== String(root.inputText || "").trim()) {
+                root.busy = false
                 return
             }
             if (code !== 0) {

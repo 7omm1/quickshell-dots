@@ -251,6 +251,12 @@ Scope {
                 }
 
                 property real progress: 0
+                onProgressChanged: {
+                    if (!LeftSidebarState.visible && progress <= 0.001) {
+                        translatorTab.picker = ""
+                        translatorTab.languageQuery = ""
+                    }
+                }
                 // 0 = Música, 1 = Clima, 2 = Wallpaper, 3 = Traductor.
                 property int requestedTab: 0
                 readonly property int activeTab: tabFade.current
@@ -280,6 +286,8 @@ Scope {
                     target: LeftSidebarState
                     function onVisibleChanged() {
                         if (LeftSidebarState.visible) {
+                            translatorTab.picker = ""
+                            translatorTab.languageQuery = ""
                             panel.forceActiveFocus()
                             if (panel.activeTab === 3) translatorTab.forceInput()
                         } else {
@@ -773,40 +781,6 @@ Scope {
                                     anchors { top: parent.top; left: parent.left; right: parent.right; margins: 14 }
                                     spacing: 10
 
-                                    // Cabecera
-                                    RowLayout {
-                                        Layout.fillWidth: true
-                                        spacing: 10
-
-                                        Text {
-                                            text: "󰗊"
-                                            color: Theme.accent
-                                            font.family: Theme.font
-                                            font.pixelSize: 17
-                                        }
-
-                                        ColumnLayout {
-                                            Layout.fillWidth: true
-                                            spacing: 1
-
-                                            Text {
-                                                text: "Traductor rápido"
-                                                color: Theme.fg
-                                                font.family: Theme.font
-                                                font.pixelSize: Theme.fontSm
-                                                font.bold: true
-                                            }
-                                            Text {
-                                                Layout.fillWidth: true
-                                                text: "translate-shell · frases y collocations"
-                                                color: Theme.fgMute
-                                                font.family: Theme.font
-                                                font.pixelSize: Theme.fontXs
-                                                elide: Text.ElideRight
-                                            }
-                                        }
-                                    }
-
                                     // Idioma de origen · intercambiar · idioma destino
                                     RowLayout {
                                         Layout.fillWidth: true
@@ -1053,7 +1027,7 @@ Scope {
                                     // Caja de texto
                                     Rectangle {
                                         Layout.fillWidth: true
-                                        Layout.preferredHeight: 96
+                                        Layout.preferredHeight: 220
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
                                         border.width: 1
@@ -1062,7 +1036,7 @@ Scope {
 
                                         Flickable {
                                             id: inputScroll
-                                            anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 9; bottomMargin: 24 }
+                                            anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 9; bottomMargin: 9 }
                                             clip: true
                                             contentWidth: width
                                             contentHeight: Math.max(height, transInput.contentHeight)
@@ -1092,11 +1066,11 @@ Scope {
                                                 onCursorRectangleChanged: inputScroll.revealCursor()
                                                 onTextChanged: {
                                                     if (Translator.inputText !== text)
-                                                        Translator.inputText = text
+                                                        Translator.editInput(text)
                                                 }
                                                 Keys.onPressed: (event) => {
                                                     if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                                                            && (event.modifiers & Qt.ControlModifier)) {
+                                                            && !(event.modifiers & Qt.ShiftModifier)) {
                                                         Translator.translate()
                                                         event.accepted = true
                                                     }
@@ -1113,14 +1087,6 @@ Scope {
                                             font.pixelSize: 12
                                         }
 
-                                        Text {
-                                            anchors { right: parent.right; bottom: parent.bottom; margins: 8 }
-                                            text: "Ctrl+↵"
-                                            color: Theme.fgSubtle
-                                            font.family: Theme.font
-                                            font.pixelSize: 9
-                                        }
-
                                         Connections {
                                             target: Translator
                                             function onInputTextChanged() {
@@ -1135,18 +1101,7 @@ Scope {
                                         Layout.fillWidth: true
                                         spacing: 8
 
-                                        Text {
-                                            Layout.fillWidth: true
-                                            text: Translator.busy
-                                                ? "Traduciendo…"
-                                                : (Translator.detectedLang !== ""
-                                                    ? "Detectado: " + Translator.languageName(Translator.detectedLang)
-                                                    : "Detección automática")
-                                            color: Translator.busy ? Theme.accent : Theme.fgMute
-                                            font.family: Theme.font
-                                            font.pixelSize: Theme.fontXs
-                                            elide: Text.ElideRight
-                                        }
+                                        Item { Layout.fillWidth: true }
 
                                         Rectangle {
                                             implicitWidth: transBtnText.implicitWidth + 24
