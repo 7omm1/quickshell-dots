@@ -1,0 +1,6 @@
+[Unit]
+Description=Publish Quickshell SDDM hardware status
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /usr/share/sddm/themes/quickshell/status.py

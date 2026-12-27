@@ -35,6 +35,29 @@ Rectangle {
         }
     }
 
+    FileDialog {
+        id: loginPicker
+        title: "Elegir fondo de inicio de sesión"
+        nameFilters: picker.nameFilters
+        onAccepted: card.saveLoginMedia("wallpaper", decodeURIComponent(String(selectedFile).replace(/^file:\/\//, "")))
+    }
+
+    function saveLoginMedia(kind, path) {
+        card.result = "";
+        loginMedia.kind = kind;
+        loginMedia.command = ["bash", Quickshell.shellDir + "/scripts/set-sddm-media.sh", kind, path];
+        loginMedia.running = true;
+    }
+
+    Process {
+        id: loginMedia
+        property string kind: ""
+        onExited: function (code) {
+            card.result = code !== 0 ? "No se pudo guardar en SDDM. Comprueba que FFmpeg esté disponible y autoriza el cambio."
+                : kind === "avatar" ? "Logo de inicio de sesión actualizado." : "Fondo de inicio de sesión actualizado.";
+        }
+    }
+
     Process {
         id: imports
         stdout: StdioCollector {
@@ -116,6 +139,29 @@ Rectangle {
                 icon: "󰉋"
                 label: "Abrir carpeta"
                 onAct: Qt.openUrlExternally(card.fileUrl(WallApply.libraryPath))
+            }
+        }
+
+        SettingsHeading {
+            text: "Inicio de sesión"
+        }
+
+        Flow {
+            Layout.fillWidth: true
+            spacing: 8
+
+            MiniBtn {
+                icon: "󰋩"
+                label: loginMedia.running ? "Guardando…" : "Elegir fondo de inicio de sesión"
+                enabled: !loginMedia.running
+                onAct: loginPicker.open()
+            }
+
+            MiniBtn {
+                icon: "󰀄"
+                label: "Usar logo de perfil"
+                enabled: !loginMedia.running && !!System.avatar
+                onAct: card.saveLoginMedia("avatar", System.avatar)
             }
         }
 

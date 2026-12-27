@@ -354,26 +354,16 @@ The installer copies `sddm-theme-quickshell/` to
 offers to install it first. On NixOS, import `sddm-theme-quickshell/nixos.nix`
 instead (see above).
 
-The greeter takes its colours from `theme.conf`, not from hardcoded QML, so it
-can follow whichever shell theme is active. After changing the theme, resync it:
+The greeter uses a dark purple palette. To update an existing installation,
+run `./scripts/sync-sddm-theme.sh`. It also enables the service that publishes
+hardware and connection status for the greeter.
 
-```bash
-./scripts/sync-sddm-theme.sh
-```
-
-That reads `~/.cache/quickshell_theme`, maps the theme to its background, text
-and accent colours, and updates the installed `theme.conf` (using `sudo` or
-`pkexec` when needed). Useful flags: `--conf-only` (skip copying the QML),
-`--print` (show the generated config), `--dest DIR` (write elsewhere) and
-`--theme ID` (override the cached theme). `pywal` falls back to
-`forest-vermilion` because the greeter cannot sample the wallpaper.
-
-The greeter is more than a plain form: it has a slow Ken Burns background,
-ambient accent glow, a blurred-glass style card with a pulsing halo and an
-animated entrance, a live clock with seconds and a time-based greeting, an
-orbiting avatar ring, focus halos on the inputs, a shine sweep on the login
-button and labelled power buttons. Everything is driven by the same three
-palette colours, so a resync recolours the whole screen.
+Open the profile card in the right sidebar, then the wallpaper section in
+Settings. **Elegir fondo de inicio de sesión** accepts still images and video.
+FFmpeg converts video to a silent loop of up to 12 seconds at 12 fps and at most
+960×540. **Usar logo de perfil** copies the current sidebar profile image to
+the greeter. Both actions require administrator authorization because SDDM
+runs before your desktop session.
 
 Preview the theme without logging out:
 

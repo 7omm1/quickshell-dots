@@ -1,0 +1,10 @@
+[Unit]
+Description=Refresh Quickshell SDDM hardware status
+
+[Timer]
+OnBootSec=1s
+OnUnitActiveSec=5s
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

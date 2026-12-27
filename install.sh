@@ -1131,15 +1131,7 @@ install_sddm() {
     fi
 
     local dest="/usr/share/sddm/themes/quickshell"
-    run_root mkdir -p "$dest"
-    run_root cp -r "$src"/. "$dest"/
-
-    # Follow the shell's active theme (see scripts/sync-sddm-theme.sh).
-    # Falls back to the palette already present in the repo's theme.conf.
-    if [ -x "$SCRIPT_DIR/scripts/sync-sddm-theme.sh" ]; then
-        "$SCRIPT_DIR/scripts/sync-sddm-theme.sh" --print \
-            | run_root tee "$dest/theme.conf" >/dev/null
-    fi
+    "$SCRIPT_DIR/scripts/sync-sddm-theme.sh"
     success sddm_installed "$dest"
 
     if ! command -v sddm &>/dev/null; then
