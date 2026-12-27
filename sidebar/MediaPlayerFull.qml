@@ -110,6 +110,8 @@ Item {
     property bool   showLyrics:       false
     property bool   isLoadingLrc:     false
     property string lastFetchedKey:   ""
+    property string lyricsRetryKey:   ""
+    property int    lyricsRetryCount: 0
     property var    syncedLines:      []   // { time: segundos, text: "verso" }
     property string plainLyrics:      ""
     readonly property bool hasLyrics: root.hasPlayer
@@ -154,15 +156,36 @@ Item {
     // Al cambiar de canción, busca la letra de inmediato (prefetch) para que
     // esté lista cuando abras el karaoke en vez de empezar a buscar entonces.
     Timer { id: fetchDebounce; interval: 250; onTriggered: root.maybeFetch() }
+    Timer {
+        id: lyricsRetryTimer
+        interval: 5000
+        onTriggered: {
+            if (!root.hasPlayer || root.hasLyrics || !root.lyricsDone) return
+            root.lyricsRetryCount++
+            root.lastFetchedKey = ""
+            root.maybeFetch()
+        }
+    }
     onTrackTitleChanged:  fetchDebounce.restart()
     onTrackArtistChanged: fetchDebounce.restart()
+    onHasPlayerChanged: if (root.hasPlayer) fetchDebounce.restart()
     Component.onCompleted: { fetchDebounce.restart(); root.refreshArt() }
     onArtRemoteUrlChanged: root.refreshArt()
 
     function maybeFetch() {
         if (!root.hasPlayer) return
+        if (root.cleanQuery(root.trackInfo.title) === "") return
         const key = root.displayTitle + "__" + root.displayArtist
+        if (key !== root.lyricsRetryKey) {
+            lyricsRetryTimer.stop()
+            root.lyricsRetryKey = key
+            root.lyricsRetryCount = 0
+        }
         if (key === root.lastFetchedKey) return
+        if (lyricPool.count === 0) {
+            fetchDebounce.restart()
+            return
+        }
         root.fetchLyrics()
     }
 
@@ -210,8 +233,14 @@ Item {
 
     onPositionChanged: updateKaraokeLine()
     onSyncedLinesChanged: root.lineDurations = root.computeLineDurations(root.syncedLines, root.length)
-    onLengthChanged: if (root.syncedLines.length > 0)
-        root.lineDurations = root.computeLineDurations(root.syncedLines, root.length)
+    onLengthChanged: {
+        if (root.syncedLines.length > 0)
+            root.lineDurations = root.computeLineDurations(root.syncedLines, root.length)
+        else if (root.length > 0 && root.lyricsDone && !root.hasLyrics) {
+            root.lastFetchedKey = ""
+            fetchDebounce.restart()
+        }
+    }
 
     function medianOf(arr) {
         if (!arr || arr.length === 0) return 0
@@ -443,7 +472,7 @@ Item {
         }
     }
 
-    // Mantiene el verso activo a ~35 % desde la parte superior de la pantalla
+    // Keep the active line below the upper fade.
     function scrollToLine(idx) {
         if (idx < 0) {
             lyricsScrollAnim.stop()
@@ -464,8 +493,8 @@ Item {
             }
             const maxY = Math.max(0, karaokeList.contentHeight - karaokeList.height)
             const focusY = root.instrumentalIndex === idx && item.pauseCenter !== undefined
-                ? item.pauseCenter : item.height / 2
-            const target = Math.max(0, Math.min(maxY, item.y + focusY - karaokeList.height * 0.35))
+                ? item.pauseCenter : item.rowHeight / 2
+            const target = Math.max(0, Math.min(maxY, item.y + focusY - karaokeList.height * 0.42))
             lyricsScrollAnim.stop()
             lyricsScrollAnim.to = target
             lyricsScrollAnim.start()
@@ -632,6 +661,7 @@ Item {
 
     function fetchLyrics() {
         if (!root.hasPlayer) return
+        lyricsRetryTimer.stop()
         root.stopAllLyricReqs()
         root.syncedLines      = []
         root.plainLyrics      = "Buscando letra sincronizada..."
@@ -1066,6 +1096,7 @@ Item {
         root.plainLyrics = root.gotLyricsResponse
             ? "No se encontró letra para esta canción."
             : "No se pudo conectar con el servidor de letras. Reintenta en un momento."
+        if (root.lyricsRetryCount < 3) lyricsRetryTimer.restart()
     }
 
     function onLyricReply(purl, pkind, pprio, pkey, pgen, text) {
@@ -1760,14 +1791,14 @@ Item {
             }
 
             // Espacio superior/inferior para poder colocar el verso activo
-            // siempre al 35 % de la altura, incluso en la primera/última línea.
+            // siempre dentro del área visible, incluso en la primera/última línea.
             header: Item {
                 width: karaokeList.width
-                height: karaokeList.height * 0.35 + (root.hasInstrumentalIntro ? 42 : 0)
+                height: karaokeList.height * 0.42 + (root.hasInstrumentalIntro ? 42 : 0)
 
                 InstrumentalDots {
                     id: waitingDots
-                    y: karaokeList.height * 0.35 - height / 2
+                    y: karaokeList.height * 0.42 - height / 2
                     progress: root.instrumentalIndex === -1 ? root.instrumentalProgress : 1
                     opacity: root.hasInstrumentalIntro && root.instrumentalIndex === -1 ? 1 : 0
                     visible: opacity > 0
@@ -1776,7 +1807,7 @@ Item {
             }
             footer: Item {
                 width: karaokeList.width
-                height: karaokeList.height * 0.65
+                height: karaokeList.height * 0.58
             }
 
             delegate: Item {
@@ -2032,8 +2063,11 @@ Item {
         }
 
         function coordinate(item, axis) {
-            const point = item.mapToItem(root, 0, 0)
-            return axis === "x" ? point.x : point.y
+            // Read every ancestor position so layout changes update the binding.
+            let position = 0
+            for (let current = item; current && current !== root; current = current.parent)
+                position += axis === "x" ? current.x : current.y
+            return position
         }
         function interpolate(from, to) { return from + (to - from) * progress }
 
