@@ -377,7 +377,7 @@ Scope {
 
                                         // La altura sigue el contenido cargado, incluso si cambia después de abrir.
                                         property bool open: toolsGroup.topOpen
-                                        readonly property real innerH: topToolLoader.item
+                                        property real innerH: topToolLoader.item
                                             ? topToolLoader.item.implicitHeight + 20 : 0
                                         property real progress: 0
                                         readonly property real slotH: innerH * progress
@@ -451,7 +451,7 @@ Scope {
                                         clip: true
 
                                         property bool open: toolsGroup.bottomOpen
-                                        readonly property real innerH: bottomToolLoader.item
+                                        property real innerH: bottomToolLoader.item
                                             ? bottomToolLoader.item.implicitHeight + 20 : 0
                                         property real progress: 0
                                         readonly property real slotH: innerH * progress

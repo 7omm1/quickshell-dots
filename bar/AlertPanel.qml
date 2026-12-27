@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls
 import "../services"
 
 ColumnLayout {
@@ -8,6 +9,10 @@ ColumnLayout {
     spacing: 10
 
     required property real heightLimit
+    property bool showMore: false
+    readonly property var visibleAlerts: AlertCenter.expandedId === ""
+        ? AlertCenter.alerts
+        : AlertCenter.alerts.filter(alert => alert.id === AlertCenter.expandedId)
 
     function sevColor(severity) {
         if (severity === "critical") return Theme.rose
@@ -19,6 +24,31 @@ ColumnLayout {
         spacing: 6
 
         Item { Layout.fillWidth: true }
+
+        Rectangle {
+            id: expandBtn
+            Layout.preferredWidth: 30
+            Layout.preferredHeight: 30
+            radius: 10
+            color: expandMa.containsMouse ? Theme.tintHover : "transparent"
+            Accessible.role: Accessible.Button
+            Accessible.name: panel.showMore ? "Mostrar menos notificaciones" : "Mostrar hasta siete notificaciones"
+            Behavior on color { ColorAnimation { duration: 140 } }
+
+            Text {
+                anchors.centerIn: parent
+                text: panel.showMore ? "󰅀" : "󰅃"
+                color: Theme.fgDim
+                font.family: Theme.font
+                font.pixelSize: 16
+            }
+            GummyMouseArea {
+                id: expandMa
+                anchors.fill: parent
+                cursorShape: Qt.PointingHandCursor
+                onClicked: panel.showMore = !panel.showMore
+            }
+        }
 
         Rectangle {
             id: dndBtn
@@ -93,20 +123,27 @@ ColumnLayout {
         id: listFlick
         Layout.fillWidth: true
         Layout.preferredHeight: Math.min(alertsCol.implicitHeight,
-            listFlick.firstThreeHeight, Math.max(0, panel.heightLimit - 90))
-        readonly property real firstThreeHeight: {
+            listFlick.visibleCardsHeight, Math.max(0, panel.heightLimit - 40))
+        readonly property real visibleCardsHeight: {
             let height = 0
-            for (let i = 0; i < Math.min(3, cards.count); i++) {
+            for (let i = 0; i < Math.min(panel.showMore ? 7 : 3, cards.count); i++) {
                 const card = cards.itemAt(i)
                 if (card) height += card.height
             }
-            return height + Math.max(0, Math.min(3, cards.count) - 1) * alertsCol.spacing
+            return height + Math.max(0, Math.min(panel.showMore ? 7 : 3, cards.count) - 1) * alertsCol.spacing
         }
         contentHeight: alertsCol.implicitHeight
         contentWidth: width
         clip: true
         boundsBehavior: Flickable.StopAtBounds
         visible: AlertCenter.count > 0
+        ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
+
+        onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
+        Connections {
+            target: AlertCenter
+            function onExpandedIdChanged() { listFlick.contentY = 0 }
+        }
 
         Column {
             id: alertsCol
@@ -115,7 +152,7 @@ ColumnLayout {
 
             Repeater {
                 id: cards
-                model: AlertCenter.alerts
+                model: panel.visibleAlerts
 
                 delegate: Rectangle {
                     property real jellyX: 1
