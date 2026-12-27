@@ -1,8 +1,7 @@
 # Quickshell Dots
 
 A complete [Hyprland](https://hyprland.org) desktop built with
-[Quickshell](https://quickshell.outfoxxed.me) (Qt6/QML), installable on any
-distro that can run Hyprland.
+[Quickshell](https://quickshell.outfoxxed.me) (Qt6/QML), currently preparing for beta testing. See the [release checklist](pruebas-release.md).
 
 Workspaces, taskbar, system tray, notifications, media player, weather,
 launcher, screen recording, wallpaper manager, a built-in lock screen and a
@@ -57,7 +56,8 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](../assets/de
 | Dependency | Purpose |
 |---|---|
 | [Quickshell](https://quickshell.outfoxxed.me) | Shell framework (Qt6/QML) |
-| Python 3 + `dbus-monitor` | Application progress indicators (optional) |
+| Bash, GNU coreutils, Python 3 and Git | Installation and version selection |
+| `dbus-monitor` | Application progress indicators (optional) |
 | [Hyprland](https://hyprland.org) 0.56+ with Lua config | Wayland compositor (required) |
 | Qt 6 with 5Compat | Runtime |
 | [JetBrainsMono Nerd Font](https://www.nerdfonts.com/) | UI font |
@@ -101,13 +101,12 @@ cd quickshell-dots
 ./install.sh
 ```
 
-The installer:
+The commands above install the current checkout. For a published release, use the version options below. The installer performs these steps when enabled.
 
 1. Detects your distro and offers to install the required packages with its
    package manager (pacman, apt, dnf, zypper).
 2. Installs the JetBrainsMono Nerd Font.
-3. Symlinks `~/.config/quickshell` to this repo (so updates are just
-   `git pull`; use `--copy` to copy instead).
+3. Symlinks `~/.config/quickshell` to this repo (use `--copy` for a copy).
 4. Links the app configs from `dotfiles/` (wofi, kitty, nvim, zsh, yazi, cava,
    btop, swappy, GTK/Qt), building the `wofi-hover` plugin and the mono icon theme, and
    generates the initial Kitty/Yazi theme files from the default palette.
@@ -128,7 +127,9 @@ The installer speaks **English and Spanish**. It picks the language from
 
 ```
 ./install.sh --help
-  -u, --update     update (git pull + restart, no prompts)
+  -u, --update     update an existing installation to the latest stable release
+      --stable     install the latest stable release
+      --version TAG install an exact release or beta
   -y, --yes        yes to everything
       --deps       install distro packages
       --no-deps    do not touch packages
@@ -147,21 +148,21 @@ The installer speaks **English and Spanish**. It picks the language from
 
 ## Updating
 
-Because the configs are symlinked to the repo, updating is one command:
+Run `./install.sh --stable` for the highest numeric `vX.Y.Z` on `origin`.
+Use `./update.sh` or `./install.sh --update` to follow stable releases.
+Both commands stop if no stable tag exists. Use `--version TAG` with either
+script for an exact stable or `vX.Y.Z-beta.N` tag. Tags are checked against
+the advertised object and checked out in detached HEAD mode. Only use a
+trusted remote. The scripts do not authenticate signatures.
 
-```bash
-cd ~/quickshell-dots     # wherever you cloned it
-./update.sh
-```
-
-`update.sh` checks for local changes, runs `git pull --ff-only`, then re-runs
-the installer in update mode to refresh the links, regenerate the Kitty/Yazi
-themes and restart quickshell. Use
-`./update.sh --lang es` (or `en`) to force a language. If you prefer, the same
-thing works directly with `./install.sh --update`.
-
-If the config folder is an older plain copy instead of a symlink, it is backed
-up and refreshed.
+The updater requires a clean clone, a registered installation and a
+fast-forward path for release updates. To register an older installation,
+run `./install.sh` once with your original options. The shell's copy mode
+is remembered. Existing links follow the checkout immediately. Add
+`--hypr --copy` for a copied Hyprland config or `--dotfiles` for new app
+links. Packages, font and SDDM are skipped by default. Use `--no-restart` to
+skip explicit restarts. For development, switch to a tracking branch and
+use `./update.sh --dev` for a fast-forward-only pull.
 
 ## Per-machine settings (`quickshell-host.lua`)
 
@@ -282,8 +283,12 @@ user-only Quickshell install: `nix profile add nixpkgs#quickshell`.
 ./uninstall.sh
 ```
 
-It removes the symlinks, restores the latest Hyprland backup and optionally
-removes the SDDM theme. The repo and your wallpapers are left untouched.
+Close the shell first. Only matching registered links are removed. Copies
+are archived, including local modifications. You can restore the originals
+recorded in `$XDG_STATE_HOME/quickshell-dots/install.json` (default state
+directory `~/.local/state`). Legacy backups require manual recovery.
+User data, host settings, fonts, packages, wallpapers and SDDM are retained.
+See the [beta notes](beta.md) for manual recovery and system files.
 
 ## IPC
 
@@ -341,7 +346,7 @@ theme change:
 | Hyprland | runtime | Active/inactive borders via `hyprctl` |
 
 The generated files are overwritten on every change: do not edit them by hand.
-To regenerate them (for example after a manual `git pull` or before starting
+To regenerate them (for example after an update or before starting
 Quickshell for the first time) run:
 
 ```bash
