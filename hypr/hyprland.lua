@@ -198,7 +198,7 @@ hl.bind("SUPER + X", hl.dsp.exec_cmd("qs ipc call shell toggleCalendar"))
 hl.bind("SUPER + V", hl.dsp.window.float({ action = "toggle" }))
 
 -- Capturas
-hl.bind("SUPER + S", hl.dsp.exec_cmd([[sh -c 'grim -g "$(slurp)" - | swappy -f -']]))
+hl.bind("SUPER + S", hl.dsp.exec_cmd([[sh -c 'geometry=$(slurp) || exit; sleep 0.2; grim -g "$geometry" - | swappy -f -']]))
 hl.bind("SUPER + SHIFT + S", hl.dsp.exec_cmd([[sh -c 'grim - | swappy -f -']]))
 
 -- Foco
@@ -284,6 +284,7 @@ for _, namespace in ipairs({
 	"qs-panel-catcher", "qs-tray-catcher", "qs-leftsidebar", "qs-rightsidebar",
 	"qs-bar-popout",
 	"qs-launcher",
+	"qs-capture-freehand", "slurp",
 }) do
 	hl.layer_rule({ match = { namespace = "^" .. namespace .. "$" }, no_anim = true })
 end

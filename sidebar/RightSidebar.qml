@@ -379,10 +379,9 @@ Scope {
                                         property bool open: toolsGroup.topOpen
                                         readonly property real innerH: topToolLoader.item
                                             ? topToolLoader.item.implicitHeight + 20 : 0
-                                        property real slotH: open ? innerH : 0
-                                        Behavior on slotH {
-                                            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
-                                        }
+                                        property real progress: 0
+                                        readonly property real slotH: innerH * progress
+                                        Behavior on innerH { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                                         onSlotHChanged: if (open) scroll.reveal(this)
 
                                         // Mantiene la última fuente para que el
@@ -394,47 +393,8 @@ Scope {
                                                 ? "AccessibilityPanel.qml" : "")
                                         onWantedSourceChanged: if (wantedSource !== "") liveSource = wantedSource
 
-                                        // Efecto goma: se aplasta un poco y rebota
-                                        // al abrir o al cambiar de módulo.
-                                        property real popScale: 1
-                                        scale: popScale
-                                        transformOrigin: Item.Center
-
-                                        onOpenChanged: {
-                                            if (open) {
-                                                topCloseAnim.stop()
-                                                topPopAnim.restart()
-                                            } else {
-                                                topPopAnim.stop()
-                                                topCloseAnim.restart()
-                                            }
-                                        }
-                                        SequentialAnimation {
-                                            id: topPopAnim
-                                            NumberAnimation {
-                                                target: topToolBox; property: "popScale"
-                                                to: 0.94; duration: 90; easing.type: Easing.OutQuad
-                                            }
-                                            NumberAnimation {
-                                                target: topToolBox; property: "popScale"
-                                                to: 1.035; duration: 210
-                                                easing.type: Easing.OutBack; easing.overshoot: 2.2
-                                            }
-                                            NumberAnimation {
-                                                target: topToolBox; property: "popScale"
-                                                to: 1.0; duration: 140; easing.type: Easing.OutQuad
-                                            }
-                                        }
-                                        NumberAnimation {
-                                            id: topCloseAnim
-                                            target: topToolBox; property: "popScale"
-                                            to: 0.96; duration: 180; easing.type: Easing.OutQuad
-                                        }
-
-                                        opacity: open ? 1 : 0
-                                        Behavior on opacity {
-                                            NumberAnimation { duration: 210; easing.type: Easing.OutCubic }
-                                        }
+                                        DropReveal { target: topToolBox; open: topToolBox.open }
+                                        opacity: progress
 
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
@@ -493,10 +453,9 @@ Scope {
                                         property bool open: toolsGroup.bottomOpen
                                         readonly property real innerH: bottomToolLoader.item
                                             ? bottomToolLoader.item.implicitHeight + 20 : 0
-                                        property real slotH: open ? innerH : 0
-                                        Behavior on slotH {
-                                            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
-                                        }
+                                        property real progress: 0
+                                        readonly property real slotH: innerH * progress
+                                        Behavior on innerH { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                                         onSlotHChanged: if (open) scroll.reveal(this)
 
                                         property bool showCastPanel: false
@@ -508,47 +467,8 @@ Scope {
                                             }
                                         }
 
-                                        // Efecto goma: se aplasta un poco y rebota
-                                        // al abrir o al cambiar de módulo.
-                                        property real popScale: 1
-                                        scale: popScale
-                                        transformOrigin: Item.Center
-
-                                        onOpenChanged: {
-                                            if (open) {
-                                                bottomCloseAnim.stop()
-                                                bottomPopAnim.restart()
-                                            } else {
-                                                bottomPopAnim.stop()
-                                                bottomCloseAnim.restart()
-                                            }
-                                        }
-                                        SequentialAnimation {
-                                            id: bottomPopAnim
-                                            NumberAnimation {
-                                                target: bottomToolBox; property: "popScale"
-                                                to: 0.94; duration: 90; easing.type: Easing.OutQuad
-                                            }
-                                            NumberAnimation {
-                                                target: bottomToolBox; property: "popScale"
-                                                to: 1.035; duration: 210
-                                                easing.type: Easing.OutBack; easing.overshoot: 2.2
-                                            }
-                                            NumberAnimation {
-                                                target: bottomToolBox; property: "popScale"
-                                                to: 1.0; duration: 140; easing.type: Easing.OutQuad
-                                            }
-                                        }
-                                        NumberAnimation {
-                                            id: bottomCloseAnim
-                                            target: bottomToolBox; property: "popScale"
-                                            to: 0.96; duration: 180; easing.type: Easing.OutQuad
-                                        }
-
-                                        opacity: open ? 1 : 0
-                                        Behavior on opacity {
-                                            NumberAnimation { duration: 210; easing.type: Easing.OutCubic }
-                                        }
+                                        DropReveal { target: bottomToolBox; open: bottomToolBox.open }
+                                        opacity: progress
 
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
@@ -603,9 +523,14 @@ Scope {
                                     // Opciones de captura
                                     Rectangle {
                                         Layout.fillWidth: true
-                                        visible: UIState.captureDialog
-                                        onVisibleChanged: if (visible) scroll.reveal(this)
-                                        implicitHeight: capBody.implicitHeight + 20
+                                        property real progress: 0
+                                        visible: UIState.captureDialog || progress > 0.001
+                                        clip: true
+                                        Layout.minimumHeight: 0
+                                        Layout.preferredHeight: (capBody.implicitHeight + 20) * progress
+                                        opacity: progress
+                                        onProgressChanged: if (UIState.captureDialog) scroll.reveal(this)
+                                        DropReveal { target: parent; open: UIState.captureDialog }
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
                                         border.width: 1
@@ -653,9 +578,14 @@ Scope {
                                     Rectangle {
                                         id: recordPanel
                                         Layout.fillWidth: true
-                                        visible: UIState.recordDialog
-                                        onVisibleChanged: if (visible) scroll.reveal(this)
-                                        implicitHeight: recBody.implicitHeight + 20
+                                        property real progress: 0
+                                        visible: UIState.recordDialog || progress > 0.001
+                                        clip: true
+                                        Layout.minimumHeight: 0
+                                        Layout.preferredHeight: (recBody.implicitHeight + 20) * progress
+                                        opacity: progress
+                                        onProgressChanged: if (UIState.recordDialog) scroll.reveal(this)
+                                        DropReveal { target: parent; open: UIState.recordDialog }
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
                                         border.width: 1
@@ -718,9 +648,14 @@ Scope {
 
                                     Rectangle {
                                         Layout.fillWidth: true
-                                        visible: root.sessionOpen
-                                        onVisibleChanged: if (visible) scroll.reveal(this)
-                                        implicitHeight: sessionBody.implicitHeight + 20
+                                        property real progress: 0
+                                        visible: root.sessionOpen || progress > 0.001
+                                        clip: true
+                                        Layout.minimumHeight: 0
+                                        Layout.preferredHeight: (sessionBody.implicitHeight + 20) * progress
+                                        opacity: progress
+                                        onProgressChanged: if (root.sessionOpen) scroll.reveal(this)
+                                        DropReveal { target: parent; open: root.sessionOpen }
                                         radius: Theme.radiusMd
                                         color: Theme.bgInput
                                         border.width: 1

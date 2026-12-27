@@ -109,7 +109,7 @@ The installer:
 3. Symlinks `~/.config/quickshell` to this repo (so updates are just
    `git pull`; use `--copy` to copy instead).
 4. Links the app configs from `dotfiles/` (wofi, kitty, nvim, zsh, yazi, cava,
-   btop, GTK/Qt), building the `wofi-hover` plugin and the mono icon theme, and
+   btop, swappy, GTK/Qt), building the `wofi-hover` plugin and the mono icon theme, and
    generates the initial Kitty/Yazi theme files from the default palette.
 5. Links `~/.config/hypr/hyprland.lua` to `hypr/hyprland.lua` (after backing
    up yours) and creates `~/.config/hypr/quickshell-host.lua` for
@@ -192,6 +192,7 @@ dotfiles/config/nvim/       LazyVim (init.lua, lua/config, lua/plugins, lazy-loc
 dotfiles/config/yazi/       yazi.toml, keymap.toml, init.lua and plugins/
 dotfiles/config/cava/       cava config
 dotfiles/config/btop/       caelestia theme
+dotfiles/config/swappy/     screenshot editor and save location
 dotfiles/config/gtk-3.0/    gtk.css + thunar.css
 dotfiles/config/gtk-4.0/    gtk.css + thunar.css
 dotfiles/config/qtengine/   Qt colors + config
@@ -202,6 +203,10 @@ dotfiles/home/.zshrc        zsh config
 committed, it is ABI-independent thanks to `LD_PRELOAD`) and regenerates the
 `wofi-mono` icon theme. Use `--no-dotfiles` to skip all of this. zsh is not
 forced as login shell; the installer prints the `chsh` command.
+
+Swappy automatically saves screenshots to `~/Pictures/Screenshots` when it
+closes, creating the directory if needed. Change `save_dir` in its config to
+use another location; the save button and Ctrl+S also save there.
 
 ### Yazi
 

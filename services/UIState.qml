@@ -321,7 +321,7 @@ Singleton {
     function captureRegion() {
         captureDialog = false
         closeAll()
-        runCmd('sleep 0.35; grim -g "$(slurp)" - | swappy -f -')
+        runCmd('sleep 0.35; geometry=$(slurp) || exit; sleep 0.2; grim -g "$geometry" - | swappy -f -')
     }
 
     function startFreehandCapture() {
