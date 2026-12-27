@@ -737,15 +737,31 @@ Scope {
                                 clip: true
 
                                 property string picker: ""
+                                property string languageQuery: ""
+                                readonly property var filteredLanguages: {
+                                    const query = languageQuery.trim().toLocaleLowerCase()
+                                    const languages = picker === "source" ? Translator.sourceLanguages : Translator.languages
+                                    return languages.slice().sort(function(a, b) {
+                                        return a.name.localeCompare(b.name, "es")
+                                    }).filter(function(language) {
+                                        return language.name.toLocaleLowerCase().includes(query)
+                                            || language.code.toLocaleLowerCase().includes(query)
+                                    })
+                                }
 
                                 function openPicker(which) {
                                     picker = (picker === which) ? "" : which
+                                    languageQuery = ""
+                                    if (picker !== "") Qt.callLater(function() { languageSearch.forceActiveFocus() })
+                                    else forceInput()
                                 }
 
                                 function chooseLang(code) {
                                     if (picker === "source") Translator.setSource(code)
                                     else if (picker === "target") Translator.setTarget(code)
                                     picker = ""
+                                    languageQuery = ""
+                                    forceInput()
                                 }
 
                                 function forceInput() {
@@ -913,58 +929,122 @@ Scope {
                                         }
                                     }
 
-                                    // Selector de idiomas
                                     Rectangle {
                                         visible: translatorTab.picker !== ""
                                         Layout.fillWidth: true
-                                        implicitHeight: pickerFlow.implicitHeight + 18
+                                        implicitHeight: 200
                                         radius: Theme.radiusMd
                                         color: Theme.bgSurface
                                         border.width: 1
                                         border.color: Theme.borderCard
                                         clip: true
 
-                                        Flow {
-                                            id: pickerFlow
-                                            anchors { left: parent.left; right: parent.right; top: parent.top; margins: 9 }
+                                        ColumnLayout {
+                                            anchors.fill: parent
+                                            anchors.margins: 8
                                             spacing: 6
 
-                                            Repeater {
-                                                model: translatorTab.picker === "source"
-                                                    ? Translator.sourceLanguages
-                                                    : Translator.languages
+                                            Rectangle {
+                                                Layout.fillWidth: true
+                                                implicitHeight: 32
+                                                radius: Theme.radiusMd
+                                                color: Theme.bgInput
+                                                border.width: 1
+                                                border.color: languageSearch.activeFocus ? Theme.borderFocus : Theme.borderCard
+
+                                                TextInput {
+                                                    id: languageSearch
+                                                    anchors.fill: parent
+                                                    anchors.leftMargin: 9
+                                                    anchors.rightMargin: 9
+                                                    verticalAlignment: TextInput.AlignVCenter
+                                                    text: translatorTab.languageQuery
+                                                    onTextChanged: translatorTab.languageQuery = text
+                                                    color: Theme.fg
+                                                    selectionColor: Theme.accent
+                                                    selectedTextColor: Theme.onAccent
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 12
+                                                    clip: true
+                                                    Keys.onDownPressed: languageList.forceActiveFocus()
+                                                    Keys.onReturnPressed: {
+                                                        if (translatorTab.filteredLanguages.length > 0)
+                                                            translatorTab.chooseLang(translatorTab.filteredLanguages[0].code)
+                                                    }
+                                                    Keys.onEscapePressed: {
+                                                        translatorTab.picker = ""
+                                                        translatorTab.forceInput()
+                                                    }
+                                                }
+
+                                                Text {
+                                                    anchors.left: parent.left
+                                                    anchors.leftMargin: 9
+                                                    anchors.verticalCenter: parent.verticalCenter
+                                                    visible: languageSearch.text === ""
+                                                    text: "Buscar idioma…"
+                                                    color: Theme.fgSubtle
+                                                    font.family: Theme.font
+                                                    font.pixelSize: 12
+                                                }
+                                            }
+
+                                            ListView {
+                                                id: languageList
+                                                Layout.fillWidth: true
+                                                Layout.fillHeight: true
+                                                clip: true
+                                                boundsBehavior: Flickable.StopAtBounds
+                                                model: translatorTab.filteredLanguages
+                                                currentIndex: count > 0 ? 0 : -1
+                                                keyNavigationEnabled: true
+                                                Keys.onReturnPressed: {
+                                                    if (currentIndex >= 0)
+                                                        translatorTab.chooseLang(translatorTab.filteredLanguages[currentIndex].code)
+                                                }
+                                                Keys.onEscapePressed: {
+                                                    translatorTab.picker = ""
+                                                    translatorTab.forceInput()
+                                                }
 
                                                 delegate: Rectangle {
                                                     required property var modelData
+                                                    required property int index
                                                     readonly property bool active: (translatorTab.picker === "source"
                                                         ? Translator.sourceLang : Translator.targetLang) === modelData.code
-
-                                                    implicitWidth: langChip.implicitWidth + 18
-                                                    height: 28
-                                                    radius: 14
-                                                    color: active ? Theme.accent
-                                                         : (chipHover.hovered ? Theme.bgCardHover : Theme.bgCard)
-                                                    border.width: 1
-                                                    border.color: active ? Theme.accent : Theme.borderCard
-                                                    Behavior on color { ColorAnimation { duration: Theme.animFast } }
-
-                                                    HoverHandler { id: chipHover; cursorShape: Qt.PointingHandCursor }
+                                                    width: languageList.width
+                                                    height: 32
+                                                    radius: Theme.radiusMd
+                                                    color: active ? Theme.accentSoft
+                                                        : (langHover.hovered || (languageList.activeFocus && languageList.currentIndex === index)
+                                                           ? Theme.bgCardHover : "transparent")
 
                                                     Text {
-                                                        id: langChip
-                                                        anchors.centerIn: parent
-                                                        text: modelData.short + "  " + modelData.name
-                                                        color: active ? Theme.onAccent : Theme.fg
+                                                        anchors.left: parent.left
+                                                        anchors.leftMargin: 9
+                                                        anchors.verticalCenter: parent.verticalCenter
+                                                        text: modelData.name + "  ·  " + modelData.short
+                                                        color: active ? Theme.accent : Theme.fg
                                                         font.family: Theme.font
-                                                        font.pixelSize: 10
+                                                        font.pixelSize: 11
                                                         font.bold: active
                                                     }
 
+                                                    HoverHandler { id: langHover; cursorShape: Qt.PointingHandCursor }
                                                     MouseArea {
                                                         anchors.fill: parent
                                                         cursorShape: Qt.PointingHandCursor
                                                         onClicked: translatorTab.chooseLang(modelData.code)
                                                     }
+                                                }
+
+                                                Text {
+                                                    anchors.centerIn: parent
+                                                    visible: languageList.count === 0
+                                                    text: "No se encontraron idiomas"
+                                                    color: Theme.fgMute
+                                                    font.family: Theme.font
+                                                    font.pixelSize: Theme.fontXs
                                                 }
                                             }
                                         }
@@ -980,27 +1060,46 @@ Scope {
                                         border.color: transInput.activeFocus ? Theme.borderFocus : Theme.borderCard
                                         Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
 
-                                        TextEdit {
-                                            id: transInput
+                                        Flickable {
+                                            id: inputScroll
                                             anchors { fill: parent; leftMargin: 10; rightMargin: 10; topMargin: 9; bottomMargin: 24 }
-                                            text: Translator.inputText
-                                            color: Theme.fg
-                                            selectionColor: Theme.accent
-                                            selectedTextColor: Theme.onAccent
-                                            font.family: Theme.font
-                                            font.pixelSize: 12
-                                            wrapMode: TextEdit.Wrap
-                                            selectByMouse: true
                                             clip: true
-                                            onTextChanged: {
-                                                if (Translator.inputText !== text)
-                                                    Translator.inputText = text
+                                            contentWidth: width
+                                            contentHeight: Math.max(height, transInput.contentHeight)
+                                            flickableDirection: Flickable.VerticalFlick
+                                            boundsBehavior: Flickable.StopAtBounds
+
+                                            function revealCursor() {
+                                                const cursor = transInput.cursorRectangle
+                                                if (cursor.y < contentY) contentY = cursor.y
+                                                else if (cursor.y + cursor.height > contentY + height)
+                                                    contentY = Math.min(contentHeight - height, cursor.y + cursor.height - height)
                                             }
-                                            Keys.onPressed: (event) => {
-                                                if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
-                                                        && (event.modifiers & Qt.ControlModifier)) {
-                                                    Translator.translate()
-                                                    event.accepted = true
+
+                                            TextEdit {
+                                                id: transInput
+                                                width: inputScroll.width
+                                                height: Math.max(inputScroll.height, contentHeight)
+                                                text: Translator.inputText
+                                                color: Theme.fg
+                                                selectionColor: Theme.accent
+                                                selectedTextColor: Theme.onAccent
+                                                font.family: Theme.font
+                                                font.pixelSize: 12
+                                                wrapMode: TextEdit.Wrap
+                                                selectByMouse: true
+                                                clip: true
+                                                onCursorRectangleChanged: inputScroll.revealCursor()
+                                                onTextChanged: {
+                                                    if (Translator.inputText !== text)
+                                                        Translator.inputText = text
+                                                }
+                                                Keys.onPressed: (event) => {
+                                                    if ((event.key === Qt.Key_Return || event.key === Qt.Key_Enter)
+                                                            && (event.modifiers & Qt.ControlModifier)) {
+                                                        Translator.translate()
+                                                        event.accepted = true
+                                                    }
                                                 }
                                             }
                                         }
@@ -1133,20 +1232,32 @@ Scope {
                                                 anchors { top: parent.top; left: parent.left; right: parent.right; margins: 9 }
                                                 spacing: 6
 
-                                                TextEdit {
+                                                Flickable {
+                                                    id: resultScroll
                                                     Layout.fillWidth: true
-                                                    Layout.preferredHeight: Math.max(20, contentHeight)
+                                                    Layout.preferredHeight: Math.min(160, Math.max(20, resultTextEdit.contentHeight))
                                                     visible: Translator.resultText !== ""
-                                                    text: Translator.resultText
-                                                    color: Theme.fg
-                                                    selectionColor: Theme.accent
-                                                    selectedTextColor: Theme.onAccent
-                                                    font.family: Theme.font
-                                                    font.pixelSize: 13
-                                                    wrapMode: TextEdit.Wrap
-                                                    readOnly: true
-                                                    selectByMouse: true
-                                                    activeFocusOnPress: false
+                                                    clip: true
+                                                    contentWidth: width
+                                                    contentHeight: Math.max(height, resultTextEdit.contentHeight)
+                                                    flickableDirection: Flickable.VerticalFlick
+                                                    boundsBehavior: Flickable.StopAtBounds
+
+                                                    TextEdit {
+                                                        id: resultTextEdit
+                                                        width: resultScroll.width
+                                                        height: Math.max(resultScroll.height, contentHeight)
+                                                        text: Translator.resultText
+                                                        color: Theme.fg
+                                                        selectionColor: Theme.accent
+                                                        selectedTextColor: Theme.onAccent
+                                                        font.family: Theme.font
+                                                        font.pixelSize: 13
+                                                        wrapMode: TextEdit.Wrap
+                                                        readOnly: true
+                                                        selectByMouse: true
+                                                        activeFocusOnPress: false
+                                                    }
                                                 }
 
                                                 Text {
