@@ -23,13 +23,12 @@ CYAN='\033[0;36m'
 BOLD='\033[1m'
 NC='\033[0m'
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd -P)"
 CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}"
 CONFIG_DIR="$CONFIG_HOME/quickshell"
 HYPR_DIR="$CONFIG_HOME/hypr"
 FONT_DIR="${XDG_DATA_HOME:-$HOME/.local/share}/fonts"
 WALLPAPER_DIR="${XDG_PICTURES_DIR:-$HOME/Pictures}/Wallpapers"
-STAMP="$(date +%Y%m%d_%H%M%S)"
 
 UPDATE_ONLY=0
 ASSUME_YES=0
@@ -117,33 +116,12 @@ declare -A MSG=(
 
     [en_backup]="Backup: %s"
     [es_backup]="Copia de seguridad: %s"
-    [en_local_changes]="Local changes detected in %s"
-    [es_local_changes]="Cambios locales detectados en %s"
-    [en_skip_git_update]="Skipping git update; commit or stash your changes and run this script again"
-    [es_skip_git_update]="Omito la actualización git; haz commit o guarda tus cambios y vuelve a ejecutar"
-    [en_pulling]="Pulling the latest changes in %s"
-    [es_pulling]="Descargando los últimos cambios en %s"
-    [en_pull_failed]="git pull failed in %s"
-    [es_pull_failed]="git pull falló en %s"
-    [en_resolve_manual]="Resolve it manually (git status / git stash / git pull) and restart the shell."
-    [es_resolve_manual]="Resuélvelo a mano (git status / git stash / git pull) y reinicia la shell."
-    [en_up_to_date]="Already up to date (%s)"
-    [es_up_to_date]="Ya está actualizado (%s)"
-    [en_updated]="Updated %s -> %s"
-    [es_updated]="Actualizado %s -> %s"
-
     [en_config_copied]="Configuration copied to %s"
     [es_config_copied]="Configuración copiada a %s"
     [en_repo_at]="Repo already lives at %s"
     [es_repo_at]="El repo ya está en %s"
-    [en_already_points]="%s already points to this repo"
-    [es_already_points]="%s ya apunta a este repo"
-    [en_repointing]="Repointing %s -> %s"
-    [es_repointing]="Reapuntando %s -> %s"
     [en_linked]="Linked %s -> %s"
     [es_linked]="Enlazado %s -> %s"
-    [en_existing_nonqs]="Existing non-Quickshell folder at %s"
-    [es_existing_nonqs]="Hay una carpeta que no es de Quickshell en %s"
     [en_existing_install]="Existing installation found at %s"
     [es_existing_install]="Instalación existente encontrada en %s"
     [en_confirm_backup_use]="Back it up and use this repo instead? [Y/n]"
@@ -180,8 +158,6 @@ declare -A MSG=(
     [es_hypr_install_confirm]="¿Instalar también la configuración de Hyprland (keybinds, reglas, animaciones)? [Y/n]"
     [en_skip_hypr]="Skipping the Hyprland config"
     [es_skip_hypr]="Omito la configuración de Hyprland"
-    [en_hypr_linked]="Hyprland config already linked"
-    [es_hypr_linked]="La configuración de Hyprland ya está enlazada"
     [en_hypr_link]="Linked %s"
     [es_hypr_link]="Enlazado %s"
     [en_hypr_copied]="Copied %s"
@@ -235,8 +211,6 @@ declare -A MSG=(
     [en_data_ready]="Data directory ready"
     [es_data_ready]="Carpeta de datos lista"
 
-    [en_no_existing]="No existing installation found; running a normal install"
-    [es_no_existing]="No hay instalación existente; hago una instalación normal"
     [en_detected]="Detected distro family: %s"
     [es_detected]="Familia de distro detectada: %s"
     [en_install_missing]="Install the missing packages with your package manager? [Y/n]"
@@ -307,8 +281,10 @@ ${PURPLE}${BOLD}Quickshell Dots — instalador${NC}
 Uso: ./install.sh [opciones]
 
 Opciones:
-  -u, --update       Actualizar una instalación existente (git pull + reinicio).
+  -u, --update       Actualizar una instalación existente (versión estable + reinicio).
                      Omite las preguntas de dependencias/fuente/SDDM.
+      --stable       Instalar la última etiqueta estable vX.Y.Z de origin.
+      --version TAG  Instalar una versión exacta (también vX.Y.Z-beta.N).
   -y, --yes          Responder "sí" a todas las preguntas.
       --deps         Instalar los paquetes del sistema que necesita la shell.
       --no-deps      No tocar paquetes.
@@ -318,9 +294,9 @@ Opciones:
                      el paquete sddm si falta).
       --no-sddm      Omitir el tema SDDM.
       --dotfiles     Instalar/actualizar las configs de apps (wofi, kitty, nvim, zsh...).
-      --no-dotfiles  No tocar las carpetas de ~/.config.
+      --no-dotfiles  Omitir la configuración de aplicaciones.
       --no-font      Omitir la fuente JetBrainsMono Nerd Font.
-      --copy         Copiar archivos en vez de crear symlinks.
+      --copy         Copiar la shell y Hyprland al instalar.
       --no-restart   No reiniciar un quickshell en ejecución.
       --lang en|es   Elegir idioma (por defecto: según LANG).
       --uninstall    Quitar los enlaces/config instalados.
@@ -339,8 +315,10 @@ ${PURPLE}${BOLD}Quickshell Dots installer${NC}
 Usage: ./install.sh [options]
 
 Options:
-  -u, --update       Update an existing installation (git pull + restart).
+  -u, --update       Update an existing installation (stable release + restart).
                      Skips dependency/font/SDDM prompts.
+      --stable       Install the latest stable vX.Y.Z tag from origin.
+      --version TAG  Install an exact version (including vX.Y.Z-beta.N).
   -y, --yes          Assume "yes" for every prompt.
       --deps         Install the distro packages the shell needs.
       --no-deps      Do not touch packages.
@@ -352,7 +330,7 @@ Options:
       --dotfiles     Install/update the app configs (wofi, kitty, nvim, zsh...).
       --no-dotfiles  Leave ~/.config app folders untouched.
       --no-font      Skip the JetBrainsMono Nerd Font.
-      --copy         Copy files instead of creating symlinks.
+      --copy         Copy the shell and Hyprland on installation.
       --no-restart   Do not restart a running quickshell.
       --lang en|es   Choose language (default: from LANG).
       --uninstall    Remove the installed links/config.
@@ -401,8 +379,8 @@ parse_args() {
             --lang=*)      LANG_MODE="${1#*=}"; set_lang ;;
             --uninstall)
                 shift
-                local extra=()
-                [ "$ASSUME_YES" = "1" ] && extra=(-y)
+                local extra=(--lang "$LANG_CODE")
+                [ "$ASSUME_YES" = "1" ] && extra+=(-y)
                 exec "$SCRIPT_DIR/uninstall.sh" "${extra[@]}" "$@"
                 ;;
             -h|--help)     set_lang; usage; exit 0 ;;
@@ -437,23 +415,8 @@ run_root() {
     fi
 }
 
-is_git_repo() {
-    git -C "$1" rev-parse --git-dir &>/dev/null
-}
-
-normalize_remote() {
-    local url="$1"
-    url="${url%%/}"
-    url="${url%.git}"
-    echo "$url"
-}
-
-same_remote() {
-    local a b
-    a="$(git -C "$1" remote get-url origin 2>/dev/null || true)"
-    b="$(git -C "$2" remote get-url origin 2>/dev/null || true)"
-    [ -n "$a" ] && [ -n "$b" ] || return 1
-    [ "$(normalize_remote "$a")" = "$(normalize_remote "$b")" ]
+files() {
+    python3 "$SCRIPT_DIR/scripts/install-files.py" "$@"
 }
 
 # ---------------------------------------------------------------------------
@@ -759,7 +722,10 @@ install_font() {
 
     info font_downloading
     mkdir -p "$FONT_DIR"
-    local zip="/tmp/JetBrainsMono.zip"
+    local tmp zip backup
+    tmp="$(mktemp -d "$FONT_DIR/.install.XXXXXXXX")"
+    zip="$tmp/font.zip"
+    mkdir "$tmp/new"
     if command -v curl &>/dev/null; then
         curl -fLo "$zip" "https://github.com/ryanoasis/nerd-fonts/releases/latest/download/JetBrainsMono.zip"
     elif command -v wget &>/dev/null; then
@@ -769,12 +735,12 @@ install_font() {
         return 1
     fi
     if command -v unzip &>/dev/null; then
-        unzip -qo "$zip" -d "$FONT_DIR/JetBrainsMono"
+        unzip -qo "$zip" -d "$tmp/new"
     elif command -v bsdtar &>/dev/null; then
-        mkdir -p "$FONT_DIR/JetBrainsMono"
-        bsdtar -xf "$zip" -C "$FONT_DIR/JetBrainsMono"
+        mkdir -p "$tmp/new"
+        bsdtar -xf "$zip" -C "$tmp/new"
     elif command -v python3 &>/dev/null; then
-        python3 - "$zip" "$FONT_DIR/JetBrainsMono" <<'PY'
+        python3 - "$zip" "$tmp/new" <<'PY'
 import sys, zipfile
 zipfile.ZipFile(sys.argv[1]).extractall(sys.argv[2])
 PY
@@ -782,7 +748,14 @@ PY
         error font_no_extract
         return 1
     fi
-    rm -f "$zip"
+    if [[ -e $FONT_DIR/JetBrainsMono || -L $FONT_DIR/JetBrainsMono ]]; then
+        backup=$(mktemp -d "$FONT_DIR/JetBrainsMono.backup.XXXXXXXX")
+        mv -T -- "$FONT_DIR/JetBrainsMono" "$backup/original"
+        info backup "$backup/original"
+    fi
+    mv -T -- "$tmp/new" "$FONT_DIR/JetBrainsMono"
+    rm -f -- "$zip"
+    rmdir "$tmp"
     fc-cache -f 2>/dev/null || true
     success font_done
 }
@@ -791,127 +764,23 @@ PY
 # Quickshell config (symlink by default)
 # ---------------------------------------------------------------------------
 
-backup_path() {
-    local dest="$1"
-    local backup="${dest}.backup.${STAMP}"
-    mv "$dest" "$backup"
-    success backup "$backup"
-}
-
-update_git_clone() {
-    local dir="$1" before after
-
-    if [ -n "$(git -C "$dir" status --porcelain 2>/dev/null)" ]; then
-        warn local_changes "$dir"
-        warn skip_git_update
-        return 1
-    fi
-
-    before="$(git -C "$dir" rev-parse HEAD 2>/dev/null || echo "")"
-    info pulling "$dir"
-    if ! git -C "$dir" pull --ff-only; then
-        error pull_failed "$dir"
-        echo -e "    ${CYAN}$(t resolve_manual)${NC}"
-        return 1
-    fi
-    after="$(git -C "$dir" rev-parse HEAD 2>/dev/null || echo "")"
-    if [ "$before" = "$after" ]; then
-        success up_to_date "${after:0:7}"
-    else
-        success updated "${before:0:7}" "${after:0:7}"
-        ACTION="updated"
-    fi
-    return 0
-}
-
-copy_config_tree() {
-    # Copia el shell (no el repo completo) a CONFIG_DIR.
-    local entries=(shell.qml bar clipboard launcher notifications osd services sidebar wallpapers scripts integrations LICENSE)
-    mkdir -p "$CONFIG_DIR"
-    local e
-    for e in "${entries[@]}"; do
-        [ -e "$SCRIPT_DIR/$e" ] || continue
-        cp -a "$SCRIPT_DIR/$e" "$CONFIG_DIR/"
-    done
-    success config_copied "$CONFIG_DIR"
-}
-
 install_config() {
-    echo ""
-
-    # Caso 1: el repo ya vive en la carpeta de configuración.
-    if [ "$SCRIPT_DIR" = "$CONFIG_DIR" ]; then
-        if is_git_repo "$CONFIG_DIR" && [ "$UPDATE_ONLY" = "1" ]; then
-            : # The checkout was updated before installation.
-            restart_shell
-        fi
-        success repo_at "$CONFIG_DIR"
-        return 0
-    fi
-
-    # Caso 2: ya hay un symlink apuntando a este repo.
-    if [ -L "$CONFIG_DIR" ]; then
-        if [ "$(readlink -f "$CONFIG_DIR")" = "$SCRIPT_DIR" ]; then
-            success already_points "$CONFIG_DIR"
-            if [ "$UPDATE_ONLY" = "1" ] && is_git_repo "$SCRIPT_DIR"; then
-                : # The checkout was updated before installation.
-            fi
-            restart_shell
-            return 0
-        fi
-        warn repointing "$CONFIG_DIR" "$SCRIPT_DIR"
-        backup_path "$CONFIG_DIR"
-        ln -s "$SCRIPT_DIR" "$CONFIG_DIR"
-        success linked "$CONFIG_DIR" "$SCRIPT_DIR"
-        if [ "$UPDATE_ONLY" = "1" ] && is_git_repo "$SCRIPT_DIR"; then
-            : # The checkout was updated before installation.
-        fi
-        restart_shell
-        return 0
-    fi
-
-    # Caso 3: hay una instalación antigua (carpeta real).
-    if [ -e "$CONFIG_DIR" ]; then
-        if [ ! -f "$CONFIG_DIR/shell.qml" ]; then
-            warn existing_nonqs "$CONFIG_DIR"
-        else
-            info existing_install "$CONFIG_DIR"
-        fi
+    if [ "$UPDATE_ONLY" = 0 ] && { [ -e "$CONFIG_DIR" ] || [ -L "$CONFIG_DIR" ]; } \
+       && [ "$(readlink -f "$CONFIG_DIR" || true)" != "$SCRIPT_DIR" ]; then
+        info existing_install "$CONFIG_DIR"
         if ! confirm confirm_backup_use; then
             warn skip_config
-            return 0
+            exit 1
         fi
-        backup_path "$CONFIG_DIR"
     fi
-
-    mkdir -p "$CONFIG_HOME"
-    if [ "$USE_SYMLINK" = "1" ]; then
-        ln -s "$SCRIPT_DIR" "$CONFIG_DIR"
+    files shell "$FILE_MODE" "$OPERATION"
+    if [ -L "$CONFIG_DIR" ]; then
         success linked "$CONFIG_DIR" "$SCRIPT_DIR"
+    elif [ "$(readlink -f "$CONFIG_DIR")" = "$SCRIPT_DIR" ]; then
+        success repo_at "$CONFIG_DIR"
     else
-        copy_config_tree
+        success config_copied "$CONFIG_DIR"
     fi
-    if [ "$UPDATE_ONLY" = "1" ] && is_git_repo "$SCRIPT_DIR"; then
-        : # The checkout was updated before installation.
-    fi
-    restart_shell
-}
-
-# ---------------------------------------------------------------------------
-# App configs (wofi, kitty, zsh, yazi, cava, btop, GTK/Qt...)
-# ---------------------------------------------------------------------------
-
-link_dotfile() {
-    local src="$1" dest="$2"
-    if [ -L "$dest" ] && [ "$(readlink -f "$dest")" = "$(readlink -f "$src")" ]; then
-        return 0
-    fi
-    mkdir -p "$(dirname "$dest")"
-    if [ -e "$dest" ] || [ -L "$dest" ]; then
-        mv "$dest" "${dest}.backup.${STAMP}"
-        info backup "${dest}.backup.${STAMP}"
-    fi
-    ln -s "$(readlink -f "$src")" "$dest"
 }
 
 install_dotfiles() {
@@ -928,27 +797,10 @@ install_dotfiles() {
         return 0
     fi
 
-    local src rel dest
-    while IFS= read -r -d '' src; do
-        rel="${src#"$base/config/"}"
-        link_dotfile "$src" "$CONFIG_HOME/$rel"
-    done < <(find "$base/config" -type f -print0)
-
-    while IFS= read -r -d '' src; do
-        rel="${src#"$base/home/"}"
-        link_dotfile "$src" "$HOME/$rel"
-    done < <(find "$base/home" -type f -print0)
-
-    success dotfiles_linked
-    if [ -f "$HOME/.zshrc" ]; then
-        success zsh_linked "$HOME/.zshrc"
-    fi
-
     # Plugin de wofi que hace que la selección siga al ratón.
     local wofidir="$base/config/wofi"
     if command -v gcc &>/dev/null && [ -x "$wofidir/build-hover.sh" ]; then
         if ( cd "$wofidir" && ./build-hover.sh >/dev/null 2>&1 ); then
-            link_dotfile "$wofidir/libwofi-hover.so" "$CONFIG_HOME/wofi/libwofi-hover.so"
             success wofi_plugin_ok
         else
             warn wofi_plugin_fail
@@ -956,6 +808,9 @@ install_dotfiles() {
     elif [ ! -f "$wofidir/libwofi-hover.so" ]; then
         warn wofi_no_gcc
     fi
+
+    files apps link
+    success dotfiles_linked
 
     # Iconos monocromo para wofi (si el script está disponible).
     if [ -x "$wofidir/monochrome-icons.sh" ] && command -v wofi &>/dev/null; then
@@ -974,7 +829,8 @@ install_dotfiles() {
         short="${tool#*:}"; tool="${tool%%:*}"
         if ! command -v "$short" &>/dev/null && command -v "$tool" &>/dev/null; then
             mkdir -p "$bin_dir"
-            ln -sf "$(command -v "$tool")" "$bin_dir/$short"
+            if [ -L "$bin_dir/$short" ] || [ -e "$bin_dir/$short" ]; then continue; fi
+            ln -sT "$(command -v "$tool")" "$bin_dir/$short"
             success compat "$short" "$bin_dir/$short" "$tool"
         fi
     done
@@ -984,7 +840,7 @@ install_dotfiles() {
     # Así las dos apps funcionan desde el primer arranque, sin esperar a que
     # Quickshell vuelva a lanzar la sincronización.
     if [ -x "$SCRIPT_DIR/scripts/sync-theme-external.sh" ]; then
-        "$SCRIPT_DIR/scripts/sync-theme-external.sh" >/dev/null 2>&1 || true
+        "$SCRIPT_DIR/scripts/sync-theme-external.sh" --generate-only >/dev/null
     fi
 }
 
@@ -1015,23 +871,15 @@ install_hypr() {
 
     mkdir -p "$HYPR_DIR"
 
-    if [ -L "$HYPR_DIR/hyprland.lua" ] && [ "$(readlink -f "$HYPR_DIR/hyprland.lua")" = "$(readlink -f "$src")" ]; then
-        success hypr_linked
+    files hypr "$FILE_MODE"
+    if [ "$FILE_MODE" = copy ]; then
+        success hypr_copied "$HYPR_DIR/hyprland.lua"
     else
-        if [ -e "$HYPR_DIR/hyprland.lua" ] || [ -L "$HYPR_DIR/hyprland.lua" ]; then
-            backup_path "$HYPR_DIR/hyprland.lua"
-        fi
-        if [ "$USE_SYMLINK" = "1" ]; then
-            ln -s "$(readlink -f "$src")" "$HYPR_DIR/hyprland.lua"
-            success hypr_link "$HYPR_DIR/hyprland.lua"
-        else
-            cp "$src" "$HYPR_DIR/hyprland.lua"
-            success hypr_copied "$HYPR_DIR/hyprland.lua"
-        fi
+        success hypr_link "$HYPR_DIR/hyprland.lua"
     fi
 
     # Configuración por equipo (monitores, GPU, teclado). Nunca se pisa.
-    if [ ! -e "$HYPR_DIR/quickshell-host.lua" ]; then
+    if [ ! -e "$HYPR_DIR/quickshell-host.lua" ] && [ ! -L "$HYPR_DIR/quickshell-host.lua" ]; then
         cp "$SCRIPT_DIR/hypr/quickshell-host.example.lua" "$HYPR_DIR/quickshell-host.lua"
         info hypr_host_created "$HYPR_DIR/quickshell-host.lua"
     else
@@ -1067,8 +915,7 @@ restart_shell() {
         success restarted
         return 0
     fi
-    pkill -x quickshell 2>/dev/null || true
-    pkill -f "/bin/quickshell" 2>/dev/null || true
+    pkill -u "$(id -u)" -x quickshell 2>/dev/null || true
     sleep 0.5
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then
         nohup quickshell >/dev/null 2>&1 &
@@ -1087,6 +934,7 @@ install_sddm() {
     [ -d "$src" ] || return 0
 
     [ "$SDDM_MODE" = "no" ] && return 0
+    source "$SCRIPT_DIR/scripts/system-backup.sh"
 
     if [ "$SDDM_MODE" = "ask" ]; then
         if ! confirm sddm_confirm N; then
@@ -1112,7 +960,8 @@ install_sddm() {
             echo -e "    ${CYAN}3) Apply:${NC}  sudo nixos-rebuild switch"
         fi
         if confirm sddm_copy_confirm N; then
-            run_root cp "$src/nixos.nix" /etc/nixos/quickshell-sddm.nix
+            system_backup /etc/nixos/quickshell-sddm.nix
+            run_root cp -T "$src/nixos.nix" /etc/nixos/quickshell-sddm.nix
             success sddm_module_copied
         fi
         return 0
@@ -1139,9 +988,7 @@ install_sddm() {
         return 0
     fi
 
-    if [ -f /etc/sddm.conf.d/quickshell.conf ]; then
-        run_root cp /etc/sddm.conf.d/quickshell.conf "/etc/sddm.conf.d/quickshell.conf.bak.$STAMP" || true
-    fi
+    system_backup /etc/sddm.conf.d/quickshell.conf
     run_root mkdir -p /etc/sddm.conf.d
     printf '[Theme]\nCurrent=quickshell\n' | run_root tee /etc/sddm.conf.d/quickshell.conf >/dev/null
     success sddm_activated
@@ -1207,6 +1054,7 @@ print_summary() {
 # ---------------------------------------------------------------------------
 
 main() {
+    unset QS_DOTS_SELECTED
     set_lang
     parse_args "$@"
 
@@ -1214,20 +1062,13 @@ main() {
     echo -e "${PURPLE}${BOLD}Quickshell Dots installer${NC}"
     echo ""
 
-    # Self-update: en modo --update trae la última versión del instalador
-    # antes de continuar.
-    if [ "$UPDATE_ONLY" = "1" ] && [ "${QS_DOTS_SELF_UPDATED:-0}" != "1" ] \
-       && is_git_repo "$SCRIPT_DIR"; then
-        update_git_clone "$SCRIPT_DIR" || exit 1
-        export QS_DOTS_SELF_UPDATED=1
-        exec "$SCRIPT_DIR/install.sh" "$@"
-    fi
-
-    if [ "$UPDATE_ONLY" = "1" ] && [ "$SCRIPT_DIR" != "$CONFIG_DIR" ] \
-       && [ ! -e "$CONFIG_DIR" ] && [ ! -L "$CONFIG_DIR" ]; then
-        warn no_existing
-        UPDATE_ONLY=0
-        DEPS_MODE="ask"; HYPR_MODE="ask"; SDDM_MODE="ask"; DOTFILES_MODE="ask"; FONT_MODE="ask"
+    command -v python3 >/dev/null || { echo "Python 3 required / Se necesita Python 3" >&2; exit 1; }
+    FILE_MODE=link
+    OPERATION=install
+    if [ "$USE_SYMLINK" = 0 ]; then FILE_MODE=copy; fi
+    if [ "$UPDATE_ONLY" = 1 ]; then
+        OPERATION=update
+        files preflight
     fi
 
     DISTRO="$(detect_distro)"
@@ -1255,6 +1096,7 @@ main() {
     setup_dirs
     install_sddm
     reload_hypr
+    restart_shell
     print_summary
 }
 
@@ -1275,4 +1117,17 @@ check_compositor() {
     fi
 }
 
+# Resolve the requested revision once, before running any installer steps.
+if [ "${QS_DOTS_SELECTED:-}" != 1 ]; then
+    for arg in "$@"; do
+        case "$arg" in
+            -u|--update) exec "$SCRIPT_DIR/update.sh" "$@" ;;
+        esac
+    done
+    for arg in "$@"; do
+        case "$arg" in
+            --stable|--version|--version=*) exec "$SCRIPT_DIR/update.sh" --install "$@" ;;
+        esac
+    done
+fi
 main "$@"
