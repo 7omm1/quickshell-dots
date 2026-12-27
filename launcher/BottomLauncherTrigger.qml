@@ -20,7 +20,7 @@ Scope {
                                                 modelData.width / 2 - panelTotalW / 2))
                           + (panelTotalW - implicitWidth) / 2
             implicitWidth: Math.min(LauncherState.panelWidth, modelData.width)
-            implicitHeight: 34
+            implicitHeight: 2
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "qs-bottom-launcher-trigger"
             WlrLayershell.layer: WlrLayer.Overlay

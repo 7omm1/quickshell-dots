@@ -44,7 +44,7 @@ Scope {
             anchors.bottom: true
             anchors.right: true
             implicitWidth: Math.max(0, Math.min(350, Math.min(400, modelData.width) - 32) + 10)
-            implicitHeight: 34
+            implicitHeight: 2
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "qs-alert-trigger"
             WlrLayershell.layer: WlrLayer.Overlay
