@@ -10,9 +10,6 @@ ColumnLayout {
 
     required property real heightLimit
     property bool showMore: false
-    readonly property var visibleAlerts: AlertCenter.expandedId === ""
-        ? AlertCenter.alerts
-        : AlertCenter.alerts.filter(alert => alert.id === AlertCenter.expandedId)
 
     function sevColor(severity) {
         if (severity === "critical") return Theme.rose
@@ -27,6 +24,14 @@ ColumnLayout {
 
         Rectangle {
             id: expandBtn
+            property real jellyX: 1
+            property real jellyY: 1
+            transform: Scale {
+                origin.x: expandBtn.width / 2
+                origin.y: expandBtn.height / 2
+                xScale: expandBtn.jellyX
+                yScale: expandBtn.jellyY
+            }
             Layout.preferredWidth: 30
             Layout.preferredHeight: 30
             radius: 10
@@ -122,8 +127,9 @@ ColumnLayout {
     Flickable {
         id: listFlick
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(alertsCol.implicitHeight,
-            listFlick.visibleCardsHeight, Math.max(0, panel.heightLimit - 40))
+        Layout.preferredHeight: Math.min(Math.max(300,
+            Math.min(alertsCol.implicitHeight, listFlick.visibleCardsHeight)),
+            Math.max(0, panel.heightLimit - 40))
         readonly property real visibleCardsHeight: {
             let height = 0
             for (let i = 0; i < Math.min(panel.showMore ? 7 : 3, cards.count); i++) {
@@ -140,9 +146,30 @@ ColumnLayout {
         ScrollBar.vertical: ScrollBar { policy: ScrollBar.AsNeeded }
 
         onContentHeightChanged: contentY = Math.max(0, Math.min(contentY, contentHeight - height))
+        Timer {
+            id: revealTimer
+            interval: 330
+            onTriggered: {
+                for (let i = 0; i < cards.count; i++) {
+                    const card = cards.itemAt(i)
+                    if (!card || !card.expanded) continue
+                    let target = listFlick.contentY
+                    if (card.y < target || card.height > listFlick.height)
+                        target = card.y
+                    else if (card.y + card.height > target + listFlick.height)
+                        target = card.y + card.height - listFlick.height
+                    listFlick.contentY = Math.max(0, Math.min(target,
+                        listFlick.contentHeight - listFlick.height))
+                    break
+                }
+            }
+        }
         Connections {
             target: AlertCenter
-            function onExpandedIdChanged() { listFlick.contentY = 0 }
+            function onExpandedIdChanged() {
+                revealTimer.stop()
+                if (AlertCenter.expandedId !== "") revealTimer.start()
+            }
         }
 
         Column {
@@ -152,7 +179,7 @@ ColumnLayout {
 
             Repeater {
                 id: cards
-                model: panel.visibleAlerts
+                model: AlertCenter.alerts
 
                 delegate: Rectangle {
                     property real jellyX: 1
