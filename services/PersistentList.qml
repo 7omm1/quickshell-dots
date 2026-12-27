@@ -6,7 +6,9 @@ import Quickshell.Io
 Item {
     id: root
     property string filename
-    property var items: []
+    property var validate: null
+    property string writing: ""
+    property bool warned: false
     property bool ready: false
     property bool failed: false
     property string pending: ""
@@ -30,36 +32,57 @@ Item {
     }
 
     function writeNext() {
-        if (writer.running || pending === "") return
-        const data = pending
+        if (writing !== "" || pending === "" || retry.running) return
+        writing = pending
         pending = ""
-        writer.command = ["bash", "-c", 'set -eu; d="${XDG_DATA_HOME:-$HOME/.local/share}/quickshell"; mkdir -p "$d"; t=$(mktemp "$d/.save.XXXXXXXX"); trap \'rm -f "$t"\' EXIT; printf "%s" "$2" > "$t"; mv -f "$t" "$d/$1"', "bash", filename, data]
+        writer.stdinEnabled = true
         writer.running = true
+    }
+
+    Timer {
+        id: retry
+        interval: 5000
+        onTriggered: root.writeNext()
     }
 
     Process {
         id: reader
-        command: ["bash", "-c", 'f="${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/$1"; if [ ! -e "$f" ]; then printf "[]"; else cat "$f"; fi', "bash", root.filename]
+        command: ["bash", Quickshell.shellPath("scripts/persistent-list.sh"), "read", root.filename]
         running: true
         stdout: StdioCollector { id: output }
-        onExited: function(code) {
+        onExited: function(code, status) {
+            let value
             try {
-                if (code !== 0) throw new Error("read failed")
-                const value = JSON.parse(output.text)
-                if (!Array.isArray(value)) throw new Error("invalid data")
-                root.ready = true
-                root.loaded(value)
+                if (code !== 0 || status !== 0) throw new Error("read failed")
+                value = JSON.parse(output.text)
+                if (!Array.isArray(value) || (root.validate && !root.validate(value))) throw new Error("invalid data")
             } catch (e) {
                 root.failed = true
                 root.report("No se pudo leer " + root.filename + ". Se conservó el archivo original.")
+                return
             }
+            root.ready = true
+            root.loaded(value)
         }
     }
     Process {
         id: writer
-        onExited: function(code) {
-            if (code !== 0) root.report("No se pudo guardar " + root.filename + ".")
-            root.writeNext()
+        command: ["bash", Quickshell.shellPath("scripts/persistent-list.sh"), "write", root.filename]
+        onStarted: {
+            write(root.writing + "\n")
+            stdinEnabled = false
+        }
+        onExited: function(code, status) {
+            if (code !== 0 || status !== 0) {
+                if (!root.warned) root.report("No se pudo guardar " + root.filename + ". Se reintentará.")
+                root.warned = true
+                if (!root.pending) root.pending = root.writing
+                retry.restart()
+            } else {
+                root.warned = false
+            }
+            root.writing = ""
+            Qt.callLater(root.writeNext)
         }
     }
 }
