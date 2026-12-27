@@ -28,6 +28,12 @@ run_root() {
 }
 
 if [ "$dest" = "$system_dest" ]; then
+    source "$script_dir/system-backup.sh"
+    system_backup "$dest"
+    if [[ -d $dest ]] && run_root find "$dest" -type l -print -quit | grep -q .; then
+        echo "Refusing theme containing symlinks: $dest" >&2
+        exit 1
+    fi
     copy=(run_root)
 else
     copy=()
@@ -42,8 +48,11 @@ fi
 
 if [ "$dest" = "$system_dest" ] && [ "$conf_only" -eq 0 ]; then
     for unit in quickshell-sddm-status.service quickshell-sddm-status.timer; do
+        system_backup "/etc/systemd/system/$unit"
         run_root install -D -m 0644 "$src/$unit" "/etc/systemd/system/$unit"
     done
+    run_root mkdir -p /etc/sddm.conf.d
+    system_backup /etc/sddm.conf.d/91-quickshell-status.conf
     printf '[General]\nGreeterEnvironment=QML_XHR_ALLOW_FILE_READ=1\n' |
         run_root tee /etc/sddm.conf.d/91-quickshell-status.conf >/dev/null
     run_root systemctl daemon-reload
@@ -55,12 +64,16 @@ if [ "$dest" = "$system_dest" ] && [ "$conf_only" -eq 0 ]; then
     if [ -r "$profile_file" ]; then
         profile="$(cat -- "$profile_file")"
     fi
+    install_avatar() {
+        system_backup /var/lib/quickshell-sddm/avatar
+        run_root install -D -m 0644 /dev/stdin /var/lib/quickshell-sddm/avatar < "$1"
+    }
     if [ -f "$profile" ]; then
-        run_root install -D -m 0644 -- "$profile" /var/lib/quickshell-sddm/avatar
+        install_avatar "$profile"
     elif [ ! -e /var/lib/quickshell-sddm/avatar ]; then
         for avatar in "$HOME/.face" "$HOME/.config/quickshell/avatar.gif" "$HOME/.config/quickshell/avatar.png"; do
             if [ -f "$avatar" ]; then
-                run_root install -D -m 0644 -- "$avatar" /var/lib/quickshell-sddm/avatar
+                install_avatar "$avatar"
                 break
             fi
         done
