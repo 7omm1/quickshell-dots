@@ -7,8 +7,37 @@ Singleton {
     id: root
 
     property int    cpu:       0
+    property var previousTicks: ({})
+    property var coreLoads: []
+    signal resourcesSampled()
+
+    function updateCpu(ticks) {
+        const next = {}
+        const loads = []
+        for (const entry of ticks.split(",")) {
+            if (!entry) continue
+            const fields = entry.split(":")
+            const key = fields[0]
+            const last = previousTicks[key]
+            const total = Number(fields[1])
+            const idle = Number(fields[2])
+            next[key] = {total, idle}
+            if (!last || total <= last.total) continue
+            const load = Math.max(0, Math.min(100, 100 * (1 - (idle - last.idle) / (total - last.total))))
+            if (key === "cpu") cpu = Math.round(load)
+            else loads.push(load)
+        }
+        previousTicks = next
+        coreLoads = loads
+    }
+
+    property real ramUsedGiB: NaN
+    property real ramTotalGiB: NaN
     property int    ram:       0
     property int    gpu:       0
+    property real gpuTemp: NaN
+    property real diskFreeFraction: NaN
+    property real diskFreeGiB: NaN
     property int    disk:      0
     property int    cpuTemp:   0
     property bool   hasGpu:    false
@@ -510,9 +539,11 @@ Singleton {
             "bash", "-c",
             // LC_ALL=C: nmcli en locale es_* dice "conectado", no "connected".
             "export LC_ALL=C; " +
-            "CPU=$(LC_ALL=C top -bn1 | awk '/Cpu\\(s\\)/{printf \"%.0f\", $2+$4}'); " +
-            "RAM=$(free | awk '/Mem/{printf \"%.0f\", $3/$2*100}'); " +
-            "GPU=$({ nvidia-smi --query-gpu=utilization.gpu --format=csv,noheader,nounits 2>/dev/null || cat /sys/class/drm/card*/device/gpu_busy_percent 2>/dev/null; } | head -n1); " +
+            // Guest ticks are already counted in user and nice.
+            "CPU=$(awk '/^cpu[0-9]* / {total=0; for(i=2;i<=9;i++) total+=$i; " +
+            "printf \"%s:%.0f:%.0f,\", $1,total,$5+$6}' /proc/stat); " +
+            "RAM=$(free -k | awk '/^Mem:/{print $3 \",\" $2}'); " +
+            'GPU=$(bash "$1"); ' +
             "TMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1 || echo 0); " +
             "RX=$(cat /sys/class/net/[ew]*/statistics/rx_bytes 2>/dev/null | awk '{s+=$1}END{print s+0}'); " +
             "NET=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -1 || echo ''); " +
@@ -521,20 +552,30 @@ Singleton {
             "BAT_ENERGY=$(cat /sys/class/power_supply/BAT*/energy_now 2>/dev/null | head -1 || echo 0); " +
             "BAT_FULL=$(cat /sys/class/power_supply/BAT*/energy_full 2>/dev/null | head -1 || echo 0); " +
             "BAT_POWER=$(cat /sys/class/power_supply/BAT*/power_now 2>/dev/null | head -1 || echo 0); " +
-            "DF=$(df -P / 2>/dev/null | awk 'NR==2{gsub(\"%\",\"\",$5); print $5+0}'); " +
-            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$NET|$BAT_CAP|$BAT_ST|$DF|$BAT_ENERGY|$BAT_FULL|$BAT_POWER\""
+            "DF=$(df -Pk / 2>/dev/null | awk 'NR==2{print $5 \",\" $4 \",\" $2}'); " +
+            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$NET|$BAT_CAP|$BAT_ST|$DF|$BAT_ENERGY|$BAT_FULL|$BAT_POWER\"",
+            "bash", Quickshell.shellPath("scripts/gpu-stats.sh")
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = this.text.trim().split("|")
                 if (p.length < 12) return
-                root.cpu = Math.min(100, parseInt(p[0]) || 0)
-                root.ram = Math.min(100, parseInt(p[1]) || 0)
-                const g = parseInt(p[2])
-                root.hasGpu = !isNaN(g) && g >= 0
+                const memory = p[1].split(",")
+                root.ramUsedGiB = parseFloat(memory[0]) / 1048576
+                root.ramTotalGiB = parseFloat(memory[1]) / 1048576
+                root.ram = Math.round(100 * root.ramUsedGiB / root.ramTotalGiB) || 0
+                root.updateCpu(p[0])
+                const adapter = p[2].split(",")
+                root.gpuTemp = parseFloat(adapter[1])
+                const g = parseInt(adapter[0])
+                root.hasGpu = g >= 0 && g <= 100
                 root.gpu = root.hasGpu ? Math.min(100, g) : 0
                 root.cpuTemp = Math.round((parseInt(p[3]) || 0) / 1000)
-                root.disk = Math.min(100, parseInt(p[8]) || 0)
+                const storage = p[8].split(",")
+                root.disk = Math.min(100, parseInt(storage[0]) || 0)
+                root.diskFreeGiB = parseFloat(storage[1]) / 1048576
+                root.diskFreeFraction = parseFloat(storage[1]) / parseFloat(storage[2])
+                root.resourcesSampled()
 
                 const rx = parseFloat(p[4]) || 0
                 const now = Date.now() / 1000

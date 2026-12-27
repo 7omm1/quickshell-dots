@@ -266,18 +266,10 @@ Scope {
                                     }
                                 }
 
-                                // ── Anillos: CPU / RAM / GPU / DISCO ──
-                                Item {
+                                ResourceScene {
                                     Layout.fillWidth: true
-                                    implicitHeight: 62
-                                    Row {
-                                        anchors.centerIn: parent
-                                        spacing: 10
-                                        ResourceRing { value: System.cpu;  ringColor: Theme.foam;   label: "CPU";    implicitWidth: 60; implicitHeight: 60 }
-                                        ResourceRing { value: System.ram;  ringColor: Theme.accent; label: "RAM";   implicitWidth: 60; implicitHeight: 60 }
-                                        ResourceRing { value: System.gpu;  ringColor: Theme.rose;   label: "GPU";    implicitWidth: 60; implicitHeight: 60 }
-                                        ResourceRing { value: System.disk; ringColor: Theme.gold;   label: "DISCO";  implicitWidth: 60; implicitHeight: 60 }
-                                    }
+                                    active: panelWin.visible && scroll.contentY < y + height
+                                            && scroll.contentY + scroll.height > y
                                 }
 
                                 // ── Brillo: cápsula gorda arrastrable ──
