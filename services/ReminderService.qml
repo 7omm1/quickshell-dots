@@ -2,6 +2,7 @@ pragma Singleton
 import Quickshell
 import Quickshell.Io
 import QtQuick
+import "AlarmSchedule.js" as Schedule
 
 // Calendar reminders: JSON persistence, recurrence expansion and
 // one-shot alarm notifications. Items are { id, title, note,
@@ -11,39 +12,25 @@ Singleton {
     id: root
 
     property var items: []
-    property var _fired: ({})
+    property var history: []
     property var activeAlarms: []
-    property var snoozedAlarms: []
-    property var missedAlarms: []
+    property var testAlarm: null
     property bool alarmPanelOpen: false
     readonly property var currentAlarm: activeAlarms.length ? activeAlarms[0] : null
 
-    function ring(ev, time, due) {
-        if (UIState.dnd) {
-            missedAlarms = missedAlarms.concat([{ event: ev, due: due || Date.now() }])
-            return
-        }
-        activeAlarms = activeAlarms.concat([{ event: ev, time: time }])
+    function ring(ev, time, due, key) {
+        const day = due ? Qt.formatDate(new Date(due), "yyyy-MM-dd") : todayKey()
+        const when = day === todayKey() ? "Hoy" : day
+        activeAlarms = activeAlarms.concat([{ event: ev, time: when === "Hoy" ? time : day + " " + time, key: key }])
         alarmPanelOpen = true
-        notify(ev, time)
+        const body = ev.title + "\n" + when + " · " + time + (ev.note ? "\n" + ev.note : "")
+        Quickshell.execDetached(["notify-send", "-u", "critical", "-t", "9000", "Recordatorio", body])
         if (!alarmSound.running) alarmSound.running = true
     }
 
     Connections {
         target: UIState
-        function onDndChanged() {
-            if (UIState.dnd) return
-            const missed = root.missedAlarms
-            root.missedAlarms = []
-            for (let i = 0; i < missed.length; i++) {
-                const entry = missed[i]
-                const when = Qt.formatDateTime(new Date(entry.due), "dd/MM/yyyy HH:mm")
-                const body = entry.event.title + "\nProgramada para " + when
-                    + (entry.event.note ? "\n" + entry.event.note : "")
-                Quickshell.execDetached(["notify-send", "-u", "critical", "-t", "9000",
-                                         "Alarma pasada", body])
-            }
-        }
+        function onDndChanged() { root.checkAlarms() }
     }
 
     function dismissAlarm() {
@@ -57,7 +44,10 @@ Singleton {
 
     function snoozeAlarm() {
         if (!currentAlarm) return
-        snoozedAlarms = snoozedAlarms.concat([{ alarm: currentAlarm, due: Date.now() + 10 * 60000 }])
+        if (currentAlarm.key)
+            saveHistory(Schedule.snooze(history, currentAlarm.key, Date.now()))
+        else
+            testAlarm = { alarm: currentAlarm, due: Date.now() + 600000 }
         dismissAlarm()
     }
 
@@ -83,43 +73,13 @@ Singleton {
 
     function reminderColor(key) { return colors[key] || colors.accent }
 
-    function pad(n) { return (n < 10 ? "0" : "") + n }
-    function dateKey(y, m, d) { return y + "-" + pad(m + 1) + "-" + pad(d) }
+    function dateKey(y, m, d) { return Schedule.dateKey(y, m, d) }
+    function parseKey(ds) { return Schedule.parseKey(ds) }
+    function occursOn(ev, ds) { return Schedule.occursOn(ev, ds) }
 
     function todayKey() {
         const n = new Date()
         return dateKey(n.getFullYear(), n.getMonth(), n.getDate())
-    }
-
-    function parseKey(ds) {
-        if (!ds) return new Date()
-        const p = ds.split("-")
-        return new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10))
-    }
-
-    function sameDay(a, b) {
-        return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate()
-    }
-
-    // Whether the reminder occurs on the given ISO date (recurrence-aware).
-    function occursOn(ev, ds) {
-        const start = parseKey(ev.date)
-        const q = parseKey(ds)
-        if (q.getTime() < start.getTime()) return false
-        if (sameDay(start, q)) return true
-        const interval = Math.max(1, Math.floor(Number(ev.repeatInterval) || 1))
-        // Calendar-day arithmetic in UTC avoids daylight-saving time shifts.
-        const days = Math.round((Date.UTC(q.getFullYear(), q.getMonth(), q.getDate())
-                               - Date.UTC(start.getFullYear(), start.getMonth(), start.getDate())) / 86400000)
-        const months = (q.getFullYear() - start.getFullYear()) * 12 + q.getMonth() - start.getMonth()
-        switch (ev.repeat) {
-        case "daily":   return days % interval === 0
-        case "weekly":  return days % (interval * 7) === 0
-        case "monthly": return q.getDate() === start.getDate() && months % interval === 0
-        case "yearly":  return q.getMonth() === start.getMonth() && q.getDate() === start.getDate()
-                                && (q.getFullYear() - start.getFullYear()) % interval === 0
-        default:        return false
-        }
     }
 
     // Reminders for one day, sorted by time (all-day entries last).
@@ -169,6 +129,7 @@ Singleton {
         const copy = root.items.slice()
         copy.push({
             id: "ev" + now.toString(36) + Math.floor(Math.random() * 1e6).toString(36),
+            alarmFrom: Math.floor(now / 60000) * 60000,
             title: (ev.title || "").trim(),
             note: (ev.note || "").trim(),
             date: ev.date,
@@ -188,7 +149,10 @@ Singleton {
         const copy = root.items.slice()
         for (let i = 0; i < copy.length; i++) {
             if (copy[i].id === id) {
-                copy[i] = Object.assign({}, copy[i], patch)
+                const updated = Object.assign({}, copy[i], patch)
+                if (Schedule.changed(copy[i], updated))
+                    updated.alarmFrom = Math.floor(Date.now() / 60000) * 60000
+                copy[i] = updated
                 root.items = copy
                 save()
                 return
@@ -221,48 +185,43 @@ Singleton {
         }
     }
 
+    function saveHistory(next) {
+        history = next
+        if (journal.ready) journal.save(next)
+    }
+
     function checkAlarms() {
-        const now = new Date()
-        const pending = []
-        for (let j = 0; j < snoozedAlarms.length; j++) {
-            const entry = snoozedAlarms[j]
-            if (entry.due <= now.getTime()) ring(entry.alarm.event, entry.alarm.time, entry.due)
-            else pending.push(entry)
+        if (testAlarm && testAlarm.due <= Date.now()) {
+            ring(testAlarm.alarm.event, testAlarm.alarm.time, testAlarm.due)
+            testAlarm = null
         }
-        snoozedAlarms = pending
-        const ds = dateKey(now.getFullYear(), now.getMonth(), now.getDate())
-        for (let i = 0; i < root.items.length; i++) {
-            const ev = root.items[i]
-            if (!ev.alarm || !occursOn(ev, ds)) continue
-            // all-day alarms default to 09:00
-            const t = ev.allday ? "09:00" : ev.time
-            if (!t) continue
-            const tp = t.split(":")
-            const due = new Date(now.getFullYear(), now.getMonth(), now.getDate(),
-                                 parseInt(tp[0], 10) || 0, parseInt(tp[1], 10) || 0, 0)
-            // fire only within the 2 min window after the due time
-            const dt = now.getTime() - due.getTime()
-            if (dt < 0 || dt > 120000) continue
-            const k = ev.id + "@" + ds
-            if (root._fired[k]) continue
-            const mark = {}
-            mark[k] = true
-            root._fired = Object.assign({}, root._fired, mark)
-            ring(ev, t, due.getTime())
+        if (!loaded || (!journal.ready && !journal.failed)) return
+        const plan = Schedule.check(items, history, Date.now(), UIState.dnd)
+        if (plan.changed) saveHistory(plan.history)
+        for (const entry of plan.deliver) {
+            if (entry.missed) {
+                const when = Qt.formatDateTime(new Date(entry.due), "dd/MM/yyyy HH:mm")
+                const body = entry.event.title + "\nProgramada para " + when
+                    + (entry.event.note ? "\n" + entry.event.note : "")
+                Quickshell.execDetached(["notify-send", "-u", "critical", "-t", "9000", "Alarma pasada", body])
+            } else {
+                ring(entry.event, entry.time, entry.due, entry.key)
+            }
         }
     }
 
-    function notify(ev, t) {
-        const when = ev.allday ? "Hoy · todo el día" : "Hoy a las " + t
-        const body = ev.title + "\n" + when + (ev.note !== "" ? "\n" + ev.note : "")
-        Quickshell.execDetached(["notify-send", "-u", "critical", "-t", "9000",
-                                 "Recordatorio", body])
+    PersistentList {
+        id: journal
+        filename: "calendar_alarm_history.json"
+        validate: Schedule.validHistory
+        onLoaded: function(entries) { root.history = entries; root.checkAlarms() }
     }
 
     PersistentList {
         id: storage
         filename: "calendar_reminders.json"
-        onLoaded: function(items) { root.items = items; root.loaded = true }
+        validate: Schedule.validReminders
+        onLoaded: function(items) { root.items = items; root.loaded = true; root.checkAlarms() }
     }
     property bool loaded: false
 }
