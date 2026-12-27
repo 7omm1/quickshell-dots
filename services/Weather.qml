@@ -77,12 +77,13 @@ Singleton {
                     const labels = ["Hoy", "Mañana", "Pasado"]
                     let fc = []
                     for (let i = 0; i < Math.min(3, w.length); i++) {
-                        const mid = w[i].hourly?.[4] || w[i].hourly?.[0] || {}
+                        const hours = w[i].hourly || []
+                        const mid = hours.find(hour => Number(hour.time) === 1200) || {}
                         fc.push({
                             day:   labels[i] || w[i].date,
-                            emoji: root.emo(mid.weatherCode || 113),
+                            emoji: root.emo(mid.weatherCode),
                             range: w[i].mintempC + "°/" + w[i].maxtempC + "°",
-                            rain:  (mid.chanceofrain || "0") + "%"
+                            rain:  mid.chanceofrain != null ? mid.chanceofrain + "%" : "--"
                         })
                     }
                     root.forecast = fc

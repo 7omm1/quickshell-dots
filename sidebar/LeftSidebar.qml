@@ -428,13 +428,21 @@ Scope {
                                 property bool expanded: false
                                 property real progress: 0
                                 Layout.fillWidth: true
-                                implicitHeight: 84 + (weatherCol.implicitHeight + 28 - 84) * progress
+                                implicitHeight: 124 + (weatherCol.implicitHeight + 28 - 124) * progress
                                 color: wHover.hovered ? Theme.bgCardHover : Theme.bgCard
                                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
                                 radius: Theme.radiusLg
                                 border.color: expanded ? Theme.borderFocus : Theme.borderCard
                                 border.width: 1
                                 clip: true
+                                layer.enabled: true
+                                layer.effect: OpacityMask {
+                                    maskSource: Rectangle {
+                                        width: weatherCard.width
+                                        height: weatherCard.height
+                                        radius: weatherCard.radius
+                                    }
+                                }
 
                                 // Cielo animado, detrás de la información de la tarjeta.
                                 Rectangle {
@@ -449,67 +457,59 @@ Scope {
 
                                 Item {
                                     id: weatherSky
-                                    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
-                                    width: 112
+                                    anchors.fill: parent
                                     clip: true
-                                    opacity: 0.58
+                                    opacity: 0.24
 
-                                    Item {
-                                        id: sunGlow
-                                        x: 53; y: 12
-                                        width: 39; height: 39
-                                        visible: Weather.condition === "sunny" || Weather.condition === "partly"
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            width: 31; height: 31; radius: width / 2
-                                            color: "#ffd66b"
-                                            opacity: 0.92
+                                    readonly property string iconName: {
+                                        switch (Weather.condition) {
+                                        case "sunny": return "clear-day"
+                                        case "partly": return "partly-cloudy-day"
+                                        case "rain": return "overcast-rain"
+                                        case "storm": return "thunderstorms-rain"
+                                        case "snow": return "overcast-snow"
+                                        default: return "overcast"
                                         }
-                                        Rectangle {
-                                            anchors.centerIn: parent
-                                            width: 39; height: 39; radius: width / 2
-                                            color: "transparent"
-                                            border.width: 2
-                                            border.color: "#ffd66b"
-                                            opacity: 0.38
-                                            SequentialAnimation on scale {
-                                                loops: Animation.Infinite
-                                                NumberAnimation { to: 1.18; duration: 1500; easing.type: Easing.InOutSine }
-                                                NumberAnimation { to: 0.92; duration: 1500; easing.type: Easing.InOutSine }
-                                            }
-                                        }
-                                    }
-
-                                    Item {
-                                        id: weatherCloud
-                                        x: 46; y: 29
-                                        width: 56; height: 29
-                                        visible: ["partly", "cloudy", "rain", "storm", "snow"].includes(Weather.condition)
-                                        Rectangle { x: 9; y: 12; width: 39; height: 15; radius: 8; color: Weather.condition === "snow" ? "#e4eff7" : "#b6c8dc" }
-                                        Rectangle { x: 16; y: 4; width: 21; height: 21; radius: 11; color: Weather.condition === "snow" ? "#e4eff7" : "#b6c8dc" }
-                                        Rectangle { x: 29; y: 8; width: 17; height: 17; radius: 9; color: Weather.condition === "snow" ? "#e4eff7" : "#b6c8dc" }
-                                        NumberAnimation on x { from: 42; to: 52; duration: 3600; loops: Animation.Infinite; easing.type: Easing.InOutSine }
                                     }
 
                                     Repeater {
-                                        model: 9
-                                        delegate: Rectangle {
+                                        model: 3
+                                        delegate: Item {
                                             required property int index
-                                            visible: ["rain", "storm", "snow"].includes(Weather.condition)
-                                            x: 14 + index * 12
-                                            y: -14
-                                            width: Weather.condition === "snow" ? 4 : 2
-                                            height: Weather.condition === "snow" ? 4 : 12
-                                            radius: width / 2
-                                            rotation: Weather.condition === "snow" ? 0 : 16
-                                            color: Weather.condition === "snow" ? "#f5fbff" : "#9edbff"
-                                            opacity: 0.75
-                                            NumberAnimation on y {
-                                                from: -14 - (index % 3) * 15
-                                                to: weatherSky.height + 8
-                                                duration: 760 + (index % 4) * 170
-                                                loops: Animation.Infinite
-                                                running: parent.visible
+                                            width: weatherSky.width * (0.42 + 0.13 * Math.min(1, weatherCard.progress))
+                                            height: width
+                                            x: (weatherSky.width - width) * (index === 1 ? 0.8 : index === 2 ? 0.5 : 0.1)
+                                            y: (weatherSky.height - height) * (0.5 + (index - 1) * 0.35 * Math.min(1, weatherCard.progress))
+
+                                            Image {
+                                                id: weatherArt
+                                                anchors.fill: parent
+                                                source: Qt.resolvedUrl("../assets/weather/" + weatherSky.iconName + ".svg")
+                                                fillMode: Image.PreserveAspectFit
+                                                asynchronous: true
+
+                                                transform: Translate {
+                                                    id: weatherDrift
+                                                    SequentialAnimation on x {
+                                                        loops: Animation.Infinite
+                                                        running: weatherCard.visible
+                                                        NumberAnimation { to: index === 1 ? -8 : 8; duration: 6000 + index * 900; easing.type: Easing.InOutSine }
+                                                        NumberAnimation { to: index === 1 ? 8 : -8; duration: 6000 + index * 900; easing.type: Easing.InOutSine }
+                                                    }
+                                                    SequentialAnimation on y {
+                                                        loops: Animation.Infinite
+                                                        running: weatherCard.visible
+                                                        NumberAnimation { to: 5; duration: 3500 + index * 700; easing.type: Easing.InOutSine }
+                                                        NumberAnimation { to: -5; duration: 3500 + index * 700; easing.type: Easing.InOutSine }
+                                                    }
+                                                }
+
+                                                SequentialAnimation on rotation {
+                                                    loops: Animation.Infinite
+                                                    running: weatherCard.visible
+                                                    NumberAnimation { to: index === 1 ? -3 : 3; duration: 5000 + index * 800; easing.type: Easing.InOutSine }
+                                                    NumberAnimation { to: index === 1 ? 3 : -3; duration: 5000 + index * 800; easing.type: Easing.InOutSine }
+                                                }
                                             }
                                         }
                                     }
@@ -552,6 +552,7 @@ Scope {
                                     // Cabecera siempre visible
                                     RowLayout {
                                         Layout.fillWidth: true
+                                        Layout.minimumHeight: 96
                                         spacing: 16
 
                                         Text {
@@ -564,7 +565,7 @@ Scope {
                                             Layout.fillWidth: true
                                             spacing: 2
                                             Text {
-                                                text: Weather.desc !== "" ? Weather.desc : "Clima en vivo"
+                                                text: Weather.desc !== "" ? Weather.desc : "Consultando el clima…"
                                                 color: Theme.fgDim
                                                 font.family: Theme.font
                                                 font.pixelSize: 12
@@ -652,6 +653,16 @@ Scope {
                                         height: 1
                                         color: Theme.borderSep
                                         visible: Weather.forecast.length > 0
+                                    }
+
+                                    Text {
+                                        visible: Weather.forecast.length > 0
+                                        text: "Pronóstico · lluvia al mediodía"
+                                        color: Theme.fgDim
+                                        font.family: Theme.font
+                                        font.pixelSize: 11
+                                        font.weight: Font.Medium
+                                        Layout.fillWidth: true
                                     }
 
                                     // Pronóstico de 3 días
