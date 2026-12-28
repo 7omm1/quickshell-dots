@@ -2,6 +2,7 @@
 *.tmp
 .DS_Store
 __pycache__/
+AGENTS.md
 
 # Compilado por install.sh (no versionar)
 dotfiles/config/wofi/libwofi-hover.so
