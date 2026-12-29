@@ -158,9 +158,9 @@ trusted remote. The scripts do not authenticate signatures.
 The updater requires a clean clone, a registered installation and a
 fast-forward path for release updates. To register an older installation,
 run `./install.sh` once with your original options. The shell's copy mode
-is remembered. Existing links follow the checkout immediately. Add
-`--hypr --copy` for a copied Hyprland config or `--dotfiles` for new app
-links. Packages, font and SDDM are skipped by default. Use `--no-restart` to
+is remembered. Existing links follow the checkout immediately. Hyprland is
+installed or updated by default, preserving its recorded copy or link mode;
+use `--no-hypr` to skip it. Packages, font and SDDM are skipped by default. Use `--no-restart` to
 skip explicit restarts. For development, switch to a tracking branch and
 use `./update.sh --dev` for a fast-forward-only pull.
 

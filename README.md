@@ -38,7 +38,18 @@ cd quickshell-dots
 ./install.sh --lang es
 ```
 
-El asistente ofrece instalar dependencias, la fuente, la configuración de Hyprland, los archivos de aplicaciones y el tema SDDM. Las operaciones del sistema pueden solicitar `sudo` o `pkexec`. Las configuraciones sustituidas se guardan junto al destino en directorios únicos `*.backup.*/original`. Por defecto la configuración se enlaza al repositorio: conserva el clon en su ubicación.
+El asistente ofrece instalar dependencias, la fuente, los archivos de aplicaciones y el tema SDDM; instala la configuración de Hyprland por defecto. Las operaciones del sistema pueden solicitar `sudo` o `pkexec`. Las configuraciones sustituidas se guardan junto al destino en directorios únicos `*.backup.*/original`. Por defecto la configuración se enlaza al repositorio: conserva el clon en su ubicación.
+
+En Arch Linux, para preparar Git y después solicitar también las dependencias, los archivos de aplicaciones y el tema SDDM, puedes copiar estos comandos:
+
+```bash
+sudo pacman -S --needed git python
+git clone https://github.com/7omm1/quickshell-dots.git
+cd quickshell-dots
+./install.sh --lang es --deps --dotfiles --sddm
+```
+
+Revisa los mensajes del instalador: algunos paquetes pueden no estar disponibles en los repositorios configurados, y Quickshell o una versión compatible de Hyprland pueden requerir instalación adicional. El instalador instala SDDM si falta y configura el tema, pero no cambia automáticamente el gestor de inicio de sesión. Si deseas usar SDDM, comprueba primero qué gestor tienes activo y, tras configurarlo, habilítalo con `sudo systemctl enable sddm`. Cierra la sesión actual y selecciona Hyprland en la pantalla de inicio. El botón **Cerrar sesión** del panel termina la sesión de Hyprland; si SDDM está activo, vuelve a su pantalla de inicio.
 
 Edita `~/.config/hypr/quickshell-host.lua` para ajustar monitores, teclado y GPU. Después inicia sesión en Hyprland y ejecuta `qs` si aún no está funcionando. Para NixOS consulta las [instrucciones específicas](docs/guide.md#nixos).
 
@@ -75,7 +86,7 @@ Las estables usan `vX.Y.Z`. Las betas como `v0.1.0-beta.1` solo se seleccionan p
 
 Guarda cualquier cambio local antes de seleccionar versión. El actualizador exige un clon limpio y una instalación registrada. Si vienes de una instalación antigua, revisa y ejecuta primero `./install.sh` con tus opciones, incluida `--copy` si corresponde. La actualización de versión solo avanza a un descendiente del commit actual o reaplica el mismo commit. Para salir de una versión fija hacia desarrollo, vuelve a una rama con seguimiento, por ejemplo con `git switch main`, antes de usar `--dev`.
 
-Los enlaces reflejan inmediatamente el cambio del clon. El actualizador omite paquetes, fuente, SDDM y nuevas configuraciones de aplicaciones o Hyprland por defecto. Usa `--dotfiles` para añadir enlaces nuevos o `--hypr --copy` para refrescar una copia de Hyprland. `--no-restart` evita que el script reinicie la shell. Una recarga automática de Quickshell sigue siendo posible.
+Los enlaces reflejan inmediatamente el cambio del clon. El instalador y el actualizador instalan o actualizan Hyprland por defecto; `--no-hypr` lo omite. Se conserva `quickshell-host.lua` y se respaldan las configuraciones existentes. El actualizador omite paquetes, fuente y SDDM por defecto. `--no-restart` evita que el script reinicie la shell. Una recarga automática de Quickshell sigue siendo posible.
 
 ## Desinstalación y recuperación
 

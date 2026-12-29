@@ -87,7 +87,7 @@ test -f "$config/mine"
 reject ./update.sh --no-restart
 reject ./install.sh --stable "${opts[@]}"
 test -f "$config/mine"
-run ./install.sh "${opts[@]}" --hypr --dotfiles
+run ./install.sh "${opts[@]}" --dotfiles
 test "$(readlink "$config")" = "$PWD"
 test "$(readlink "$hypr")" = "$PWD/hypr/hyprland.lua"
 test -L "$HOME/.zshrc"
@@ -102,6 +102,9 @@ test -L "$config"
 mv "$tmp/records" "$manifest"
 run ./update.sh --dev --no-restart
 grep -q -- '--ff-only' "$HOME/pull"
+mv "$hypr" "$tmp/hypr-link"
+run ./update.sh --dev --no-restart
+test "$(readlink "$hypr")" = "$PWD/hypr/hyprland.lua"
 export TAGS='v0.1.0-beta.1 nonsense v01.2.3'
 reject ./update.sh --no-restart
 reject ./update.sh --version v0.1.0 --no-restart
@@ -146,6 +149,8 @@ echo extra > "$config/personal"
 echo edit >> "$hypr"
 run ./update.sh --no-restart
 test ! -L "$config"
+test ! -L "$hypr"
+cmp hypr/hyprland.lua "$hypr"
 cmp services/AlarmSchedule.js "$config/services/AlarmSchedule.js"
 test ! -e "$config/personal"
 grep -q extra "$config".backup.*/original/personal

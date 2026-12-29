@@ -35,7 +35,7 @@ ASSUME_YES=0
 RESTART="1"
 USE_SYMLINK=1
 DEPS_MODE="ask"      # ask | yes | no
-HYPR_MODE="ask"      # ask | yes | no
+HYPR_MODE="yes"      # yes | no
 SDDM_MODE="ask"      # ask | yes | no
 DOTFILES_MODE="ask"  # ask | yes | no
 FONT_MODE="ask"      # ask | yes | no
@@ -395,7 +395,6 @@ parse_args() {
 
     if [ "$UPDATE_ONLY" = "1" ]; then
         [ "$DEPS_MODE" = "ask" ] && DEPS_MODE="no" || true
-        [ "$HYPR_MODE" = "ask" ] && HYPR_MODE="no" || true
         [ "$SDDM_MODE" = "ask" ] && SDDM_MODE="no" || true
         [ "$DOTFILES_MODE" = "ask" ] && DOTFILES_MODE="yes" || true
         [ "$FONT_MODE" = "ask" ] && FONT_MODE="no" || true
@@ -871,7 +870,11 @@ install_hypr() {
 
     mkdir -p "$HYPR_DIR"
 
-    files hypr "$FILE_MODE"
+    if [ "$UPDATE_ONLY" = 1 ]; then
+        files hypr "$FILE_MODE" ensure
+    else
+        files hypr "$FILE_MODE"
+    fi
     if [ "$FILE_MODE" = copy ]; then
         success hypr_copied "$HYPR_DIR/hyprland.lua"
     else

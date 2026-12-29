@@ -87,6 +87,7 @@ def stage(path, dest, source, mode):
 def install(records, dest, source, mode, update):
     old = records.get(str(dest))
     ours = managed(dest, old)
+    missing = not exists(dest)
     if update and not ours:
         raise ValueError(f"Unmanaged or replaced installation: {dest}. Run install.sh first.")
     if ours and update:
@@ -104,7 +105,7 @@ def install(records, dest, source, mode, update):
         stage(new, dest, source, mode)
         previous = archive(dest) if exists(dest) else None
         # Reinstalling must not turn an intermediate copy into the original backup.
-        backup = old["backup"] if ours else str(previous or "")
+        backup = old["backup"] if old and (ours or missing) else str(previous or "")
         try:
             new.rename(dest)
             records[str(dest)] = dict(repo=str(REPO), mode=mode, target=str(source),
@@ -201,7 +202,8 @@ def main(action, mode="link", operation="install"):
                     raise ValueError(f"Unmanaged or replaced installation: {dest}. Run install.sh first.")
         elif action == ("shell" if dest == SHELL else "hypr" if dest == HYPR else "apps"):
             check_parent(dest)
-            install(records, dest, source, mode, operation == "update")
+            update = operation == "update" or (operation == "ensure" and managed(dest, records.get(str(dest))))
+            install(records, dest, source, mode, update)
 
 
 if __name__ == "__main__":
