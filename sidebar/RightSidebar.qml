@@ -25,6 +25,21 @@ Scope {
         }
     }
 
+    Timer {
+        id: geometryCleanup
+        interval: 240
+        onTriggered: {
+            if (!root.isOpen)
+                UIState.rightSidebarGeometry = ({})
+        }
+    }
+
+    onIsOpenChanged: {
+        if (isOpen) geometryCleanup.stop()
+        else geometryCleanup.restart()
+    }
+    Component.onCompleted: if (!isOpen) UIState.rightSidebarGeometry = ({})
+
     onSessionOpenChanged: sidebarSession.sessionOpen = sessionOpen
     onCastSettingsOpenChanged: sidebarSession.castSettingsOpen = castSettingsOpen
 
@@ -184,22 +199,23 @@ Scope {
                 readonly property real cr: 22
                 readonly property real rightGap: 10
                 readonly property real baseW: 350
-                property real fullH: Math.min(panelWin.modelData.height - panelWin.margins.top - 10 - panel.cr, scroll.contentHeight + 4)
-                Behavior on fullH { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                readonly property real fullH: Math.min(
+                    Math.max(0, panelWin.modelData.height - panelWin.margins.top - 10 - 2 * panel.cr),
+                    scroll.contentHeight + 4)
 
                 property real progress: 0
 
                 function updateGeometry() {
-                    UIState.setRightSidebarGeometry(panelWin.modelData.name, progress > 0 ? {
+                    UIState.setRightSidebarGeometry(panelWin.modelData.name, (root.isOpen || progress > 0.001) ? {
                         left: panelWin.modelData.width - panelWin.margins.right - width,
                         bottom: panelWin.margins.top + height,
                         corner: Math.min(cr * progress, width / 2, height / 2)
                     } : null)
                 }
-                onWidthChanged: updateGeometry()
-                onHeightChanged: updateGeometry()
+                onWidthChanged: Qt.callLater(updateGeometry)
+                onHeightChanged: Qt.callLater(updateGeometry)
                 onProgressChanged: {
-                    updateGeometry()
+                    Qt.callLater(updateGeometry)
                     if (!root.isOpen && progress <= 0.001) {
                         UIState.recordDialog = false
                         UIState.captureDialog = false
@@ -207,13 +223,15 @@ Scope {
                         root.sessionOpen = false
                     }
                 }
-                Component.onCompleted: updateGeometry()
+                Component.onCompleted: Qt.callLater(updateGeometry)
 
                 Connections {
                     target: root
                     function onIsOpenChanged() {
                         if (root.isOpen) {
                             Qt.callLater(function() { panel.forceActiveFocus() })
+                        } else {
+                            UIState.setSidebarHovered("right", panelWin, false, false)
                         }
                     }
                 }
@@ -250,7 +268,7 @@ Scope {
 
                             function reveal(item) {
                                 Qt.callLater(function() {
-                                    if (!item.visible) return
+                                    if (!item.visible || contentHeight <= height) return
                                     const bottom = item.mapToItem(col, 0, item.height).y + col.y
                                     const maxY = Math.max(0, contentHeight - height)
                                     if (bottom > contentY + height - 12)
@@ -377,7 +395,10 @@ Scope {
                                         property real innerH: topToolLoader.item
                                             ? topToolLoader.item.implicitHeight + 20 : 0
                                         readonly property real slotH: innerH * progress
-                                        Behavior on innerH { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                                        Behavior on innerH {
+                                            enabled: topToolBox.open && topToolBox.progress >= 0.999
+                                            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+                                        }
                                         onSlotHChanged: if (open) scroll.reveal(this)
 
                                         // Mantiene la última fuente para que el
@@ -442,7 +463,10 @@ Scope {
                                         property real innerH: bottomToolLoader.item
                                             ? bottomToolLoader.item.implicitHeight + 20 : 0
                                         readonly property real slotH: innerH * progress
-                                        Behavior on innerH { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
+                                        Behavior on innerH {
+                                            enabled: bottomToolBox.open && bottomToolBox.progress >= 0.999
+                                            NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+                                        }
                                         onSlotHChanged: if (open) scroll.reveal(this)
 
                                         property bool showCastPanel: false
