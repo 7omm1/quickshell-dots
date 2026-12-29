@@ -19,6 +19,15 @@ Singleton {
     property string minMax:    "--° / --°"
     property string desc:      ""
     property string condition: "cloudy"
+    property bool fog: false
+    property bool hail: false
+    property string precipitation: "—"
+    property string gusts: "—"
+    property int uv: -1
+    property int pressure: -1
+    property string visibility: "—"
+    property string direction: ""
+    property string sunshine: ""
     property string updatedAt: ""
     property var    forecast:  []
 
@@ -70,9 +79,20 @@ Singleton {
                     root.desc      = c["lang_" + root.lang]?.[0]?.value || c.weatherDesc?.[0]?.value || ""
                     root.emoji     = root.emo(c.weatherCode)
                     root.condition = root.conditionFor(c.weatherCode)
+                    root.fog = [143, 248, 260].includes(Number(c.weatherCode))
+                    root.hail = [350, 374, 377].includes(Number(c.weatherCode))
+                    root.precipitation = c.precipMM != null ? c.precipMM + " mm" : "—"
+                    root.uv = parseInt(c.uvIndex) >= 0 ? parseInt(c.uvIndex) : -1
+                    root.pressure = parseInt(c.pressure) > 0 ? parseInt(c.pressure) : -1
+                    root.visibility = c.visibility != null ? c.visibility + " km" : "—"
+                    root.direction = (c.winddir16Point || "").replace(/W/g, "O")
                     root.updatedAt = Qt.formatDateTime(new Date(), "HH:mm")
 
                     const w = d?.weather || []
+                    const gusts = (w[0]?.hourly || []).map(h => parseFloat(h.WindGustKmph)).filter(Number.isFinite)
+                    root.gusts = gusts.length ? Math.max(...gusts) + " km/h" : "—"
+                    const minutes = Math.round(Number(w[0]?.sunHour) * 60)
+                    root.sunshine = minutes > 0 ? Math.floor(minutes / 60) + " h " + minutes % 60 + " min" : ""
                     if (w[0]) root.minMax = w[0].mintempC + "° / " + w[0].maxtempC + "°"
                     const labels = ["Hoy", "Mañana", "Pasado"]
                     let fc = []
@@ -84,7 +104,8 @@ Singleton {
                             emoji: root.emo(mid.weatherCode),
                             min:   w[i].mintempC != null ? w[i].mintempC + "°" : "--",
                             max:   w[i].maxtempC != null ? w[i].maxtempC + "°" : "--",
-                            rain:  mid.chanceofrain != null ? mid.chanceofrain + "%" : "--"
+                            rain:  mid.chanceofrain != null ? mid.chanceofrain + "%" : "--",
+                            snow:  mid.chanceofsnow != null ? mid.chanceofsnow + "%" : "--"
                         })
                     }
                     root.forecast = fc
