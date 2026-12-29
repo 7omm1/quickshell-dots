@@ -598,12 +598,12 @@ Scope {
                                     }
                                 }
 
-                                // ── Sesión: el único botón largo ──
                                 SidebarGroup {
                                     spacing: 10
 
-                                    PillBtn {
+                                    SquareBtn {
                                         Layout.fillWidth: true
+                                        Layout.preferredHeight: 68
                                         icon: "󰤄"
                                         label: "Sesión"
                                         ink: Theme.rose
