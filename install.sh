@@ -178,6 +178,10 @@ declare -A MSG=(
     [es_restarting]="Reiniciando quickshell para cargar el código actualizado"
     [en_restarted]="Quickshell restarted"
     [es_restarted]="Quickshell reiniciado"
+    [en_started]="Quickshell started"
+    [es_started]="Quickshell iniciado"
+    [en_start_failed]="Could not start Quickshell; run qs in the graphical session to see the error"
+    [es_start_failed]="No se pudo iniciar Quickshell; ejecuta qs en la sesión gráfica para ver el error"
     [en_no_wayland]="No Wayland session detected; start quickshell inside your session"
     [es_no_wayland]="No se detectó una sesión Wayland; inicia quickshell dentro de tu sesión"
 
@@ -849,7 +853,10 @@ install_dotfiles() {
 
 install_hypr() {
     local src="$SCRIPT_DIR/hypr/hyprland.lua"
-    [ -f "$src" ] || return 0
+    if [ "$HYPR_MODE" != "no" ] && [ ! -f "$src" ]; then
+        echo "Hyprland configuration not found / No se encontró la configuración de Hyprland: $src" >&2
+        return 1
+    fi
 
     if [ "$HYPR_MODE" = "ask" ]; then
         if [ -e "$HYPR_DIR/hyprland.lua" ] || [ -L "$HYPR_DIR/hyprland.lua" ]; then
@@ -911,20 +918,32 @@ quickshell_running() {
 
 restart_shell() {
     [ "$RESTART" = "1" ] || return 0
-    quickshell_running || return 0
-
-    info restarting
     if command -v qs &>/dev/null && qs ipc call shell restartShell &>/dev/null; then
         success restarted
         return 0
     fi
-    pkill -u "$(id -u)" -x quickshell 2>/dev/null || true
-    sleep 0.5
-    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
-        nohup quickshell >/dev/null 2>&1 &
-        success restarted
-    else
+    if [ -z "${WAYLAND_DISPLAY:-}" ]; then
         warn no_wayland
+        return 0
+    fi
+    if quickshell_running; then
+        info restarting
+        pkill -u "$(id -u)" -x quickshell 2>/dev/null || true
+        sleep 0.5
+    fi
+    local executable
+    executable=$(command -v qs || command -v quickshell || true)
+    if [ -z "$executable" ]; then
+        warn qs_not_found
+        return 0
+    fi
+    nohup "$executable" >/dev/null 2>&1 &
+    local shell_pid=$!
+    sleep 0.5
+    if kill -0 "$shell_pid" 2>/dev/null; then
+        success started
+    else
+        warn start_failed
     fi
 }
 
@@ -1028,6 +1047,7 @@ print_summary() {
         echo -e "  ${CYAN}SUPER+W${NC} fondos        ${CYAN}SUPER+X${NC} calendario"
         echo -e "  ${CYAN}SUPER+M${NC} bloquear      ${CYAN}SUPER+S${NC} captura de región"
         echo ""
+        echo -e "${BOLD}Hyprland:${NC}     $HYPR_DIR/hyprland.lua"
         echo -e "${BOLD}Por equipo:${NC}   $HYPR_DIR/quickshell-host.lua"
         echo -e "${BOLD}Temas:${NC}        echo \"forest-vermilion\" > ~/.cache/quickshell_theme"
         echo -e "${BOLD}Fondos:${NC}       $WALLPAPER_DIR/"
@@ -1045,6 +1065,7 @@ print_summary() {
         echo -e "  ${CYAN}SUPER+W${NC} wallpapers    ${CYAN}SUPER+X${NC} calendar"
         echo -e "  ${CYAN}SUPER+M${NC} lock          ${CYAN}SUPER+S${NC} region capture"
         echo ""
+        echo -e "${BOLD}Hyprland:${NC}     $HYPR_DIR/hyprland.lua"
         echo -e "${BOLD}Per-machine:${NC}  $HYPR_DIR/quickshell-host.lua"
         echo -e "${BOLD}Themes:${NC}       echo \"forest-vermilion\" > ~/.cache/quickshell_theme"
         echo -e "${BOLD}Wallpapers:${NC}   $WALLPAPER_DIR/"
