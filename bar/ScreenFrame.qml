@@ -46,7 +46,8 @@ Scope {
             anchors.right: true
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "qs-screen-frame"
-            WlrLayershell.layer: WlrLayer.Overlay
+            // Keep the shared background below the panel content surfaces.
+            WlrLayershell.layer: WlrLayer.Top
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             mask: Region { x: 0; y: 0; width: 0; height: 0 }
 
