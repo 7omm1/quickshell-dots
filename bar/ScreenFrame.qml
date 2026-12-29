@@ -14,7 +14,8 @@ Scope {
             id: frame
             required property var modelData
             readonly property real edge: 10
-            readonly property real leftEdge: 32
+            readonly property real tabWidth: 32
+            readonly property real leftEdge: tabWidth + 2
             readonly property real barHeight: Theme.barHeight
             readonly property real corner: Math.min(22, (width - 2 * edge) / 2,
                                                     (height - barHeight - edge) / 2)
@@ -124,7 +125,7 @@ Scope {
             Rectangle {
                 x: 2
                 y: edgeTabLabels.y - 4
-                width: frame.leftEdge - 4
+                width: frame.tabWidth - 4
                 height: edgeTabLabels.height + 8
                 radius: width / 2
                 color: Theme.bgCard
@@ -135,14 +136,14 @@ Scope {
             Column {
                 id: edgeTabLabels
                 y: UIState.leftEdgeTabsTop(frame.height)
-                width: frame.leftEdge
+                width: frame.tabWidth
                 Repeater {
                     model: UIState.leftEdgeTabs
                     Item {
                         id: tabLabel
                         required property int index
                         required property var modelData
-                        width: frame.leftEdge
+                        width: frame.tabWidth
                         height: tabLabel.modelData.height
                         Text {
                             anchors.centerIn: parent

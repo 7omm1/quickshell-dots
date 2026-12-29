@@ -205,7 +205,7 @@ Scope {
             // Ventana ajustada al panel para no bloquear barra ni otros paneles.
             anchors.top: true; anchors.left: true
             margins.top: Theme.barHeight
-            margins.left: 32
+            margins.left: 34
             implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
             // Altura fija (todo el alto disponible). Si la ventana creciera
             // con el contenido, el compositor redimensionaría la superficie en
