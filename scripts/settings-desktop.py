@@ -10,6 +10,7 @@ from pathlib import Path
 import pwd
 import re
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -61,9 +62,33 @@ def terminal(*args):
                   "org.kde.konsole.desktop": "konsole", "foot.desktop": "foot"}
     for app in dict.fromkeys((candidates.get(configured), "kitty", "alacritty", "konsole", "foot", "xterm")):
         if app and shutil.which(app):
-            launch(app, "-e", *args)
+            launch(app, *(["-e", *args] if args else []))
             return
     raise ValueError("No se encontró una terminal compatible.")
+
+
+def open_files():
+    desktop_id = run("xdg-mime", "query", "default", "inode/directory")
+    app = desktop_files().get(desktop_id)
+    if app and app[1].get("terminal", "").lower() == "true":
+        command = shlex.split(app[1].get("exec", ""))
+        if not command:
+            raise ValueError("La aplicación predeterminada no tiene un comando válido.")
+        args = []
+        has_path = False
+        for part in command:
+            if part in ("%f", "%F", "%u", "%U"):
+                args.append(str(HOME))
+                has_path = True
+            elif part == "%%":
+                args.append("%")
+            elif not part.startswith("%"):
+                args.append(part)
+        if not has_path:
+            args.append(str(HOME))
+        terminal(*args)
+    else:
+        launch("xdg-open", str(HOME))
 
 
 def atomic_write(path, value):
@@ -141,23 +166,17 @@ def network():
             saved[uuid] = name
     editor = [action("Editar conexiones e IP", "network-editor")] if shutil.which("nmcli") else []
     proxy = read_key_values(PROXY)
+    connected = [(connection, "Conectada") for _, kind, status, connection in devices
+                 if kind not in ("loopback", "dummy") and status == "connected" and connection and connection != "--"]
     return [
-        card("Interfaces y direcciones IP", active or [("Estado", "Sin interfaces detectadas")],
-             actions=editor),
-        card("Wi-Fi", list(found.items())[:12] or [("Radio", "Activa" if wifi_on else "Apagada o no disponible")],
+        card("Conexión actual", connected or [("Estado", "Sin conexión")]),
+        card("Wi-Fi", list(found.items())[:12] or [("Estado", "Activado" if wifi_on else "Desactivado")],
              actions=[action("Apagar Wi-Fi" if wifi_on else "Encender Wi-Fi", "wifi", "off" if wifi_on else "on"),
-                      action("Buscar redes", "wifi-scan"), action("Elegir red", "wifi-editor")]),
-        card("Conexiones guardadas", [("Perfiles Wi-Fi y Ethernet", str(len(saved)))],
-             [field("Perfil", next(iter(saved), ""), saved)] if saved else [],
-             [action("Conectar perfil", "network-up")] if saved else editor),
-        card("VPN y WireGuard", [(name, "Conectada" if connected else "Desconectada")
-                                for name, connected in vpn.values()] or [("Perfiles", "Sin VPN configuradas")],
-             [field("Perfil VPN", next(iter(vpn), ""), {k: v[0] for k, v in vpn.items()})] if vpn else [],
-             ([action("Conectar", "network-up"), action("Desconectar", "network-down"),
-               action("Editar perfil VPN", "network-edit")] if vpn else []) + editor),
-        card("Proxy para aplicaciones de la sesión", [("Aplicación", "En el próximo inicio, en aplicaciones compatibles")],
-             [field("URL HTTP / HTTPS", proxy.get("http_proxy", "")), field("Excluir hosts", proxy.get("no_proxy", ""))],
-             [action("Guardar proxy", "proxy"), action("Quitar proxy", "proxy-clear")]),
+                      action("Buscar redes", "wifi-scan"), action("Conectarse a una red", "wifi-editor")]),
+        card("VPN", [(name, "Conectada" if connected else "Desconectada")
+                     for name, connected in vpn.values()] or [("Estado", "Sin VPN configuradas")],
+             [field("VPN", next(iter(vpn), ""), {k: v[0] for k, v in vpn.items()})] if vpn else [],
+             [action("Conectar", "network-up"), action("Desconectar", "network-down")] if vpn else []),
     ]
 
 
@@ -224,7 +243,7 @@ def applications():
     for kind, title, mime, categories in (
         ("browser", "Navegador", "x-scheme-handler/https", {"WebBrowser"}),
         ("files", "Gestor de archivos", "inode/directory", {"FileManager"}),
-        ("terminal", "Terminal (xdg-terminal-exec)", "application/x-terminal-emulator", {"TerminalEmulator"}),
+        ("terminal", "Terminal", "application/x-terminal-emulator", {"TerminalEmulator"}),
     ):
         choices = {key: item.get("name", key) for key, (_, item) in apps.items()
                    if set(item.get("categories", "").split(";")) & categories and
@@ -241,7 +260,7 @@ def applications():
                            [action("Guardar", "default-app", kind)] if choices else []))
     launchable = {key: item.get("name", key) for key, (_, item) in apps.items()
                   if item.get("exec") and item.get("nodisplay") != "true" and item.get("hidden") != "true"}
-    result.append(card("Añadir al inicio XDG", fields=[field("Aplicación", "", launchable)],
+    result.append(card("Aplicaciones al iniciar", fields=[field("Aplicación", "", launchable)],
                        actions=[action("Añadir aplicación", "autostart-add"),
                                 action("Abrir carpeta de inicio", "autostart-folder")]))
     entries = autostart_files()
@@ -489,7 +508,8 @@ def edit(name, args, values):
             raise ValueError("La aplicación ya no está instalada.")
         kind = args[0]
         if kind == "browser":
-            run("xdg-mime", "default", app, "x-scheme-handler/http", "x-scheme-handler/https", check=True)
+            for mime in ("x-scheme-handler/http", "x-scheme-handler/https"):
+                run("xdg-mime", "default", app, mime, check=True)
         elif kind == "files":
             run("xdg-mime", "default", app, "inode/directory", check=True)
         elif kind == "terminal":
@@ -543,6 +563,9 @@ def main():
     if sys.argv[1] == "monitor-rollback-worker":
         time.sleep(15)
         restore_display(sys.argv[2])
+        return
+    if sys.argv[1] == "files":
+        open_files()
         return
     if sys.argv[1] == "terminal":
         terminal(*sys.argv[2:])
