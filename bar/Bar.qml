@@ -470,6 +470,17 @@ Scope {
                                 property int wsWf: 46
                                 property int wsGap: 6
 
+                                function scrollWorkspace(delta) {
+                                    if (!delta) return
+                                    const workspaces = wsRep.model
+                                    const current = Hyprland.focusedWorkspace?.id
+                                    const index = workspaces.indexOf(current)
+                                    if (index < 0) return
+                                    const next = index + (delta > 0 ? -1 : 1)
+                                    if (next >= 0 && next < workspaces.length)
+                                        Hyprland.dispatch('hl.dsp.focus({ workspace = ' + workspaces[next] + ' })')
+                                }
+
                                 property int dropIndex: -1
                                 property real dropCX: {
                                     if (dropIndex < 0) return -60
@@ -505,10 +516,7 @@ Scope {
                                 MouseArea {
                                     anchors.fill: parent
                                     acceptedButtons: Qt.NoButton
-                                    onWheel: (wheel) => {
-                                        if (wheel.angleDelta.y > 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e-1" })')
-                                        else if (wheel.angleDelta.y < 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e+1" })')
-                                    }
+                                    onWheel: (wheel) => wsPill.scrollWorkspace(wheel.angleDelta.y)
                                 }
 
                                 RowLayout {
@@ -585,10 +593,7 @@ Scope {
                                                 anchors.fill: parent
                                                 intensity: 0.85
                                                 onClicked: Hyprland.dispatch('hl.dsp.focus({ workspace = ' + wsSlot.wsId + ' })')
-                                                onWheel: (wheel) => {
-                                                    if (wheel.angleDelta.y > 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e-1" })')
-                                                    else if (wheel.angleDelta.y < 0) Hyprland.dispatch('hl.dsp.focus({ workspace = "e+1" })')
-                                                }
+                                                onWheel: (wheel) => wsPill.scrollWorkspace(wheel.angleDelta.y)
                                             }
 
                                             onFocusedChanged: {
