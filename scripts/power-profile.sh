@@ -27,10 +27,13 @@ set_ppd() {
 }
 
 get_bool() {
-    # getoption imprime "bool: true" / "bool: false".
     local value
-    value=$(hyprctl getoption "$1" 2>/dev/null | awk -F': ' '/^bool:/ { print $2; exit }')
-    [ "$value" = "true" ] && echo true || echo false
+    value=$(hyprctl getoption "$1" 2>/dev/null | awk -F': *' '/^(bool|int):/ { print $2; exit }')
+    case "$value" in
+        true|1) echo true ;;
+        false|0) echo false ;;
+        *) echo true ;;
+    esac
 }
 
 # Una línea por monitor:
@@ -150,6 +153,12 @@ restore_state() {
 }
 
 case "$PROFILE" in
+    restore-desktop)
+        if [ -f "$STATE" ]; then
+            restore_state
+            eval_lua 'hl.config({ animations = { enabled = true }, decoration = { blur = { enabled = true }, shadow = { enabled = true } } })'
+        fi
+        ;;
     power-saver)
         save_state
         set_ppd power-saver

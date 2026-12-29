@@ -649,19 +649,32 @@ Singleton {
             "bash", "-c",
             "if command -v powerprofilesctl >/dev/null 2>&1; then " +
             "  printf '1\\n'; powerprofilesctl get 2>/dev/null || printf 'balanced\\n'; " +
-            "else printf '0\\nbalanced\\n'; fi"
+            "else printf '0\\nbalanced\\n'; fi; " +
+            "for supply in /sys/class/power_supply/*; do " +
+            "  [ \"$(cat \"$supply/type\" 2>/dev/null)\" = Battery ] && { printf 'battery\\n'; exit; }; " +
+            "done; printf 'desktop\\n'"
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const lines = this.text.trim().split("\n")
                 root.powerProfileAvailable = (lines[0] || "0").trim() === "1"
                 const profile = (lines[1] || "balanced").trim()
-                if (profile === "power-saver" || profile === "balanced" || profile === "performance")
+                const desktop = (lines[2] || "").trim() === "desktop"
+                if (desktop)
+                    root.powerProfile = "balanced"
+                else if (profile === "power-saver" || profile === "balanced" || profile === "performance")
                     root.powerProfile = profile
                 // Al arrancar, sincroniza Hyprland con el perfil que ya tenía
                 // power-profiles-daemon (por ejemplo, si quedó en ahorro).
-                if (!root._powerProfileSynced)
-                    root.applyPowerProfile(root.powerProfile)
+                if (!root._powerProfileSynced) {
+                    if (desktop) {
+                        root._powerProfileSynced = true
+                        const script = Quickshell.shellPath("scripts/power-profile.sh")
+                        root.execCmd('bash "' + script + '" restore-desktop')
+                    } else {
+                        root.applyPowerProfile(root.powerProfile)
+                    }
+                }
             }
         }
     }
