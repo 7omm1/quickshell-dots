@@ -9,6 +9,9 @@ import "../services"
 
 Item {
     id: root
+    required property Item backgroundItem
+    readonly property bool artworkReady: artImg.status === Image.Ready || karaokeArt.status === Image.Ready
+    readonly property bool hasAurora: artworkReady && aurora.gradients.length > 0
 
     // --- ESTADO DEL REPRODUCTOR (MPRIS nativo) ---
     readonly property var player: {
@@ -1516,32 +1519,52 @@ Item {
         width: transitionLayer.interpolate(normalCover.width, karaokeCover.width)
         height: width
 
+        Item {
+            id: haloLayer
+            // Stay below the sidebar blur threshold so bright spots have no hard contour.
+            opacity: 0.76
+            parent: root.backgroundItem
+            anchors.fill: parent
+            z: -1
+            visible: root.artworkReady
+            layer.enabled: true
+            layer.effect: OpacityMask {
+                maskSource: Rectangle {
+                    width: haloLayer.width
+                    height: haloLayer.height
+                    radius: Theme.radiusLg
+                }
+            }
+        }
+
         Canvas {
             id: aurora
-            x: -26 * scale
-            y: -26 * scale
-            width: 332
-            height: 332
-            scale: parent.width / 280
+            parent: haloLayer
+            // Only the diffuse light needs a small texture. Keep the mask at display resolution.
+            readonly property int reduction: 6
+            readonly property bool active: visible && root.Window.window?.visible === true
+            width: Math.ceil(parent.width / reduction)
+            height: Math.ceil(parent.height / reduction)
             transformOrigin: Item.TopLeft
-            visible: artImg.status === Image.Ready
-            property var colors: []
+            scale: reduction
+            smooth: true
+            layer.enabled: true
+            layer.smooth: true
+            layer.effect: FastBlur { radius: 56 / aurora.reduction }
+            onWidthChanged: requestPaint()
+            onHeightChanged: requestPaint()
+            onVisibleChanged: if (visible) requestPaint()
+            property var gradients: []
             property real phase: 0
             property real level: 0
-            property real driftX: 0
-            property real driftY: 0
 
             Behavior on level { NumberAnimation { duration: 120 } }
-            Behavior on driftX { NumberAnimation { duration: 600; easing.type: Easing.InOutSine } }
-            Behavior on driftY { NumberAnimation { duration: 600; easing.type: Easing.InOutSine } }
             onLevelChanged: requestPaint()
-            onDriftXChanged: requestPaint()
-            onDriftYChanged: requestPaint()
 
             Process {
                 id: audioMonitor
                 command: ["python3", Quickshell.shellDir + "/scripts/aurora-audio.py"]
-                running: root.visible && root.isPlaying && root.artSource !== ""
+                running: aurora.active && root.isPlaying && root.artSource !== ""
                 stdout: SplitParser {
                     onRead: (line) => {
                         const value = Number(line)
@@ -1552,19 +1575,11 @@ Item {
                 onExited: aurora.level = 0
             }
 
-            Timer {
-                interval: 600
-                repeat: true
-                running: audioMonitor.running
-                onTriggered: {
-                    aurora.driftX = Math.random() * 2 - 1
-                    aurora.driftY = Math.random() * 2 - 1
-                }
-            }
             property string loadedSource: ""
 
             function updateSource() {
-                colors = []
+                gradients = []
+                if (loadedSource !== "") unloadImage(loadedSource)
                 loadedSource = root.artSource
                 if (loadedSource !== "") loadImage(loadedSource)
                 requestPaint()
@@ -1580,7 +1595,7 @@ Item {
             onPaint: {
                 const ctx = getContext("2d")
                 ctx.reset()
-                if (colors.length === 0 && loadedSource !== "" && isImageLoaded(loadedSource)) {
+                if (gradients.length === 0 && loadedSource !== "" && isImageLoaded(loadedSource)) {
                     ctx.drawImage(loadedSource, 0, 0, 24, 24)
                     const pixels = ctx.getImageData(0, 0, 24, 24).data
                     const palette = []
@@ -1591,60 +1606,54 @@ Item {
                             const x = side === 0 ? p : side === 1 ? 23 : side === 2 ? 23 - p : 0
                             const y = side === 0 ? 0 : side === 1 ? p : side === 2 ? 23 : 23 - p
                             const i = (y * 24 + x) * 4
-                            palette.push({ r: pixels[i], g: pixels[i + 1], b: pixels[i + 2] })
+                            // Cache unit gradients per cover. Only transforms and opacity change per frame.
+                            const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
+                            for (let j = 0; j <= 10; j++) {
+                                const t = j / 10
+                                const alpha = Math.exp(-5 * t * t) * (1 - t * t)
+                                glow.addColorStop(t, Qt.rgba(pixels[i] / 255, pixels[i + 1] / 255,
+                                    pixels[i + 2] / 255, alpha))
+                            }
+                            palette.push(glow)
                         }
                     }
-                    colors = palette
+                    gradients = palette
                 }
-                ctx.clearRect(0, 0, width, height)
-                if (colors.length === 0) return
-                for (let i = 0; i < colors.length; i++) {
-                    const c = colors[i]
-                    // Let each light drift locally along its side of the cover.
-                    const side = Math.floor(i / 8)
-                    const offset = Math.max(0, Math.min(1,
-                        (i % 8) / 7 + (0.045 + level * 0.22) * Math.sin(phase * (1.3 + (i % 4) * 0.24) + i * 1.7)))
-                    const left = 26
-                    const top = 26
-                    const span = 280
-                    const x = (side === 0 ? left + offset * span
-                        : side === 1 ? left + span
-                        : side === 2 ? left + span - offset * span : left) + driftX * level * (24 + (i % 4) * 10)
-                    const y = (side === 0 ? top
-                        : side === 1 ? top + offset * span
-                        : side === 2 ? top + span : top + span - offset * span) + driftY * level * (24 + (i % 5) * 8)
-                    const radius = 65 + level * 45 + 25 * (0.5 + 0.5 * Math.sin(phase * (0.5 + (i % 3) * 0.13) + i))
-                    const gradient = ctx.createRadialGradient(x, y, 0, x, y, radius)
-                    const intensity = 0.25 + level * 0.2 + 0.5 * (0.5 + 0.5 * Math.sin(phase * (0.8 + (i % 5) * 0.13) + i * 2.1))
-                    gradient.addColorStop(0, "rgba(" + c.r + "," + c.g + "," + c.b + "," + intensity + ")")
-                    gradient.addColorStop(1, "rgba(" + c.r + "," + c.g + "," + c.b + ",0)")
-                    ctx.fillStyle = gradient
-                    ctx.fillRect(x - radius, y - radius, radius * 2, radius * 2)
+                ctx.clearRect(0, 0, canvasSize.width, canvasSize.height)
+                if (!gradients.length || width <= 0 || height <= 0) return
+                const left = root.x + coverGlow.x
+                const top = root.y + coverGlow.y
+                const span = coverGlow.width
+                if (span <= 0) return
+
+                // Adjacent samples travel together so the motion survives the blur.
+                const compact = transitionLayer.progress
+                const reach = 210 + 85 * compact + 55 * level
+                for (let i = 0; i < gradients.length; i++) {
+                    const angle = i * Math.PI / 16
+                    const wave = Math.sin(phase - 2 * angle)
+                    const swell = Math.cos(phase * 1.5 + 3 * angle)
+                    const position = (i + 32 + 2.6 * wave + 1.1 * swell) / 8
+                    const side = Math.floor(position) % 4
+                    const offset = position % 1
+                    const x = left + span * (side === 0 ? offset : side === 1 ? 1 : side === 2 ? 1 - offset : 0)
+                    const y = top + span * (side === 0 ? 0 : side === 1 ? offset : side === 2 ? 1 : 1 - offset)
+                    // A small karaoke cover still casts light across the lyrics.
+                    const radius = reach * (1 + 0.35 * wave + 0.2 * swell)
+                    const intensity = (0.31 + 0.14 * level + 0.19 * wave + 0.08 * swell)
+                        * (1 - 0.55 * compact)
+                    const r = radius / reduction
+                    ctx.setTransform(r, 0, 0, r, x / reduction, y / reduction)
+                    ctx.globalAlpha = intensity
+                    ctx.fillStyle = gradients[i]
+                    ctx.fillRect(-1, -1, 2, 2)
                 }
-                // Fade the outer edges so the light has no rectangular cutoff.
-                ctx.globalCompositeOperation = "destination-out"
-                for (let edge = 0; edge < 4; edge++) {
-                    const horizontal = edge < 2
-                    const start = edge === 0 || edge === 2 ? 0 : (horizontal ? width : height)
-                    const end = start + (edge === 0 || edge === 2 ? 26 : -26)
-                    const fade = horizontal
-                        ? ctx.createLinearGradient(start, 0, end, 0)
-                        : ctx.createLinearGradient(0, start, 0, end)
-                    fade.addColorStop(0, "rgba(0,0,0,1)")
-                    fade.addColorStop(1, "rgba(0,0,0,0)")
-                    ctx.fillStyle = fade
-                    if (horizontal)
-                        ctx.fillRect(Math.min(start, end), 0, 26, height)
-                    else
-                        ctx.fillRect(0, Math.min(start, end), width, 26)
-                }
-                ctx.globalCompositeOperation = "source-over"
             }
             NumberAnimation on phase {
-                running: aurora.visible && root.visible
+                running: aurora.active
                 from: 0
-                to: Math.PI * 200
-                duration: 360000
+                to: Math.PI * 4
+                duration: 6200
                 loops: Animation.Infinite
             }
         }

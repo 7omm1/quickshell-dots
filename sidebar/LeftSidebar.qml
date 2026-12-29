@@ -357,7 +357,7 @@ Scope {
                             width: col.width
                             height: col.implicitHeight
                             radius: Theme.radiusLg
-                            color: Theme.bgCard
+                            color: panel.activeTab === 0 && mp.hasAurora ? "transparent" : Theme.bgCard
                             border.color: Theme.borderCard
                             border.width: 1
                         }
@@ -714,6 +714,7 @@ Scope {
 
                             // ── Pestaña Música: reproductor ──
                             Rectangle {
+                                id: musicCard
                                 visible: panel.activeTab === 0
                                 opacity: tabFade.blend
                                 enabled: panel.requestedTab === panel.activeTab
@@ -728,6 +729,7 @@ Scope {
 
                                 MediaPlayerFull {
                                     id: mp
+                                    backgroundItem: musicCard
                                     anchors { top: parent.top; topMargin: 30; left: parent.left; right: parent.right; margins: 14 }
                                 }
                             }
