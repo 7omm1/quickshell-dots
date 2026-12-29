@@ -158,7 +158,10 @@ Scope {
             implicitHeight: panelWin.modelData.height - Theme.barH - 20
 
             DropReveal { target: panel; open: root.isOpen; openMs: 320; closeMs: 220 }
-            Component.onDestruction: UIState.setSidebarHovered("right", panelWin, false, false)
+            Component.onDestruction: {
+                UIState.setSidebarHovered("right", panelWin, false, false)
+                UIState.setRightSidebarGeometry(modelData.name, null)
+            }
 
             // Cerrar con ESC.
             Shortcut {
@@ -181,21 +184,36 @@ Scope {
                 readonly property real cr: 22
                 readonly property real rightGap: 10
                 readonly property real baseW: 350
-                readonly property real fullH: Math.min(panelWin.modelData.height - panelWin.margins.top - 10 - panel.cr, scroll.contentHeight + 4)
+                property real fullH: Math.min(panelWin.modelData.height - panelWin.margins.top - 10 - panel.cr, scroll.contentHeight + 4)
+                Behavior on fullH { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
 
                 property real progress: 0
+
+                function updateGeometry() {
+                    UIState.setRightSidebarGeometry(panelWin.modelData.name, progress > 0 ? {
+                        left: panelWin.modelData.width - panelWin.margins.right - width,
+                        bottom: panelWin.margins.top + height,
+                        corner: Math.min(cr * progress, width / 2, height / 2)
+                    } : null)
+                }
+                onWidthChanged: updateGeometry()
+                onHeightChanged: updateGeometry()
+                onProgressChanged: {
+                    updateGeometry()
+                    if (!root.isOpen && progress <= 0.001) {
+                        UIState.recordDialog = false
+                        UIState.captureDialog = false
+                        UIState.toolDialog = ""
+                        root.sessionOpen = false
+                    }
+                }
+                Component.onCompleted: updateGeometry()
 
                 Connections {
                     target: root
                     function onIsOpenChanged() {
                         if (root.isOpen) {
                             Qt.callLater(function() { panel.forceActiveFocus() })
-                        } else {
-                            // Los desplegables viven dentro del panel: al ocultarse se cierran
-                            UIState.recordDialog = false
-                            UIState.captureDialog = false
-                            UIState.toolDialog = ""
-                            root.sessionOpen = false
                         }
                     }
                 }
@@ -208,13 +226,6 @@ Scope {
                     enabled: root.isOpen
                     blocking: false
                     onHoveredChanged: UIState.setSidebarHovered("right", panelWin, hovered, false)
-                }
-                SidebarBackground {
-                    x: -r
-                    panelWidth: panel.width
-                    panelHeight: panel.height
-                    cornerRadius: panel.cr * panel.progress
-                    mirrored: true
                 }
 
                 Item {
@@ -353,7 +364,7 @@ Scope {
                                     }
 
                                     // Módulo de la fila 1 (debajo de Impresoras/Accesibilidad)
-                                    Rectangle {
+                                    SidebarReveal {
                                         id: topToolBox
                                         Layout.fillWidth: true
                                         Layout.minimumHeight: 0
@@ -362,10 +373,9 @@ Scope {
                                         clip: true
 
                                         // La altura sigue el contenido cargado, incluso si cambia después de abrir.
-                                        property bool open: toolsGroup.topOpen
+                                        open: toolsGroup.topOpen
                                         property real innerH: topToolLoader.item
                                             ? topToolLoader.item.implicitHeight + 20 : 0
-                                        property real progress: 0
                                         readonly property real slotH: innerH * progress
                                         Behavior on innerH { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                                         onSlotHChanged: if (open) scroll.reveal(this)
@@ -378,14 +388,6 @@ Scope {
                                             : (toolFade.current === "accessibility"
                                                 ? "AccessibilityPanel.qml" : "")
                                         onWantedSourceChanged: if (wantedSource !== "") liveSource = wantedSource
-
-                                        DropReveal { target: topToolBox; open: topToolBox.open }
-                                        opacity: progress
-
-                                        radius: Theme.radiusMd
-                                        color: Theme.bgInput
-                                        border.width: 1
-                                        border.color: Theme.borderCard
 
                                         Loader {
                                             id: topToolLoader
@@ -428,7 +430,7 @@ Scope {
                                     }
 
                                     // Módulo de proyección o ajustes de transmisión
-                                    Rectangle {
+                                    SidebarReveal {
                                         id: bottomToolBox
                                         Layout.fillWidth: true
                                         Layout.minimumHeight: 0
@@ -436,10 +438,9 @@ Scope {
                                         visible: open || slotH > 0.5
                                         clip: true
 
-                                        property bool open: toolsGroup.bottomOpen
+                                        open: toolsGroup.bottomOpen
                                         property real innerH: bottomToolLoader.item
                                             ? bottomToolLoader.item.implicitHeight + 20 : 0
-                                        property real progress: 0
                                         readonly property real slotH: innerH * progress
                                         Behavior on innerH { NumberAnimation { duration: 260; easing.type: Easing.OutCubic } }
                                         onSlotHChanged: if (open) scroll.reveal(this)
@@ -452,14 +453,6 @@ Scope {
                                                     bottomToolBox.showCastPanel = toolFade.current === "cast"
                                             }
                                         }
-
-                                        DropReveal { target: bottomToolBox; open: bottomToolBox.open }
-                                        opacity: progress
-
-                                        radius: Theme.radiusMd
-                                        color: Theme.bgInput
-                                        border.width: 1
-                                        border.color: Theme.borderCard
 
                                         Loader {
                                             id: bottomToolLoader
@@ -507,20 +500,13 @@ Scope {
                                     }
 
                                     // Opciones de captura
-                                    Rectangle {
+                                    SidebarReveal {
                                         Layout.fillWidth: true
-                                        property real progress: 0
-                                        visible: UIState.captureDialog || progress > 0.001
+                                        open: UIState.captureDialog
                                         clip: true
                                         Layout.minimumHeight: 0
                                         Layout.preferredHeight: (capBody.implicitHeight + 20) * progress
-                                        opacity: progress
                                         onProgressChanged: if (UIState.captureDialog) scroll.reveal(this)
-                                        DropReveal { target: parent; open: UIState.captureDialog }
-                                        radius: Theme.radiusMd
-                                        color: Theme.bgInput
-                                        border.width: 1
-                                        border.color: Theme.borderCard
 
                                         ColumnLayout {
                                             id: capBody
@@ -561,21 +547,14 @@ Scope {
                                     }
 
                                     // Opciones de grabación
-                                    Rectangle {
+                                    SidebarReveal {
                                         id: recordPanel
                                         Layout.fillWidth: true
-                                        property real progress: 0
-                                        visible: UIState.recordDialog || progress > 0.001
+                                        open: UIState.recordDialog
                                         clip: true
                                         Layout.minimumHeight: 0
                                         Layout.preferredHeight: (recBody.implicitHeight + 20) * progress
-                                        opacity: progress
                                         onProgressChanged: if (UIState.recordDialog) scroll.reveal(this)
-                                        DropReveal { target: parent; open: UIState.recordDialog }
-                                        radius: Theme.radiusMd
-                                        color: Theme.bgInput
-                                        border.width: 1
-                                        border.color: Theme.borderCard
 
                                         ColumnLayout {
                                             id: recBody
@@ -632,20 +611,13 @@ Scope {
                                         onAct: root.sessionOpen = !root.sessionOpen
                                     }
 
-                                    Rectangle {
+                                    SidebarReveal {
                                         Layout.fillWidth: true
-                                        property real progress: 0
-                                        visible: root.sessionOpen || progress > 0.001
+                                        open: root.sessionOpen
                                         clip: true
                                         Layout.minimumHeight: 0
                                         Layout.preferredHeight: (sessionBody.implicitHeight + 20) * progress
-                                        opacity: progress
                                         onProgressChanged: if (root.sessionOpen) scroll.reveal(this)
-                                        DropReveal { target: parent; open: root.sessionOpen }
-                                        radius: Theme.radiusMd
-                                        color: Theme.bgInput
-                                        border.width: 1
-                                        border.color: Theme.borderCard
 
                                         ColumnLayout {
                                             id: sessionBody

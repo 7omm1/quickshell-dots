@@ -23,8 +23,13 @@ Scope {
             readonly property real alertCorner: alertGeometry ? alertGeometry.corner : 0
             readonly property real alertTop: alertGeometry ? alertGeometry.top : height - edge - corner
             readonly property real alertLeft: alertGeometry ? alertGeometry.left : width - edge
+            readonly property var sidebarGeometry: UIState.rightSidebarGeometry[modelData.name] || null
+            readonly property bool sidebarOsdOverlap: sidebarGeometry && rawOsdGeometry && sidebarGeometry.bottom + sidebarGeometry.corner >= rawOsdGeometry.top - rawOsdGeometry.corner
+            readonly property real sidebarLeft: sidebarGeometry ? (sidebarOsdOverlap ? Math.min(sidebarGeometry.left, rawOsdGeometry.left) : sidebarGeometry.left) : width - edge
+            readonly property real sidebarBottom: sidebarGeometry ? (sidebarOsdOverlap ? Math.max(sidebarGeometry.bottom, rawOsdGeometry.bottom) : sidebarGeometry.bottom) : barHeight + corner
+            readonly property real sidebarCorner: sidebarGeometry ? sidebarGeometry.corner : corner
             readonly property var rawOsdGeometry: UIState.osdGeometry[modelData.name] || null
-            readonly property var osdGeometry: rawOsdGeometry && rawOsdGeometry.left < width - edge ? rawOsdGeometry : null
+            readonly property var osdGeometry: rawOsdGeometry && !sidebarOsdOverlap && rawOsdGeometry.left < width - edge ? rawOsdGeometry : null
             readonly property bool rightPanelsOverlap: osdGeometry && alertGeometry && osdGeometry.bottom + osdGeometry.corner >= alertGeometry.top - alertGeometry.corner
             readonly property real rightTop: osdGeometry ? osdGeometry.top : alertTop
             readonly property real rightBottom: osdGeometry ? osdGeometry.bottom : rightTop
@@ -38,7 +43,7 @@ Scope {
             readonly property var monitor: Hyprland.monitorFor(modelData)
 
             screen: modelData
-            visible: osdGeometry || leftPanelGeometry || !(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
+            visible: sidebarGeometry || osdGeometry || leftPanelGeometry || !(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
             color: "transparent"
             anchors.top: true
             anchors.bottom: true
@@ -68,8 +73,12 @@ Scope {
                     PathLine { x: 0; y: frame.barHeight }
 
                     PathMove { x: frame.leftEdge + frame.corner; y: frame.barHeight }
-                    PathLine { x: frame.width - frame.edge - frame.corner; y: frame.barHeight }
-                    PathArc { x: frame.width - frame.edge; y: frame.barHeight + frame.corner; radiusX: frame.corner; radiusY: frame.corner }
+                    PathLine { x: frame.sidebarLeft - frame.sidebarCorner; y: frame.barHeight }
+                    PathArc { x: frame.sidebarLeft; y: frame.barHeight + frame.sidebarCorner; radiusX: frame.sidebarCorner; radiusY: frame.sidebarCorner; direction: frame.sidebarGeometry ? PathArc.Counterclockwise : PathArc.Clockwise }
+                    PathLine { x: frame.sidebarLeft; y: frame.sidebarBottom - frame.sidebarCorner }
+                    PathArc { x: frame.sidebarGeometry ? frame.sidebarLeft + frame.sidebarCorner : frame.width - frame.edge; y: frame.sidebarBottom; radiusX: frame.sidebarGeometry ? frame.sidebarCorner : 0; radiusY: frame.sidebarGeometry ? frame.sidebarCorner : 0; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.width - frame.edge - (frame.sidebarGeometry ? frame.sidebarCorner : 0); y: frame.sidebarBottom }
+                    PathArc { x: frame.width - frame.edge; y: frame.sidebarBottom + (frame.sidebarGeometry ? frame.sidebarCorner : 0); radiusX: frame.sidebarGeometry ? frame.sidebarCorner : 0; radiusY: frame.sidebarGeometry ? frame.sidebarCorner : 0; direction: PathArc.Clockwise }
                     PathLine { x: frame.width - frame.edge; y: frame.rightTop - frame.rightCorner }
                     PathArc { x: frame.width - frame.edge - frame.rightCorner; y: frame.rightTop; radiusX: frame.rightCorner; radiusY: frame.rightCorner; direction: PathArc.Clockwise }
                     PathLine { x: frame.rightLeft + frame.rightCorner; y: frame.rightTop }

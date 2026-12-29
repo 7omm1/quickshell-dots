@@ -20,6 +20,7 @@ Singleton {
     property var alertPanelGeometry: ({})
     property var osdGeometry: ({})
     property var leftPanelGeometry: ({})
+    property var rightSidebarGeometry: ({})
     property int leftSelectedTab: 1
     readonly property var leftEdgeTabs: [
         { icon: "󰍛", label: "Sistema", height: systemTabMetrics.advanceWidth + 14 },
@@ -44,6 +45,13 @@ Singleton {
         if (geometry) updated[name] = geometry
         else delete updated[name]
         leftPanelGeometry = updated
+    }
+
+    function setRightSidebarGeometry(name, geometry) {
+        const updated = Object.assign({}, rightSidebarGeometry)
+        if (geometry) updated[name] = geometry
+        else delete updated[name]
+        rightSidebarGeometry = updated
     }
 
     function setOsdGeometry(name, geometry) {
