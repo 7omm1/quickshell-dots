@@ -16,7 +16,7 @@ Scope {
             WlrLayershell.layer: WlrLayer.Overlay
             exclusionMode: ExclusionMode.Ignore
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-            anchors.left: true
+            anchors.right: true
             anchors.top: true
             margins.top: (modelData.height - implicitHeight) / 2
             implicitWidth: 82
@@ -34,7 +34,7 @@ Scope {
                 id: osdPanel
                 property real progress: 0
                 readonly property real corner: Math.min(18 * progress, width / 2, height / 2)
-                x: 10
+                x: parent.width - 10 - width
                 width: 72 * progress
                 height: 230
                 clip: true
@@ -43,7 +43,7 @@ Scope {
                     UIState.setOsdGeometry(modelData.name, progress > 0 ? {
                         top: (modelData.height - height) / 2,
                         bottom: (modelData.height + height) / 2,
-                        right: x + width,
+                        left: modelData.width - 10 - width,
                         corner: corner
                     } : null)
                 }
@@ -54,7 +54,7 @@ Scope {
                 DropReveal { target: osdPanel; open: System.osdVisible }
 
                 Column {
-                    x: 4
+                    x: parent.width - 68
                     width: 64
                     anchors.verticalCenter: parent.verticalCenter
                     opacity: Math.max(0, (osdPanel.progress - 0.3) / 0.7)

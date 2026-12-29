@@ -23,14 +23,17 @@ Scope {
             readonly property real alertTop: alertGeometry ? alertGeometry.top : height - edge - corner
             readonly property real alertLeft: alertGeometry ? alertGeometry.left : width - edge
             readonly property var rawOsdGeometry: UIState.osdGeometry[modelData.name] || null
-            readonly property var osdGeometry: rawOsdGeometry && rawOsdGeometry.right > leftEdge ? rawOsdGeometry : null
+            readonly property var osdGeometry: rawOsdGeometry && rawOsdGeometry.left < width - edge ? rawOsdGeometry : null
+            readonly property bool rightPanelsOverlap: osdGeometry && alertGeometry && osdGeometry.bottom + osdGeometry.corner >= alertGeometry.top - alertGeometry.corner
+            readonly property real rightTop: osdGeometry ? osdGeometry.top : alertTop
+            readonly property real rightBottom: osdGeometry ? osdGeometry.bottom : rightTop
+            readonly property real rightLeft: osdGeometry ? (rightPanelsOverlap ? Math.min(osdGeometry.left, alertLeft) : osdGeometry.left) : width - edge
+            readonly property real rightCorner: osdGeometry ? osdGeometry.corner : 0
             readonly property var leftPanelGeometry: UIState.leftPanelGeometry[modelData.name] || null
-            readonly property real osdTop: leftPanelGeometry && osdGeometry ? Math.min(leftPanelGeometry.top, osdGeometry.top)
-                : leftPanelGeometry ? leftPanelGeometry.top : osdGeometry ? osdGeometry.top : height / 2
-            readonly property real osdBottom: leftPanelGeometry && osdGeometry ? Math.max(leftPanelGeometry.bottom, osdGeometry.bottom)
-                : leftPanelGeometry ? leftPanelGeometry.bottom : osdGeometry ? osdGeometry.bottom : height / 2
-            readonly property real osdRight: Math.max(leftPanelGeometry ? leftPanelGeometry.right : leftEdge, osdGeometry ? osdGeometry.right : leftEdge)
-            readonly property real osdCorner: Math.max(leftPanelGeometry ? leftPanelGeometry.corner : 0, osdGeometry ? osdGeometry.corner : 0)
+            readonly property real leftTop: leftPanelGeometry ? leftPanelGeometry.top : height / 2
+            readonly property real leftBottom: leftPanelGeometry ? leftPanelGeometry.bottom : height / 2
+            readonly property real leftRight: leftPanelGeometry ? leftPanelGeometry.right : leftEdge
+            readonly property real leftCorner: leftPanelGeometry ? leftPanelGeometry.corner : 0
             readonly property var monitor: Hyprland.monitorFor(modelData)
 
             screen: modelData
@@ -65,16 +68,24 @@ Scope {
                     PathMove { x: frame.leftEdge + frame.corner; y: frame.barHeight }
                     PathLine { x: frame.width - frame.edge - frame.corner; y: frame.barHeight }
                     PathArc { x: frame.width - frame.edge; y: frame.barHeight + frame.corner; radiusX: frame.corner; radiusY: frame.corner }
-                    PathLine { x: frame.width - frame.edge; y: frame.alertTop - frame.alertCorner }
+                    PathLine { x: frame.width - frame.edge; y: frame.rightTop - frame.rightCorner }
+                    PathArc { x: frame.width - frame.edge - frame.rightCorner; y: frame.rightTop; radiusX: frame.rightCorner; radiusY: frame.rightCorner; direction: PathArc.Clockwise }
+                    PathLine { x: frame.rightLeft + frame.rightCorner; y: frame.rightTop }
+                    PathArc { x: frame.rightLeft; y: frame.rightTop + frame.rightCorner; radiusX: frame.rightCorner; radiusY: frame.rightCorner; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.rightLeft; y: frame.rightPanelsOverlap ? frame.alertTop : frame.rightBottom - frame.rightCorner }
+                    PathArc { x: frame.rightPanelsOverlap ? frame.rightLeft : frame.rightLeft + frame.rightCorner; y: frame.rightPanelsOverlap ? frame.alertTop : frame.rightBottom; radiusX: frame.rightPanelsOverlap ? 0 : frame.rightCorner; radiusY: frame.rightPanelsOverlap ? 0 : frame.rightCorner; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.rightPanelsOverlap ? frame.alertLeft + frame.alertCorner : frame.width - frame.edge - frame.rightCorner; y: frame.rightPanelsOverlap ? frame.alertTop : frame.rightBottom }
+                    PathArc { x: frame.rightPanelsOverlap ? frame.alertLeft : frame.width - frame.edge; y: frame.rightPanelsOverlap ? frame.alertTop + frame.alertCorner : frame.rightBottom + frame.rightCorner; radiusX: frame.rightPanelsOverlap ? frame.alertCorner : frame.rightCorner; radiusY: frame.rightPanelsOverlap ? frame.alertCorner : frame.rightCorner; direction: frame.rightPanelsOverlap ? PathArc.Counterclockwise : PathArc.Clockwise }
+                    PathLine { x: frame.rightPanelsOverlap ? frame.alertLeft : frame.width - frame.edge; y: frame.rightPanelsOverlap ? frame.alertTop + frame.alertCorner : frame.alertTop - frame.alertCorner }
                     PathArc {
-                        x: frame.width - frame.edge - frame.alertCorner; y: frame.alertTop
-                        radiusX: frame.alertCorner; radiusY: frame.alertCorner
+                        x: frame.rightPanelsOverlap ? frame.alertLeft : frame.width - frame.edge - frame.alertCorner; y: frame.rightPanelsOverlap ? frame.alertTop + frame.alertCorner : frame.alertTop
+                        radiusX: frame.rightPanelsOverlap ? 0 : frame.alertCorner; radiusY: frame.rightPanelsOverlap ? 0 : frame.alertCorner
                         direction: PathArc.Clockwise
                     }
-                    PathLine { x: frame.alertLeft + frame.alertCorner; y: frame.alertTop }
+                    PathLine { x: frame.rightPanelsOverlap ? frame.alertLeft : frame.alertLeft + frame.alertCorner; y: frame.rightPanelsOverlap ? frame.alertTop + frame.alertCorner : frame.alertTop }
                     PathArc {
                         x: frame.alertLeft; y: frame.alertTop + frame.alertCorner
-                        radiusX: frame.alertCorner; radiusY: frame.alertCorner
+                        radiusX: frame.rightPanelsOverlap ? 0 : frame.alertCorner; radiusY: frame.rightPanelsOverlap ? 0 : frame.alertCorner
                         direction: PathArc.Counterclockwise
                     }
                     PathLine { x: frame.alertLeft; y: frame.height - frame.edge - (frame.alertGeometry ? frame.alertCorner : frame.corner) }
@@ -87,14 +98,14 @@ Scope {
                     }
                     PathLine { x: frame.leftEdge + frame.corner; y: frame.height - frame.edge }
                     PathArc { x: frame.leftEdge; y: frame.height - frame.edge - frame.corner; radiusX: frame.corner; radiusY: frame.corner }
-                    PathLine { x: frame.leftEdge; y: frame.osdBottom + frame.osdCorner }
-                    PathArc { x: frame.leftEdge + frame.osdCorner; y: frame.osdBottom; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Clockwise }
-                    PathLine { x: frame.osdRight - frame.osdCorner; y: frame.osdBottom }
-                    PathArc { x: frame.osdRight; y: frame.osdBottom - frame.osdCorner; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Counterclockwise }
-                    PathLine { x: frame.osdRight; y: frame.osdTop + frame.osdCorner }
-                    PathArc { x: frame.osdRight - frame.osdCorner; y: frame.osdTop; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Counterclockwise }
-                    PathLine { x: frame.leftEdge + frame.osdCorner; y: frame.osdTop }
-                    PathArc { x: frame.leftEdge; y: frame.osdTop - frame.osdCorner; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Clockwise }
+                    PathLine { x: frame.leftEdge; y: frame.leftBottom + frame.leftCorner }
+                    PathArc { x: frame.leftEdge + frame.leftCorner; y: frame.leftBottom; radiusX: frame.leftCorner; radiusY: frame.leftCorner; direction: PathArc.Clockwise }
+                    PathLine { x: frame.leftRight - frame.leftCorner; y: frame.leftBottom }
+                    PathArc { x: frame.leftRight; y: frame.leftBottom - frame.leftCorner; radiusX: frame.leftCorner; radiusY: frame.leftCorner; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.leftRight; y: frame.leftTop + frame.leftCorner }
+                    PathArc { x: frame.leftRight - frame.leftCorner; y: frame.leftTop; radiusX: frame.leftCorner; radiusY: frame.leftCorner; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.leftEdge + frame.leftCorner; y: frame.leftTop }
+                    PathArc { x: frame.leftEdge; y: frame.leftTop - frame.leftCorner; radiusX: frame.leftCorner; radiusY: frame.leftCorner; direction: PathArc.Clockwise }
                     PathLine { x: frame.leftEdge; y: frame.barHeight + frame.corner }
                     PathArc { x: frame.leftEdge + frame.corner; y: frame.barHeight; radiusX: frame.corner; radiusY: frame.corner }
                 }
