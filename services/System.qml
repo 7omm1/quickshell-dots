@@ -116,6 +116,7 @@ Singleton {
 
     // Estado Wi-Fi y Bluetooth
     property bool   wifiEnabled: true
+    property bool   wifiAvailable: true
     property string wifiStatus:  ""
     property var    wifiList:    []
     property var    savedWifi:   ({})
@@ -686,6 +687,7 @@ Singleton {
             "bash", "-c",
             "RAD=$(nmcli radio wifi 2>/dev/null | grep -q 'enabled' && echo 1 || echo 0); " +
             "echo \"RAD:$RAD\"; " +
+            "nmcli -t -f TYPE device status 2>/dev/null | grep -qx wifi && echo DEV:1 || echo DEV:0; " +
             "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan auto 2>/dev/null | sort -r | head -n 20"
         ]
         stdout: StdioCollector {
@@ -698,6 +700,10 @@ Singleton {
                     if (!l) continue
                     if (l.startsWith("RAD:")) {
                         root.wifiEnabled = l.substring(4).trim() === "1"
+                        continue
+                    }
+                    if (l.startsWith("DEV:")) {
+                        root.wifiAvailable = l.substring(4).trim() === "1"
                         continue
                     }
                     const parts = l.split(":")

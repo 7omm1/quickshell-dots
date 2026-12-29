@@ -57,7 +57,7 @@ ColumnLayout {
             spacing: 1
 
             Text {
-                text: "Wi-Fi"
+                text: System.netType === "ethernet" ? "Ethernet" : "Wi-Fi"
                 color: Theme.fg
                 font.family: Theme.font
                 font.pixelSize: 14
@@ -78,6 +78,7 @@ ColumnLayout {
             property real jellyX: 1
             property real jellyY: 1
             id: wifiToggle
+            visible: System.wifiAvailable
             width: 42; height: 22; radius: 11
             color: System.wifiEnabled ? Theme.foam : Theme.bgInput
             border.color: System.wifiEnabled ? Theme.foam : Theme.borderFocus
@@ -108,7 +109,7 @@ ColumnLayout {
 
     // ── Lista de redes ────────────────────────────────
     RowLayout {
-        visible: panel.pwdSsid === ""
+        visible: System.wifiAvailable && panel.pwdSsid === ""
         Layout.fillWidth: true
         spacing: 6
 
@@ -148,7 +149,7 @@ ColumnLayout {
     }
 
     Text {
-        visible: panel.pwdSsid === "" && System.wifiList.length === 0
+        visible: System.wifiAvailable && panel.pwdSsid === "" && System.wifiList.length === 0
         Layout.fillWidth: true
         Layout.topMargin: 2
         wrapMode: Text.WordWrap
@@ -162,7 +163,7 @@ ColumnLayout {
 
     Flickable {
         id: wifiScroll
-        visible: panel.pwdSsid === "" && System.wifiList.length > 0
+        visible: System.wifiAvailable && panel.pwdSsid === "" && System.wifiList.length > 0
         Layout.fillWidth: true
         implicitHeight: Math.min(220, Math.max(40, wifiCol.implicitHeight + 2))
         contentWidth: width
@@ -282,7 +283,7 @@ ColumnLayout {
     // ── Vista de contraseña ───────────────────────────
     Rectangle {
         id: pwdModal
-        visible: panel.pwdSsid !== ""
+        visible: System.wifiAvailable && panel.pwdSsid !== ""
         Layout.fillWidth: true
         Layout.preferredHeight: 242
         radius: Theme.radiusLg
