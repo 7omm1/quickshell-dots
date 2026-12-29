@@ -26,29 +26,30 @@ Scope {
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
             mask: Region { item: tabs }
 
-            Column {
+            MouseArea {
                 id: tabs
                 y: Math.max(Theme.barHeight + 22, (win.modelData.height - height) / 2)
                 width: win.width
-                spacing: 0
-                Repeater {
-                    model: UIState.leftEdgeTabs
-                    Item {
-                        id: tab
-                        required property int index
-                        required property var modelData
-                        width: tabs.width
-                        height: modelData.height
-                        Component.onDestruction: UIState.setSidebarHovered("left", tab, false, true)
-                        HoverHandler {
-                            onHoveredChanged: {
-                                UIState.setSidebarHovered("left", tab, hovered, true)
-                                if (hovered) LeftSidebarState.tabRequested(tab.index)
-                            }
-                        }
-                        TapHandler { onTapped: LeftSidebarState.showTab(tab.index) }
+                height: UIState.leftEdgeTabsHeight
+                hoverEnabled: true
+                acceptedButtons: Qt.NoButton
+
+                // Keep the opening delay running when crossing between tabs.
+                readonly property int hoveredTab: {
+                    if (!containsMouse) return -1
+                    let bottom = 0
+                    for (let i = 0; i < UIState.leftEdgeTabs.length; ++i) {
+                        bottom += UIState.leftEdgeTabs[i].height
+                        if (mouseY < bottom) return i
                     }
+                    return -1
                 }
+
+                onHoveredTabChanged: {
+                    if (hoveredTab >= 0) LeftSidebarState.tabRequested(hoveredTab)
+                }
+                onContainsMouseChanged: UIState.setSidebarHovered("left", tabs, containsMouse, true)
+                Component.onDestruction: UIState.setSidebarHovered("left", tabs, false, true)
             }
         }
     }
