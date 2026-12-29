@@ -266,12 +266,6 @@ Scope {
                                     }
                                 }
 
-                                ResourceScene {
-                                    Layout.fillWidth: true
-                                    active: panelWin.visible && scroll.contentY < y + height
-                                            && scroll.contentY + scroll.height > y
-                                }
-
                                 // ── Brillo: cápsula gorda arrastrable ──
                                 BrightnessCapsule { Layout.fillWidth: true }
 

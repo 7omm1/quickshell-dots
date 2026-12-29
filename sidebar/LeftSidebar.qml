@@ -244,7 +244,7 @@ Scope {
                 property real fullH: {
                     // El análisis de naturalidad añade cards dinámicas; deja
                     // margen extra para que ninguna quede recortada abajo.
-                    const extra = activeTab === 3 && Translator.styleSuggestions.length > 0 ? 70 : 0
+                    const extra = activeTab === 4 && Translator.styleSuggestions.length > 0 ? 70 : 0
                     return Math.min(panelWin.modelData.height - panelWin.margins.top - 10 - panel.cr, col.implicitHeight + 36 + extra)
                 }
 
@@ -265,8 +265,8 @@ Scope {
                         tabFade.select(panel.requestedTab, false)
                     }
                 }
-                // 0 = Música, 1 = Clima, 2 = Wallpaper, 3 = Traductor.
-                property int requestedTab: 0
+                // 0 = System, 1 = Music, 2 = Weather, 3 = Wallpaper, 4 = Translator.
+                property int requestedTab: 1
                 readonly property int activeTab: tabFade.current
 
                 onRequestedTabChanged: {
@@ -276,22 +276,22 @@ Scope {
 
                 ContentFade {
                     id: tabFade
-                    current: 0
+                    current: 1
                 }
 
                 onActiveTabChanged: {
                     if (!LeftSidebarState.visible) return
-                    if (activeTab === 2) panel.forceActiveFocus()
-                    else if (activeTab === 3) translatorTab.forceInput()
+                    if (activeTab === 3) panel.forceActiveFocus()
+                    else if (activeTab === 4) translatorTab.forceInput()
                 }
 
                 // ENTER aplica el wallpaper del carrusel (pestaña Wallpaper)
-                Keys.onReturnPressed: if (activeTab === 2) wallTab.applyCurrent()
-                Keys.onEnterPressed: if (activeTab === 2) wallTab.applyCurrent()
+                Keys.onReturnPressed: if (activeTab === 3) wallTab.applyCurrent()
+                Keys.onEnterPressed: if (activeTab === 3) wallTab.applyCurrent()
 
                 // Flechas también navegan el carrusel cuando está en su pestaña
-                Keys.onUpPressed: if (activeTab === 2) wallTab.navV(-1)
-                Keys.onDownPressed: if (activeTab === 2) wallTab.navV(1)
+                Keys.onUpPressed: if (activeTab === 3) wallTab.navV(-1)
+                Keys.onDownPressed: if (activeTab === 3) wallTab.navV(1)
 
                 Connections {
                     target: LeftSidebarState
@@ -300,7 +300,7 @@ Scope {
                             translatorTab.picker = ""
                             translatorTab.languageQuery = ""
                             panel.forceActiveFocus()
-                            if (panel.activeTab === 3) translatorTab.forceInput()
+                            if (panel.activeTab === 4) translatorTab.forceInput()
                         }
                     }
                     function onTabRequested(index) { panel.requestedTab = index }
@@ -357,8 +357,8 @@ Scope {
                             width: col.width
                             height: col.implicitHeight
                             radius: Theme.radiusLg
-                            visible: panel.activeTab !== 1
-                            color: panel.activeTab === 0 && mp.hasAurora ? "transparent" : Theme.bgCard
+                            visible: panel.activeTab !== 2 && panel.activeTab !== 0
+                            color: panel.activeTab === 1 && mp.hasAurora ? "transparent" : Theme.bgCard
                             border.color: Theme.borderCard
                             border.width: 1
                         }
@@ -373,9 +373,17 @@ Scope {
                             width: panel.baseW - 32
                             spacing: 0
 
+                            ResourceScene {
+                                visible: panel.activeTab === 0
+                                active: visible && panelWin.visible && panel.progress > 0
+                                opacity: tabFade.blend
+                                enabled: panel.requestedTab === panel.activeTab
+                                Layout.fillWidth: true
+                            }
+
                             // ── Pestaña Clima: módulo de clima expandible ──
                             Loader {
-                                active: panel.activeTab === 1 && panelWin.visible
+                                active: panel.activeTab === 2 && panelWin.visible
                                 source: "WeatherSkyCard.qml"
                                 visible: active
                                 opacity: tabFade.blend
@@ -386,7 +394,7 @@ Scope {
                             // ── Pestaña Música: reproductor ──
                             Rectangle {
                                 id: musicCard
-                                visible: panel.activeTab === 0
+                                visible: panel.activeTab === 1
                                 opacity: tabFade.blend
                                 enabled: panel.requestedTab === panel.activeTab
                                 Layout.fillWidth: true
@@ -408,7 +416,7 @@ Scope {
                             // ── Pestaña Traductor: translate-shell ──
                             Rectangle {
                                 id: translatorTab
-                                visible: panel.activeTab === 3
+                                visible: panel.activeTab === 4
                                 opacity: tabFade.blend
                                 enabled: panel.requestedTab === panel.activeTab
                                 Layout.fillWidth: true
@@ -1097,7 +1105,7 @@ Scope {
                             // ── Pestaña Wallpaper: carrusel vertical aplicable ──
                             Rectangle {
                                 id: wallTab
-                                visible: panel.activeTab === 2
+                                visible: panel.activeTab === 3
                                 opacity: tabFade.blend
                                 enabled: panel.requestedTab === panel.activeTab
                                 Layout.fillWidth: true
@@ -1140,14 +1148,14 @@ Scope {
                                 Connections {
                                     target: panel
                                     function onRequestedTabChanged() {
-                                        if (panel.requestedTab === 2) wallTab.focusApplied()
+                                        if (panel.requestedTab === 3) wallTab.focusApplied()
                                     }
                                 }
 
                                 Connections {
                                     target: LeftSidebarState
                                     function onVisibleChanged() {
-                                        if (LeftSidebarState.visible && panel.requestedTab === 2)
+                                        if (LeftSidebarState.visible && panel.requestedTab === 3)
                                             wallTab.focusApplied()
                                     }
                                 }
@@ -1211,7 +1219,7 @@ Scope {
                                         "ffmpeg -y -ss 00:00:01 -i \"$f\" -vframes 1 -vf 'scale=600:-1' \"$th\" 2>/dev/null) || true; " +
                                         "fi ;; esac; " +
                                         "printf '%s\\n' \"$f\"; done", "wallpapers", wallTab.wDir]
-                                    running: panel.activeTab === 2 && wallTab.walls.length === 0
+                                    running: panel.activeTab === 3 && wallTab.walls.length === 0
 
                                     stdout: StdioCollector {
                                         onStreamFinished: {

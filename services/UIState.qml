@@ -20,8 +20,9 @@ Singleton {
     property var alertPanelGeometry: ({})
     property var osdGeometry: ({})
     property var leftPanelGeometry: ({})
-    property int leftSelectedTab: 0
+    property int leftSelectedTab: 1
     readonly property var leftEdgeTabs: [
+        { icon: "󰍛", label: "Sistema", height: systemTabMetrics.advanceWidth + 14 },
         { icon: "󰝚", label: "Música", height: musicTabMetrics.advanceWidth + 14 },
         { icon: "󰖙", label: "Clima", height: weatherTabMetrics.advanceWidth + 14 },
         { icon: "󰸉", label: "Wallpaper", height: wallpaperTabMetrics.advanceWidth + 14 },
@@ -32,6 +33,7 @@ Singleton {
         return Math.max(Theme.barHeight + 22, (screenHeight - leftEdgeTabsHeight) / 2)
     }
 
+    TextMetrics { id: systemTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰍛 Sistema" }
     TextMetrics { id: musicTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰝚 Música" }
     TextMetrics { id: weatherTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰖙 Clima" }
     TextMetrics { id: wallpaperTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰸉 Wallpaper" }
