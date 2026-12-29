@@ -3,6 +3,7 @@ import Quickshell.Wayland
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Shapes
 import Qt.labs.folderlistmodel
 import Qt5Compat.GraphicalEffects
 import "../services"
@@ -204,13 +205,14 @@ Scope {
             // Ventana ajustada al panel para no bloquear barra ni otros paneles.
             anchors.top: true; anchors.left: true
             margins.top: Theme.barHeight
-            margins.left: 10
+            margins.left: 32
             implicitWidth: Math.ceil(panel.baseW * 1.04) + panel.cr
             // Altura fija (todo el alto disponible). Si la ventana creciera
             // con el contenido, el compositor redimensionaría la superficie en
             // cada frame de las animaciones de clima/paletas y se producirían
             // tirones. La ventana solo se ajusta al ancho del panel.
-            implicitHeight: panelWin.modelData.height - Theme.barH - 20
+            implicitHeight: panelWin.modelData.height - Theme.barHeight
+            mask: Region { item: panel }
 
             DropReveal { target: panel; open: LeftSidebarState.visible; openMs: 320; closeMs: 220 }
             Component.onDestruction: UIState.setSidebarHovered("left", panelWin, false, false)
@@ -238,6 +240,7 @@ Scope {
                 readonly property real cr: 22
                 readonly property real leftGap: 10
                 readonly property real baseW: 390
+                readonly property real bodyWidth: baseW * progress
                 property real fullH: {
                     // El análisis de naturalidad añade cards dinámicas; deja
                     // margen extra para que ninguna quede recortada abajo.
@@ -246,8 +249,12 @@ Scope {
                 }
 
                 Behavior on fullH {
-                    enabled: LeftSidebarState.visible && panel.progress === 1
-                    NumberAnimation { duration: 260; easing.type: Easing.OutCubic }
+                    enabled: LeftSidebarState.visible && panel.progress > 0
+                    NumberAnimation {
+                        duration: 280
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
+                    }
                 }
 
                 property real progress: 0
@@ -255,13 +262,17 @@ Scope {
                     if (!LeftSidebarState.visible && progress <= 0.001) {
                         translatorTab.picker = ""
                         translatorTab.languageQuery = ""
+                        tabFade.select(panel.requestedTab, false)
                     }
                 }
                 // 0 = Música, 1 = Clima, 2 = Wallpaper, 3 = Traductor.
                 property int requestedTab: 0
                 readonly property int activeTab: tabFade.current
 
-                onRequestedTabChanged: tabFade.select(requestedTab, LeftSidebarState.visible && progress > 0)
+                onRequestedTabChanged: {
+                    UIState.leftSelectedTab = requestedTab
+                    tabFade.select(requestedTab, LeftSidebarState.visible && progress > 0)
+                }
 
                 ContentFade {
                     id: tabFade
@@ -290,17 +301,26 @@ Scope {
                             translatorTab.languageQuery = ""
                             panel.forceActiveFocus()
                             if (panel.activeTab === 3) translatorTab.forceInput()
-                        } else {
-                            tabFade.select(panel.requestedTab, false)
                         }
                     }
                     function onTabRequested(index) { panel.requestedTab = index }
                 }
 
+                property real tabCenter: Math.max(22, (panelWin.modelData.height - UIState.leftEdgeTabsHeight) / 2 - Theme.barHeight)
+                    + UIState.leftEdgeTabs.slice(0, activeTab).reduce((total, tab) => total + tab.height, 0)
+                    + UIState.leftEdgeTabs[activeTab].height / 2
+                Behavior on tabCenter {
+                    enabled: LeftSidebarState.visible && panel.progress > 0
+                    NumberAnimation {
+                        duration: 280
+                        easing.type: Easing.BezierSpline
+                        easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
+                    }
+                }
                 x: 0
-                y: 0
-                width: baseW * (0.55 + 0.45 * progress)
-                height: fullH * progress
+                y: Math.max(cr, Math.min(panelWin.height - fullH - cr - 10, tabCenter - fullH / 2))
+                width: bodyWidth
+                height: fullH
 
                 HoverHandler {
                     enabled: LeftSidebarState.visible
@@ -308,11 +328,19 @@ Scope {
                     onHoveredChanged: UIState.setSidebarHovered("left", panelWin, hovered, false)
                 }
 
-                SidebarBackground {
-                    panelWidth: panel.width
-                    panelHeight: panel.height
-                    cornerRadius: panel.cr * panel.progress
+                function updateFrameGeometry() {
+                    UIState.setLeftPanelGeometry(panelWin.modelData.name, progress > 0.001 ? {
+                        top: panelWin.margins.top + y,
+                        bottom: panelWin.margins.top + y + height,
+                        right: panelWin.margins.left + width,
+                        corner: Math.min(cr * progress, width / 2, height / 2)
+                    } : null)
                 }
+                onWidthChanged: updateFrameGeometry()
+                onHeightChanged: updateFrameGeometry()
+                onYChanged: updateFrameGeometry()
+                Component.onCompleted: updateFrameGeometry()
+                Component.onDestruction: UIState.setLeftPanelGeometry(panelWin.modelData.name, null)
 
                 // Cuerpo: sin borde, lado izquierdo recto, esquinas inferiores redondeadas
                 Item {
@@ -323,6 +351,17 @@ Scope {
                         anchors.fill: parent
                         opacity: Math.max(0, Math.min(1, (panel.progress - 0.3) / 0.7))
 
+                        Rectangle {
+                            x: col.x
+                            y: col.y
+                            width: col.width
+                            height: col.implicitHeight
+                            radius: Theme.radiusLg
+                            color: Theme.bgCard
+                            border.color: Theme.borderCard
+                            border.width: 1
+                        }
+
                         ColumnLayout {
                             id: col
                             // ancho final fijo, anclado a la izquierda: el panel lo va revelando
@@ -331,93 +370,7 @@ Scope {
                             anchors.margins: 16
                             anchors.topMargin: 20
                             width: panel.baseW - 32
-                            spacing: 12
-
-                            // ── Barra de pestañas estilo Firefox (cambia con el mouse) ──
-                            Rectangle {
-                                id: tabBar
-                                Layout.fillWidth: true
-                                implicitHeight: 40
-                                radius: Theme.radiusLg
-                                color: Theme.bgCard
-                                border.color: Theme.borderCard
-                                border.width: 1
-
-                                property int hoveredTab: -1
-
-                                // Pequeño delay: evita que el cursor que cruza cambie de pestaña
-                                Timer {
-                                    id: tabHoverTimer
-                                    interval: 120
-                                    onTriggered: if (tabBar.hoveredTab >= 0) panel.requestedTab = tabBar.hoveredTab
-                                }
-
-                                RowLayout {
-                                    anchors { fill: parent; margins: 5 }
-                                    spacing: 5
-
-                                    Repeater {
-                                        model: [
-                                            { icon: "󰝚", label: "Música" },
-                                            { icon: "󰖙", label: "Clima" },
-                                            { icon: "󰸉", label: "Wallpaper" },
-                                            { icon: "󰗊", label: "Traducir" }
-                                        ]
-                                        delegate: Item {
-                                            id: tabItem
-                                            required property int index
-                                            required property var modelData
-                                            property real jellyX: 1
-                                            property real jellyY: 1
-                                            Layout.fillWidth: true
-                                            Layout.fillHeight: true
-
-                                            transform: Scale {
-                                                origin.x: tabItem.width / 2
-                                                origin.y: tabItem.height / 2
-                                                xScale: tabItem.jellyX
-                                                yScale: tabItem.jellyY
-                                            }
-
-                                            Rectangle {
-                                                anchors.fill: parent
-                                                radius: Theme.radiusSm
-                                                color: tabItem.index === panel.requestedTab ? Theme.accent
-                                                     : (tabItem.index === tabBar.hoveredTab ? Theme.bgCardHover : "transparent")
-                                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
-                                            }
-
-                                            Text {
-                                                anchors.centerIn: parent
-                                                text: modelData.icon + " " + modelData.label
-                                                color: tabItem.index === panel.requestedTab ? Theme.onAccent
-                                                     : (tabItem.index === tabBar.hoveredTab ? Theme.fg : Theme.fgMute)
-                                                font.family: Theme.font
-                                                font.pixelSize: 12
-                                                font.bold: tabItem.index === panel.requestedTab
-                                            }
-
-                                            HoverHandler {
-                                                onHoveredChanged: {
-                                                    if (hovered) {
-                                                        tabBar.hoveredTab = tabItem.index
-                                                        tabHoverTimer.restart()
-                                                    } else if (tabBar.hoveredTab === tabItem.index) {
-                                                        tabBar.hoveredTab = -1
-                                                        tabHoverTimer.stop()
-                                                    }
-                                                }
-                                            }
-
-                                            GummyMouseArea {
-                                                anchors.fill: parent
-                                                jellyTarget: tabItem
-                                                onClicked: panel.requestedTab = tabItem.index
-                                            }
-                                        }
-                                    }
-                                }
-                            }
+                            spacing: 0
 
                             // ── Pestaña Clima: módulo de clima expandible ──
                             Rectangle {
@@ -429,11 +382,9 @@ Scope {
                                 property real progress: 0
                                 Layout.fillWidth: true
                                 implicitHeight: 124 + (weatherCol.implicitHeight + 28 - 124) * progress
-                                color: wHover.hovered ? Theme.bgCardHover : Theme.bgCard
-                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                color: "transparent"
                                 radius: Theme.radiusLg
-                                border.color: expanded ? Theme.borderFocus : Theme.borderCard
-                                border.width: 1
+                                border.width: 0
                                 clip: true
                                 layer.enabled: true
                                 layer.effect: OpacityMask {
@@ -768,12 +719,9 @@ Scope {
                                 enabled: panel.requestedTab === panel.activeTab
                                 Layout.fillWidth: true
                                 implicitHeight: mp.implicitHeight + 38
-                                color: mpHover.hovered ? Theme.bgCardHover : Theme.bgCard
-                                Behavior on color { ColorAnimation { duration: Theme.animFast } }
+                                color: "transparent"
                                 radius: Theme.radiusLg
-                                border.color: mpHover.hovered ? Theme.borderFocus : Theme.borderCard
-                                Behavior on border.color { ColorAnimation { duration: Theme.animFast } }
-                                border.width: 1
+                                border.width: 0
                                 clip: true
 
                                 HoverHandler { id: mpHover }
@@ -793,9 +741,8 @@ Scope {
                                 Layout.fillWidth: true
                                 implicitHeight: transCol.implicitHeight + 28
                                 radius: Theme.radiusLg
-                                color: Theme.bgCard
-                                border.color: Theme.borderCard
-                                border.width: 1
+                                color: "transparent"
+                                border.width: 0
                                 clip: true
 
                                 property string picker: ""
@@ -1483,9 +1430,8 @@ Scope {
                                 Layout.fillWidth: true
                                 implicitHeight: 432
                                 radius: Theme.radiusLg
-                                color: Theme.bgCard
-                                border.color: Theme.borderCard
-                                border.width: 1
+                                color: "transparent"
+                                border.width: 0
                                 clip: true
 
                                 property var walls: []

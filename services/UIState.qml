@@ -19,6 +19,27 @@ Singleton {
     property string barPanel: ""
     property var alertPanelGeometry: ({})
     property var osdGeometry: ({})
+    property var leftPanelGeometry: ({})
+    property int leftSelectedTab: 0
+    readonly property var leftEdgeTabs: [
+        { icon: "󰝚", label: "Música", height: musicTabMetrics.advanceWidth + 14 },
+        { icon: "󰖙", label: "Clima", height: weatherTabMetrics.advanceWidth + 14 },
+        { icon: "󰸉", label: "Wallpaper", height: wallpaperTabMetrics.advanceWidth + 14 },
+        { icon: "󰗊", label: "Traducir", height: translateTabMetrics.advanceWidth + 14 }
+    ]
+    readonly property real leftEdgeTabsHeight: leftEdgeTabs.reduce((total, tab) => total + tab.height, 0)
+
+    TextMetrics { id: musicTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰝚 Música" }
+    TextMetrics { id: weatherTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰖙 Clima" }
+    TextMetrics { id: wallpaperTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰸉 Wallpaper" }
+    TextMetrics { id: translateTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰗊 Traducir" }
+
+    function setLeftPanelGeometry(name, geometry) {
+        const updated = Object.assign({}, leftPanelGeometry)
+        if (geometry) updated[name] = geometry
+        else delete updated[name]
+        leftPanelGeometry = updated
+    }
 
     function setOsdGeometry(name, geometry) {
         const updated = Object.assign({}, osdGeometry)

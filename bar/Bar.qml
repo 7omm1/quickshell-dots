@@ -449,12 +449,9 @@ Scope {
                                 id: leftSidebarButton
                                 icon: System.distroGlyph
                                 iconSize: 20
-                                iconColor: LeftSidebarState.visible ? Theme.accent : Theme.fg
-                                active: LeftSidebarState.visible
+                                iconColor: Theme.fg
                                 hoverOnly: true
                                 backgroundVisible: false
-                                onHoveredChangedByPointer: (hovered) => UIState.setSidebarHovered("left", leftSidebarButton, hovered, true)
-                                Component.onDestruction: UIState.setSidebarHovered("left", leftSidebarButton, false, true)
                             }
 
                             // Workspaces: liquid-drop pill jumping between capsules

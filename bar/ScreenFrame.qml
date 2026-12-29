@@ -14,6 +14,7 @@ Scope {
             id: frame
             required property var modelData
             readonly property real edge: 10
+            readonly property real leftEdge: 32
             readonly property real barHeight: Theme.barHeight
             readonly property real corner: Math.min(22, (width - 2 * edge) / 2,
                                                     (height - barHeight - edge) / 2)
@@ -21,15 +22,19 @@ Scope {
             readonly property real alertCorner: alertGeometry ? alertGeometry.corner : 0
             readonly property real alertTop: alertGeometry ? alertGeometry.top : height - edge - corner
             readonly property real alertLeft: alertGeometry ? alertGeometry.left : width - edge
-            readonly property var osdGeometry: UIState.osdGeometry[modelData.name] || null
-            readonly property real osdTop: osdGeometry ? osdGeometry.top : height / 2
-            readonly property real osdBottom: osdGeometry ? osdGeometry.bottom : height / 2
-            readonly property real osdRight: osdGeometry ? osdGeometry.right : edge
-            readonly property real osdCorner: osdGeometry ? osdGeometry.corner : 0
+            readonly property var rawOsdGeometry: UIState.osdGeometry[modelData.name] || null
+            readonly property var osdGeometry: rawOsdGeometry && rawOsdGeometry.right > leftEdge ? rawOsdGeometry : null
+            readonly property var leftPanelGeometry: UIState.leftPanelGeometry[modelData.name] || null
+            readonly property real osdTop: leftPanelGeometry && osdGeometry ? Math.min(leftPanelGeometry.top, osdGeometry.top)
+                : leftPanelGeometry ? leftPanelGeometry.top : osdGeometry ? osdGeometry.top : height / 2
+            readonly property real osdBottom: leftPanelGeometry && osdGeometry ? Math.max(leftPanelGeometry.bottom, osdGeometry.bottom)
+                : leftPanelGeometry ? leftPanelGeometry.bottom : osdGeometry ? osdGeometry.bottom : height / 2
+            readonly property real osdRight: Math.max(leftPanelGeometry ? leftPanelGeometry.right : leftEdge, osdGeometry ? osdGeometry.right : leftEdge)
+            readonly property real osdCorner: Math.max(leftPanelGeometry ? leftPanelGeometry.corner : 0, osdGeometry ? osdGeometry.corner : 0)
             readonly property var monitor: Hyprland.monitorFor(modelData)
 
             screen: modelData
-            visible: osdGeometry || !(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
+            visible: osdGeometry || leftPanelGeometry || !(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
             color: "transparent"
             anchors.top: true
             anchors.bottom: true
@@ -57,7 +62,7 @@ Scope {
                     PathLine { x: 0; y: frame.height }
                     PathLine { x: 0; y: frame.barHeight }
 
-                    PathMove { x: frame.edge + frame.corner; y: frame.barHeight }
+                    PathMove { x: frame.leftEdge + frame.corner; y: frame.barHeight }
                     PathLine { x: frame.width - frame.edge - frame.corner; y: frame.barHeight }
                     PathArc { x: frame.width - frame.edge; y: frame.barHeight + frame.corner; radiusX: frame.corner; radiusY: frame.corner }
                     PathLine { x: frame.width - frame.edge; y: frame.alertTop - frame.alertCorner }
@@ -80,18 +85,18 @@ Scope {
                         radiusY: frame.alertGeometry ? frame.alertCorner : frame.corner
                         direction: PathArc.Clockwise
                     }
-                    PathLine { x: frame.edge + frame.corner; y: frame.height - frame.edge }
-                    PathArc { x: frame.edge; y: frame.height - frame.edge - frame.corner; radiusX: frame.corner; radiusY: frame.corner }
-                    PathLine { x: frame.edge; y: frame.osdBottom + frame.osdCorner }
-                    PathArc { x: frame.edge + frame.osdCorner; y: frame.osdBottom; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Clockwise }
+                    PathLine { x: frame.leftEdge + frame.corner; y: frame.height - frame.edge }
+                    PathArc { x: frame.leftEdge; y: frame.height - frame.edge - frame.corner; radiusX: frame.corner; radiusY: frame.corner }
+                    PathLine { x: frame.leftEdge; y: frame.osdBottom + frame.osdCorner }
+                    PathArc { x: frame.leftEdge + frame.osdCorner; y: frame.osdBottom; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Clockwise }
                     PathLine { x: frame.osdRight - frame.osdCorner; y: frame.osdBottom }
                     PathArc { x: frame.osdRight; y: frame.osdBottom - frame.osdCorner; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Counterclockwise }
                     PathLine { x: frame.osdRight; y: frame.osdTop + frame.osdCorner }
                     PathArc { x: frame.osdRight - frame.osdCorner; y: frame.osdTop; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Counterclockwise }
-                    PathLine { x: frame.edge + frame.osdCorner; y: frame.osdTop }
-                    PathArc { x: frame.edge; y: frame.osdTop - frame.osdCorner; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Clockwise }
-                    PathLine { x: frame.edge; y: frame.barHeight + frame.corner }
-                    PathArc { x: frame.edge + frame.corner; y: frame.barHeight; radiusX: frame.corner; radiusY: frame.corner }
+                    PathLine { x: frame.leftEdge + frame.osdCorner; y: frame.osdTop }
+                    PathArc { x: frame.leftEdge; y: frame.osdTop - frame.osdCorner; radiusX: frame.osdCorner; radiusY: frame.osdCorner; direction: PathArc.Clockwise }
+                    PathLine { x: frame.leftEdge; y: frame.barHeight + frame.corner }
+                    PathArc { x: frame.leftEdge + frame.corner; y: frame.barHeight; radiusX: frame.corner; radiusY: frame.corner }
                 }
             }
 
@@ -103,6 +108,46 @@ Scope {
                 shadowColor: "#66000000"
                 shadowBlur: 0.8
                 shadowVerticalOffset: 2
+            }
+
+            Rectangle {
+                x: 2
+                y: edgeTabLabels.y - 4
+                width: frame.leftEdge - 4
+                height: edgeTabLabels.height + 8
+                radius: width / 2
+                color: Theme.bgCard
+                border.width: 1
+                border.color: Theme.borderCard
+            }
+
+            Column {
+                id: edgeTabLabels
+                y: Math.max(Theme.barHeight + 22, (frame.height - height) / 2)
+                width: frame.leftEdge
+                Repeater {
+                    model: UIState.leftEdgeTabs
+                    Item {
+                        id: tabLabel
+                        required property int index
+                        required property var modelData
+                        width: frame.leftEdge
+                        height: tabLabel.modelData.height
+                        Text {
+                            anchors.centerIn: parent
+                            width: tabLabel.height
+                            height: tabLabel.width
+                            rotation: 90
+                            horizontalAlignment: Text.AlignHCenter
+                            verticalAlignment: Text.AlignVCenter
+                            text: tabLabel.modelData.icon + " " + tabLabel.modelData.label
+                            color: UIState.leftOpen && UIState.leftSelectedTab === tabLabel.index ? Theme.accent : Theme.fg
+                            font.family: Theme.font
+                            font.pixelSize: 11
+                            font.bold: UIState.leftOpen && UIState.leftSelectedTab === tabLabel.index
+                        }
+                    }
+                }
             }
         }
     }

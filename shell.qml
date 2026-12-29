@@ -21,6 +21,7 @@ ShellRoot {
             BarPopout {}
             AlertEdgePanel {}
             LeftSidebar {}
+            LeftEdgeTabs {}
             RightSidebar {}
             CaptureOverlay {}
             OSD {}
