@@ -22,9 +22,7 @@ Item {
                                         : cloudy ? (Weather.pressure - 960) / 100 : uv / 11
     readonly property bool available: wet ? Number.isFinite(reading) : cloudy ? Weather.pressure > 0 : uv >= 0
     readonly property int fullHeight: Weather.forecast.length ? 525 : 390
-    implicitHeight: hover.hovered ? fullHeight : 146
-    Behavior on implicitHeight { NumberAnimation { duration: 310; easing.type: Easing.OutCubic } }
-    HoverHandler { id: hover }
+    implicitHeight: fullHeight
     clip: true
     layer.enabled: true
     layer.effect: OpacityMask {
@@ -98,7 +96,7 @@ Item {
         }
     }
     Repeater {
-        model: card.wet && card.moving ? (card.height > 150 ? 32 : 12) : 0
+        model: card.wet && card.moving ? 32 : 0
         Rectangle {
             id: particle
             required property int index
@@ -115,7 +113,7 @@ Item {
             opacity: (card.snow ? 0.45 : 0.18) + index % 4 * 0.08
             NumberAnimation on phase {
                 from: 0; to: 1; loops: Animation.Infinite
-                duration: Math.round((card.height + 44) / 570 *
+                duration: Math.round((card.fullHeight + 44) / 570 *
                           ((particle.flake ? 5200 : card.storm ? 550 : 850) + particle.index % 7 * 75))
             }
         }
@@ -162,7 +160,7 @@ Item {
         id: dial
         anchors.horizontalCenter: parent.horizontalCenter
         y: 155; width: 230; height: 122
-        property real fraction: hover.hovered && valid ? Math.max(0, Math.min(1, card.reading)) : 0
+        property real fraction: valid ? Math.max(0, Math.min(1, card.reading)) : 0
         Behavior on fraction { NumberAnimation { duration: 620; easing.type: Easing.OutCubic } }
         property color tint: card.accent
         property bool valid: card.available
