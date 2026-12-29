@@ -28,6 +28,9 @@ Singleton {
         { icon: "󰗊", label: "Traducir", height: translateTabMetrics.advanceWidth + 14 }
     ]
     readonly property real leftEdgeTabsHeight: leftEdgeTabs.reduce((total, tab) => total + tab.height, 0)
+    function leftEdgeTabsTop(screenHeight) {
+        return Math.max(Theme.barHeight + 22, (screenHeight - leftEdgeTabsHeight) / 2)
+    }
 
     TextMetrics { id: musicTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰝚 Música" }
     TextMetrics { id: weatherTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰖙 Clima" }

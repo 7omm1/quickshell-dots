@@ -134,7 +134,7 @@ Scope {
 
             Column {
                 id: edgeTabLabels
-                y: Math.max(Theme.barHeight + 22, (frame.height - height) / 2)
+                y: UIState.leftEdgeTabsTop(frame.height)
                 width: frame.leftEdge
                 Repeater {
                     model: UIState.leftEdgeTabs

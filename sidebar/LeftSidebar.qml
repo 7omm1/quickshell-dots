@@ -306,7 +306,7 @@ Scope {
                     function onTabRequested(index) { panel.requestedTab = index }
                 }
 
-                property real tabCenter: Math.max(22, (panelWin.modelData.height - UIState.leftEdgeTabsHeight) / 2 - Theme.barHeight)
+                property real tabCenter: UIState.leftEdgeTabsTop(panelWin.modelData.height) - panelWin.margins.top
                     + UIState.leftEdgeTabs.slice(0, activeTab).reduce((total, tab) => total + tab.height, 0)
                     + UIState.leftEdgeTabs[activeTab].height / 2
                 Behavior on tabCenter {

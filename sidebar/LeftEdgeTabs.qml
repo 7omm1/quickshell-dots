@@ -19,8 +19,7 @@ Scope {
             anchors.top: true
             anchors.bottom: true
             implicitWidth: 32
-            exclusionMode: ExclusionMode.Normal
-            exclusiveZone: 32
+            exclusionMode: ExclusionMode.Ignore
             WlrLayershell.namespace: "qs-left-edge-tabs"
             WlrLayershell.layer: WlrLayer.Overlay
             WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
@@ -28,7 +27,7 @@ Scope {
 
             MouseArea {
                 id: tabs
-                y: Math.max(Theme.barHeight + 22, (win.modelData.height - height) / 2)
+                y: UIState.leftEdgeTabsTop(win.height)
                 width: win.width
                 height: UIState.leftEdgeTabsHeight
                 hoverEnabled: true
