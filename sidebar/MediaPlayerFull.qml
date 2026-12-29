@@ -1514,9 +1514,9 @@ Item {
     Item {
         id: coverGlow
         z: -1
-        x: transitionLayer.interpolate(transitionLayer.coordinate(normalCover, "x"), transitionLayer.coordinate(karaokeCover, "x"))
-        y: transitionLayer.interpolate(transitionLayer.coordinate(normalCover, "y"), transitionLayer.coordinate(karaokeCover, "y"))
-        width: transitionLayer.interpolate(normalCover.width, karaokeCover.width)
+        x: transitionLayer.coordinate(normalCover, "x")
+        y: transitionLayer.coordinate(normalCover, "y")
+        width: normalCover.width
         height: width
 
         Item {
@@ -1628,7 +1628,8 @@ Item {
 
                 // Adjacent samples travel together so the motion survives the blur.
                 const compact = transitionLayer.progress
-                const reach = 210 + 85 * compact + 55 * level
+                const reach = 210 + 30 * compact + 55 * level
+                const belowCover = Math.max(0, haloLayer.height - top - span) * (1 - compact)
                 for (let i = 0; i < gradients.length; i++) {
                     const angle = i * Math.PI / 16
                     const wave = Math.sin(phase - 2 * angle)
@@ -1636,14 +1637,26 @@ Item {
                     const position = (i + 32 + 2.6 * wave + 1.1 * swell) / 8
                     const side = Math.floor(position) % 4
                     const offset = position % 1
-                    const x = left + span * (side === 0 ? offset : side === 1 ? 1 : side === 2 ? 1 - offset : 0)
-                    const y = top + span * (side === 0 ? 0 : side === 1 ? offset : side === 2 ? 1 : 1 - offset)
-                    // A small karaoke cover still casts light across the lyrics.
+                    let x = left + span * (side === 0 ? offset : side === 1 ? 1 : side === 2 ? 1 - offset : 0)
+                    let y = top + span * (side === 0 ? 0 : side === 1 ? offset : side === 2 ? 1 : 1 - offset)
+                    // Stretch the lower glow through the controls without moving its origin.
+                    const lowerWeight = Math.max(0, (y - top) / span * 3 - 2)
+                    if (compact > 0) {
+                        // Stagger the lights across the lyrics independently of the thumbnail.
+                        const row = Math.floor(i / 4)
+                        const u = (i % 4 + 0.35 + 0.3 * (row % 2)) / 4
+                        const v = (row + 0.5) / 8
+                        const targetX = haloLayer.width * (u + 0.13 * wave)
+                        const targetY = haloLayer.height * (v + 0.09 * swell)
+                        x += (targetX - x) * compact
+                        y += (targetY - y) * compact
+                    }
                     const radius = reach * (1 + 0.35 * wave + 0.2 * swell)
                     const intensity = (0.31 + 0.14 * level + 0.19 * wave + 0.08 * swell)
-                        * (1 - 0.55 * compact)
+                        * (1 - 0.42 * compact)
                     const r = radius / reduction
-                    ctx.setTransform(r, 0, 0, r, x / reduction, y / reduction)
+                    const ry = r + 2.15 * belowCover * lowerWeight / reduction
+                    ctx.setTransform(r, 0, 0, ry, x / reduction, y / reduction)
                     ctx.globalAlpha = intensity
                     ctx.fillStyle = gradients[i]
                     ctx.fillRect(-1, -1, 2, 2)
