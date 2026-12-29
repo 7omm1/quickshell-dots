@@ -146,7 +146,7 @@ Singleton {
         updateRealScreens()
         if (nightLightPrefs.enabled) {
             nightLight = true
-            runCmd("pgrep -x hyprsunset >/dev/null || hyprsunset -t 3500")
+            runCmd("pgrep -x hyprsunset >/dev/null || hyprsunset -t " + nightLightPrefs.temperature)
         }
     }
     Connections {
@@ -165,6 +165,15 @@ Singleton {
         id: nightLightPrefs
         location: StandardPaths.writableLocation(StandardPaths.ConfigLocation) + "/quickshell-night-light.ini"
         property bool enabled: false
+        property int temperature: 3500
+    }
+
+    readonly property int nightLightTemperature: nightLightPrefs.temperature
+
+    function setNightLightTemperature(value) {
+        nightLightPrefs.temperature = Math.max(1000, Math.min(6500, Math.round(value)))
+        if (nightLight)
+            runCmd("hyprctl hyprsunset temperature " + nightLightPrefs.temperature)
     }
 
     Process {
@@ -281,7 +290,7 @@ Singleton {
         nightLightRevision++
         nightLight = !nightLight
         nightLightPrefs.enabled = nightLight
-        const cmd = nightLight ? "hyprsunset -t 3500" : "pkill -x hyprsunset"
+        const cmd = nightLight ? "hyprsunset -t " + nightLightPrefs.temperature : "pkill -x hyprsunset"
         runCmd(cmd)
     }
 

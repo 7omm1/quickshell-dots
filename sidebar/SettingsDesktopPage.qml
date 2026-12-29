@@ -2,6 +2,7 @@ import Quickshell
 import Quickshell.Io
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import QtQuick.Dialogs
 import "../services"
 
@@ -12,6 +13,7 @@ ColumnLayout {
     property var cards: []
     property string status: ""
     property bool monitorPending: false
+    property int monitorSeconds: 0
     readonly property string script: Quickshell.shellDir + "/scripts/settings-desktop.py"
     Layout.fillWidth: true
     Layout.fillHeight: true
@@ -87,8 +89,10 @@ ColumnLayout {
                     System.avatar = result.avatar;
                 if (result.pending !== undefined) {
                     page.monitorPending = result.pending;
-                    if (result.pending)
+                    if (result.pending) {
+                        page.monitorSeconds = 15;
                         previewTimeout.restart();
+                    }
                     else
                         previewTimeout.stop();
                 }
@@ -101,8 +105,13 @@ ColumnLayout {
 
     Timer {
         id: previewTimeout
-        interval: 15000
+        interval: 1000
+        repeat: true
         onTriggered: {
+            page.monitorSeconds--;
+            if (page.monitorSeconds > 0)
+                return;
+            stop();
             page.monitorPending = false;
             page.status = "Terminó la prueba de pantalla.";
             page.refresh();
@@ -143,6 +152,9 @@ ColumnLayout {
         Layout.fillWidth: true
         spacing: 8
 
+        SettingsCaption {
+            text: "Se restaurará la configuración anterior en " + page.monitorSeconds + " s."
+        }
         MiniBtn {
             label: "Conservar este modo"
             enabled: !change.running
@@ -228,6 +240,21 @@ ColumnLayout {
         title: "Modo nocturno"
         on: UIState.nightLight
         onToggled: UIState.toggleNightLight()
+    }
+
+    ColumnLayout {
+        visible: page.kind === "displays"
+        Layout.fillWidth: true
+        SettingsCaption { text: "Intensidad de luz nocturna: " + Math.round((6500 - UIState.nightLightTemperature) / 55) + "%" }
+        Controls.Slider {
+            Layout.fillWidth: true
+            from: 0
+            to: 100
+            stepSize: 1
+            value: (6500 - UIState.nightLightTemperature) / 55
+            Accessible.name: "Intensidad de luz nocturna"
+            onMoved: UIState.setNightLightTemperature(6500 - value * 55)
+        }
     }
 
     GridLayout {

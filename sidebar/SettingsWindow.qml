@@ -79,6 +79,14 @@ Window {
         win.closeRequested();
     }
     Shortcut {
+        sequence: "Ctrl+Tab"
+        onActivated: win.selectTab((win.currentTab + 1) % win.sections.length)
+    }
+    Shortcut {
+        sequence: "Ctrl+Shift+Tab"
+        onActivated: win.selectTab((win.currentTab + win.sections.length - 1) % win.sections.length)
+    }
+    Shortcut {
         sequence: "Escape"
         onActivated: win.closeRequested()
     }
@@ -141,6 +149,20 @@ Window {
                             }
                         }
                     }
+                }
+            }
+
+            SettingsTextField {
+                id: search
+                Layout.fillWidth: true
+                placeholderText: "Buscar una sección…"
+                Accessible.name: "Buscar una sección de ajustes"
+                onAccepted: {
+                    const query = text.trim().toLocaleLowerCase();
+                    const index = win.sections.findIndex(section =>
+                        section.name.toLocaleLowerCase().includes(query) || section.shortName.toLocaleLowerCase().includes(query));
+                    if (query && index >= 0)
+                        win.selectTab(index);
                 }
             }
 

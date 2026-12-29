@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Layouts
+import QtQuick.Controls as Controls
 import "../services"
 
 Rectangle {
@@ -7,6 +8,7 @@ Rectangle {
     property string heading
     property string icon
     property var entries: []
+    property bool expanded: false
     Layout.fillWidth: true
     implicitHeight: rows.implicitHeight + 24
     radius: Theme.radiusLg
@@ -19,12 +21,15 @@ Rectangle {
         anchors.margins: 12
         spacing: 3
 
-        SettingsHeading {
-            text: group.icon + "  " + group.heading
+        Controls.Button {
+            Layout.fillWidth: true
+            text: group.icon + "  " + group.heading + (group.expanded ? "  ▴" : "  ▾")
+            Accessible.name: group.heading
+            onClicked: group.expanded = !group.expanded
         }
 
         Repeater {
-            model: group.entries.length
+            model: group.expanded ? group.entries.length : 0
             delegate: RowLayout {
                 id: info
                 required property int index
