@@ -306,7 +306,7 @@ Scope {
                                         SquareBtn {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 68
-                                            icon: "󰜉"; label: "Reiniciar QS"; ink: Theme.foam
+                                            icon: "󰜉"; label: "Reiniciar QS"; ink: Theme.accent
                                             onAct: Quickshell.reload(true)
                                         }
                                     }
@@ -350,7 +350,7 @@ Scope {
                                         SquareBtn {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 68
-                                            icon: "󰐪"; label: "Impresoras"; ink: Theme.foam
+                                            icon: "󰐪"; label: "Impresoras"; ink: Theme.accent
                                             active: UIState.toolDialog === "printers"
                                             onAct: UIState.toggleTool("printers")
                                         }
@@ -484,7 +484,7 @@ Scope {
                                         SquareBtn {
                                             Layout.fillWidth: true
                                             Layout.preferredHeight: 66
-                                            icon: "󰹑"; label: "Captura"; ink: Theme.foam
+                                            icon: "󰹑"; label: "Captura"; ink: Theme.accent
                                             active: UIState.captureDialog
                                             onAct: UIState.toggleCaptureDialog()
                                         }
