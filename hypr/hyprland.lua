@@ -11,10 +11,6 @@
 -- ==========================================================
 local terminal = [[sh -c 'helper="$HOME/.config/quickshell/scripts/settings-desktop.py"; if [ -f "$helper" ]; then exec python3 "$helper" terminal "$@"; elif [ "$#" -gt 0 ]; then exec kitty -e "$@"; else exec kitty; fi' terminal]]
 local fileManager = [[sh -c 'helper="$HOME/.config/quickshell/scripts/settings-desktop.py"; if [ -f "$helper" ]; then exec python3 "$helper" files; else exec xdg-open "$HOME"; fi']]
--- Wofi con el plugin de selección por ratón; si no está instalado,
--- cae al lanzador propio del shell. La hoja de estilos la genera
--- scripts/sync-theme-external.sh con la paleta activa del shell; si aún
--- no existe, se usa la de reserva incluida en el repo.
 local menu = "qs ipc call shell toggleLauncher"
 
 -- ==========================================================
@@ -161,8 +157,7 @@ hl.on("hyprland.start", function()
 	-- Lanza las entradas XDG también en sesiones Hyprland sin UWSM.
 	hl.exec_cmd([[sh -c 'systemctl --user import-environment WAYLAND_DISPLAY HYPRLAND_INSTANCE_SIGNATURE XDG_CURRENT_DESKTOP XDG_SESSION_TYPE && systemctl --user start xdg-desktop-autostart.target']])
 
-	-- Aplica los bordes del último tema guardado y genera el CSS de Wofi
-	-- (el shell volverá a sincronizarlo cuando cargue su paleta).
+	-- Apply the saved theme until the shell synchronizes its palette.
 	hl.exec_cmd([[sh -c '"$HOME/.config/quickshell/scripts/sync-theme-external.sh" >/dev/null 2>&1 || true']])
 	-- Daemon de wallpapers: awww (fork de swww) o swww.
 	hl.exec_cmd([[sh -c 'command -v awww-daemon >/dev/null && exec awww-daemon; command -v swww-daemon >/dev/null && exec swww-daemon']])
@@ -297,12 +292,6 @@ hl.layer_rule({ match = { namespace = "qs-bar-popout" }, blur = true, ignore_alp
 hl.layer_rule({ match = { namespace = "qs-wallpapers" }, blur = true, ignore_alpha = 0.8 })
 hl.layer_rule({ match = { namespace = "qs-launcher" }, blur = true, ignore_alpha = 0.8, xray = true })
 hl.layer_rule({ match = { namespace = "qs-notifications" }, blur = true, ignore_alpha = 0.8 })
-
--- Wofi (lanzador). El fondo de la ventana es transparente y el panel usa
--- alpha ~0.38, así que el blur deja ver lo que hay detrás (ventanas incluidas).
--- xray = false difumina todo lo que queda debajo, no solo el wallpaper;
--- ignore_alpha bajo evita difuminar el hueco transparente de las esquinas.
-hl.layer_rule({ match = { namespace = "wofi" }, blur = true, ignore_alpha = 0.25, xray = false })
 
 -- ==========================================================
 -- Overrides por equipo (se cargan al final para que puedan

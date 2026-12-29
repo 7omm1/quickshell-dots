@@ -206,10 +206,7 @@ Singleton {
     }
 
     // ═══════════════════════════════════════════════════════════════
-    //  SINCRONIZACIÓN EXTERNA — Hyprland + Wofi
-    //  Escribe la paleta activa en ~/.cache/quickshell_theme_colors y
-    //  lanza scripts/sync-theme-external.sh, que pinta los bordes de las
-    //  ventanas de Hyprland y genera la hoja de estilos de Wofi.
+    //  Sync the palette with Hyprland, Yazi, and Kitty.
     // ═══════════════════════════════════════════════════════════════
     function _hexColor(c) {
         const col = Qt.color(c)
@@ -491,7 +488,7 @@ Singleton {
         printErrors: false
     }
 
-    // Debounce + proceso para volcar el tema a Hyprland/Wofi.
+    // Debounce external theme synchronization.
     Timer {
         id: syncExternalTimer
         interval: 120

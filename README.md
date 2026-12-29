@@ -14,7 +14,7 @@ Barra, paneles, lanzador, controles multimedia, portapapeles y pantalla de bloqu
 - **Todo a mano:** lanzador, historial de notificaciones, portapapeles con elementos fijados y controles de audio por aplicación.
 - **Personalización:** temas, integración con pywal y colores compartidos con Kitty y Yazi; selector de fondos y tema SDDM a juego.
 - **Herramientas integradas:** capturas, grabación de pantalla, impresoras, accesibilidad, proyección y controles de sesión.
-- **Configuración incluida:** Hyprland y ajustes para aplicaciones como Kitty, Wofi, Neovim, Zsh, Yazi, Cava y Btop.
+- **Configuración incluida:** Hyprland y ajustes para aplicaciones como Kitty, Neovim, Zsh, Yazi, Cava y Btop.
 
 | Escritorio | Lanzador |
 |:---:|:---:|

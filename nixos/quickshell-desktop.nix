@@ -1,7 +1,7 @@
 # Quickshell Dots — módulo NixOS "todo en uno"
 #
 # Añade el escritorio completo (Hyprland + Quickshell), las aplicaciones y
-# las herramientas que usan las configs de dotfiles (kitty, wofi, zsh,
+# las herramientas que usan las configs de dotfiles (kitty, zsh,
 # Neovim/LazyVim, yazi, btop, cava...). Es opcional: si prefieres declarar
 # todo a mano, usa las listas del README.
 #
@@ -32,7 +32,7 @@
   hardware.bluetooth.enable = true;
   services.power-profiles-daemon.enable = true;
 
-  # Fuente usada por la barra, kitty y wofi.
+  # Fuente usada por la barra y kitty.
   fonts.packages = with pkgs; [
     nerd-fonts.jetbrains-mono
   ];
@@ -45,7 +45,6 @@
     qt6.qtdeclarative
     qt6.qtsvg
     kitty
-    wofi
     zsh
 
     # Utilidades del shell

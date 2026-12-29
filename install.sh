@@ -131,20 +131,12 @@ declare -A MSG=(
 
     [en_skip_dotfiles]="Skipping app configs"
     [es_skip_dotfiles]="Omito las configs de aplicaciones"
-    [en_confirm_dotfiles]="Install configs for wofi, kitty, nvim, zsh, yazi, cava, btop, swappy and GTK/Qt? [Y/n]"
-    [es_confirm_dotfiles]="¿Instalar configs de wofi, kitty, nvim, zsh, yazi, cava, btop, swappy y GTK/Qt? [Y/n]"
-    [en_dotfiles_linked]="App configs linked (wofi, kitty, nvim, cava, yazi, btop, swappy, GTK/Qt)"
-    [es_dotfiles_linked]="Configs de aplicaciones enlazadas (wofi, kitty, nvim, cava, yazi, btop, swappy, GTK/Qt)"
+    [en_confirm_dotfiles]="Install configs for kitty, nvim, zsh, yazi, cava, btop, swappy and GTK/Qt? [Y/n]"
+    [es_confirm_dotfiles]="¿Instalar configs de kitty, nvim, zsh, yazi, cava, btop, swappy y GTK/Qt? [Y/n]"
+    [en_dotfiles_linked]="App configs linked (kitty, nvim, cava, yazi, btop, swappy, GTK/Qt)"
+    [es_dotfiles_linked]="Configs de aplicaciones enlazadas (kitty, nvim, cava, yazi, btop, swappy, GTK/Qt)"
     [en_zsh_linked]="zsh: %s"
     [es_zsh_linked]="zsh: %s"
-    [en_wofi_plugin_ok]="wofi-hover plugin built"
-    [es_wofi_plugin_ok]="Plugin wofi-hover compilado"
-    [en_wofi_plugin_fail]="Could not build wofi-hover; wofi works without mouse-follow"
-    [es_wofi_plugin_fail]="No se pudo compilar wofi-hover; wofi funciona sin seguir al ratón"
-    [en_wofi_no_gcc]="gcc not found: wofi works without mouse-follow"
-    [es_wofi_no_gcc]="gcc no encontrado: wofi funciona sin seguir al ratón"
-    [en_wofi_icons_ok]="wofi-mono icon theme generated"
-    [es_wofi_icons_ok]="Tema de iconos wofi-mono generado"
     [en_zsh_chsh]="To use zsh by default: chsh -s %s"
     [es_zsh_chsh]="Para usar zsh por defecto: chsh -s %s"
     [en_compat]="%s -> %s (compatibility alias for %s)"
@@ -297,7 +289,7 @@ Opciones:
       --sddm         Instalar/actualizar el tema de login SDDM (instala
                      el paquete sddm si falta).
       --no-sddm      Omitir el tema SDDM.
-      --dotfiles     Instalar/actualizar las configs de apps (wofi, kitty, nvim, zsh...).
+      --dotfiles     Instalar/actualizar las configs de apps (kitty, nvim, zsh...).
       --no-dotfiles  Omitir la configuración de aplicaciones.
       --no-font      Omitir la fuente JetBrainsMono Nerd Font.
       --copy         Copiar la shell y Hyprland al instalar.
@@ -331,7 +323,7 @@ Options:
       --sddm         Install/update the SDDM login theme (installs the
                      sddm package if it is missing).
       --no-sddm      Skip the SDDM theme.
-      --dotfiles     Install/update the app configs (wofi, kitty, nvim, zsh...).
+      --dotfiles     Install/update the app configs (kitty, nvim, zsh...).
       --no-dotfiles  Leave ~/.config app folders untouched.
       --no-font      Skip the JetBrainsMono Nerd Font.
       --copy         Copy the shell and Hyprland on installation.
@@ -523,7 +515,7 @@ install_dependencies() {
         arch)
             core=(qt6-base qt6-declarative qt6-5compat qt6-svg pipewire wireplumber
                   brightnessctl networkmanager bluez bluez-utils power-profiles-daemon
-                  grim slurp wf-recorder swappy libnotify kitty wofi zsh neovim
+                  grim slurp wf-recorder swappy libnotify kitty zsh neovim
                   ripgrep fd unzip gcc make git nodejs npm)
             hypr=(hyprland)
             extra=(cliphist wl-clipboard cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
@@ -533,7 +525,7 @@ install_dependencies() {
         fedora)
             core=(qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtsvg pipewire
                   wireplumber brightnessctl NetworkManager bluez power-profiles-daemon
-                  grim slurp wf-recorder swappy libnotify kitty wofi zsh neovim
+                  grim slurp wf-recorder swappy libnotify kitty zsh neovim
                   ripgrep fd-find unzip gcc make git nodejs npm)
             hypr=(hyprland)
             extra=(cliphist wl-clipboard cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
@@ -543,7 +535,7 @@ install_dependencies() {
         debian)
             core=(pipewire wireplumber brightnessctl network-manager bluez
                   power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin
-                  kitty wofi zsh neovim ripgrep fd-find unzip gcc make git nodejs npm)
+                  kitty zsh neovim ripgrep fd-find unzip gcc make git nodejs npm)
             hypr=(hyprland)
             extra=(cliphist wl-clipboard cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
                    nerd-dictation wvkbd gnome-network-displays btop cava yazi
@@ -552,7 +544,7 @@ install_dependencies() {
         opensuse)
             core=(pipewire wireplumber brightnessctl NetworkManager bluez
                   power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools
-                  kitty wofi zsh neovim ripgrep fd unzip gcc make git nodejs npm)
+                  kitty zsh neovim ripgrep fd unzip gcc make git nodejs npm)
             hypr=(hyprland)
             extra=(cliphist wl-clipboard cups system-config-printer usbutils swww mpvpaper gpu-screen-recorder
                    hyprsunset nerd-dictation wvkbd gnome-network-displays btop cava yazi
@@ -621,7 +613,7 @@ install_dependencies_nixos() {
         quickshell hyprland qt6.qt5compat qt6.qtdeclarative
         brightnessctl swww mpvpaper power-profiles-daemon
         wf-recorder slurp grim swappy hyprsunset cliphist wl-clipboard
-        kitty wofi zsh neovim btop cava yazi imv zathura mpv papirus-icon-theme
+        kitty zsh neovim btop cava yazi imv zathura mpv papirus-icon-theme
         ripgrep fd unzip gcc make git nodejs npm lazygit
       ];
       programs.hyprland.enable = true;
@@ -644,7 +636,7 @@ EOF
         quickshell hyprland qt6.qt5compat qt6.qtdeclarative
         brightnessctl swww mpvpaper power-profiles-daemon
         wf-recorder slurp grim swappy hyprsunset cliphist wl-clipboard
-        kitty wofi zsh neovim btop cava yazi imv zathura mpv papirus-icon-theme
+        kitty zsh neovim btop cava yazi imv zathura mpv papirus-icon-theme
         ripgrep fd unzip gcc make git nodejs npm lazygit
       ];
       programs.hyprland.enable = true;
@@ -800,27 +792,8 @@ install_dotfiles() {
         return 0
     fi
 
-    # Plugin de wofi que hace que la selección siga al ratón.
-    local wofidir="$base/config/wofi"
-    if command -v gcc &>/dev/null && [ -x "$wofidir/build-hover.sh" ]; then
-        if ( cd "$wofidir" && ./build-hover.sh >/dev/null 2>&1 ); then
-            success wofi_plugin_ok
-        else
-            warn wofi_plugin_fail
-        fi
-    elif [ ! -f "$wofidir/libwofi-hover.so" ]; then
-        warn wofi_no_gcc
-    fi
-
     files apps link
     success dotfiles_linked
-
-    # Iconos monocromo para wofi (si el script está disponible).
-    if [ -x "$wofidir/monochrome-icons.sh" ] && command -v wofi &>/dev/null; then
-        if bash "$wofidir/monochrome-icons.sh" >/dev/null 2>&1; then
-            success wofi_icons_ok
-        fi
-    fi
 
     if command -v zsh &>/dev/null && [ "${SHELL:-}" != "$(command -v zsh)" ]; then
         info zsh_chsh "$(command -v zsh)"

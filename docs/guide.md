@@ -80,14 +80,13 @@ the inline GIF preview runs at 50 fps. Full clip: [assets/demo.mp4](../assets/de
 | translate-shell (`trans`) | Sidebar translator (optional) |
 | pywal | Dynamic colors (optional) |
 | kitty | Terminal used by the keybinds |
-| wofi | Launcher (`wofi-hover` plugin included) |
 | zsh | Shell config (`~/.zshrc`) |
 | Neovim + LazyVim | `dotfiles/config/nvim` (LazyVim bootstraps itself) |
 | ripgrep, fd, unzip, gcc, make, git, nodejs, npm | Neovim/LazyVim toolchain (Telescope, Mason, treesitter) |
 | lazygit | Optional git UI inside Neovim |
 | yazi, cava, btop | File manager, visualizer, monitor (optional) |
 | imv, zathura, mpv | Openers configured in yazi (optional) |
-| papirus-icon-theme | Icons used by the Qt/Wofi configs (optional) |
+| papirus-icon-theme | Icons used by the Qt configs (optional) |
 
 Hyprland is required, not optional: workspaces, IPC and window recording all
 use Hyprland's API. Other compositors (niri, sway, etc.) are not supported
@@ -107,8 +106,8 @@ The commands above install the current checkout. For a published release, use th
    package manager (pacman, apt, dnf, zypper).
 2. Installs the JetBrainsMono Nerd Font.
 3. Symlinks `~/.config/quickshell` to this repo (use `--copy` for a copy).
-4. Links the app configs from `dotfiles/` (wofi, kitty, nvim, zsh, yazi, cava,
-   btop, swappy, GTK/Qt), building the `wofi-hover` plugin and the mono icon theme, and
+4. Links the app configs from `dotfiles/` (kitty, nvim, zsh, yazi, cava,
+   btop, swappy, GTK/Qt), and
    generates the initial Kitty/Yazi theme files from the default palette.
 5. Links `~/.config/hypr/hyprland.lua` to `hypr/hyprland.lua` (after backing
    up yours) and creates `~/.config/hypr/quickshell-host.lua` for
@@ -137,7 +136,7 @@ The installer speaks **English and Spanish**. It picks the language from
       --no-hypr    leave ~/.config/hypr untouched
       --sddm       install/update the SDDM theme (installs sddm if missing)
       --no-sddm    skip SDDM
-      --dotfiles   install/update the app configs (wofi, kitty, nvim, zsh...)
+      --dotfiles   install/update the app configs (kitty, nvim, zsh...)
       --no-dotfiles leave ~/.config app folders untouched
       --no-font    skip the Nerd Font
       --copy       copy files instead of symlinking
@@ -186,8 +185,6 @@ The `dotfiles/` tree is symlinked into `~/.config` (and `~/.zshrc`), so
 editing them is editing this repo:
 
 ```
-dotfiles/config/wofi/       config, style, wofi-hover (mouse-follow plugin)
-dotfiles/config/wofi-gtk/   monochrome icon settings used by wofi-mono
 dotfiles/config/kitty/      kitty.conf (colours included from the cache)
 dotfiles/config/nvim/       LazyVim (init.lua, lua/config, lua/plugins, lazy-lock)
 dotfiles/config/yazi/       yazi.toml, keymap.toml, init.lua and plugins/
@@ -200,10 +197,7 @@ dotfiles/config/qtengine/   Qt colors + config
 dotfiles/home/.zshrc        zsh config
 ```
 
-`install.sh` compiles `libwofi-hover.so` locally with `gcc` (it is not
-committed, it is ABI-independent thanks to `LD_PRELOAD`) and regenerates the
-`wofi-mono` icon theme. Use `--no-dotfiles` to skip all of this. zsh is not
-forced as login shell; the installer prints the `chsh` command.
+Use `--no-dotfiles` to skip app configuration. zsh is not forced as the login shell; the installer prints the `chsh` command.
 
 Swappy automatically saves screenshots to `~/Pictures/Screenshots` when it
 closes, creating the directory if needed. Change `save_dir` in its config to
@@ -264,7 +258,7 @@ imports = [
 environment.systemPackages = with pkgs; [
   quickshell hyprland brightnessctl swww mpvpaper
   power-profiles-daemon wf-recorder slurp grim swappy hyprsunset
-  kitty wofi zsh neovim
+  kitty zsh neovim
   ripgrep fd unzip gcc gnumake git nodejs npm lazygit
 ];
 programs.hyprland.enable = true;
@@ -342,7 +336,6 @@ theme change:
 |---|---|---|
 | Kitty | `~/.cache/quickshell_kitty.conf` | Included from `kitty.conf`; reloads with `SIGUSR1` (no restart) |
 | Yazi | `~/.cache/quickshell_yazi_theme.toml` | Linked as `~/.config/yazi/theme.toml` |
-| Wofi | `~/.cache/quickshell_wofi.css` | Reloaded on next launch |
 | Hyprland | runtime | Active/inactive borders via `hyprctl` |
 
 The generated files are overwritten on every change: do not edit them by hand.
@@ -403,7 +396,7 @@ sudo systemctl enable sddm
 │   ├── quickshell-host.example.lua  # template for per-machine settings
 │   └── ...
 ├── dotfiles/
-│   ├── config/                      # wofi, kitty, nvim, cava, yazi, btop, GTK/Qt
+│   ├── config/                      # kitty, nvim, cava, yazi, btop, GTK/Qt
 │   └── home/.zshrc
 ├── scripts/                         # recording, casting, printers, voice
 ├── sddm-theme-quickshell/           # SDDM greeter (+ nixos.nix)
