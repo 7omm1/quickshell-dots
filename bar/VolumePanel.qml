@@ -12,14 +12,14 @@ ColumnLayout {
 
         Rectangle {
             width: 40; height: 40; radius: 13
-            color: Qt.rgba(Theme.foam.r, Theme.foam.g, Theme.foam.b, 0.14)
+            color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.14)
             border.width: 1
-            border.color: Qt.rgba(Theme.foam.r, Theme.foam.g, Theme.foam.b, 0.28)
+            border.color: Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.28)
 
             Text {
                 anchors.centerIn: parent
                 text: Audio.volumeIcon(Audio.outputVolume, Audio.outputMuted)
-                color: Audio.outputMuted ? Theme.rose : Theme.foam
+                color: Audio.outputMuted ? Theme.rose : Theme.accent
                 font.family: Theme.font
                 font.pixelSize: 19
             }
@@ -78,7 +78,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 value: Audio.outputVolume
                 muted: Audio.outputMuted
-                accent: Theme.foam
+                accent: Theme.accent
                 icon: Audio.volumeIcon(Audio.outputVolume, false)
                 onMoved: (v) => System.setVolume(v)
                 onMutePressed: System.toggleMute()
@@ -162,7 +162,7 @@ ColumnLayout {
 
                                 Text {
                                     text: Audio.iconFor(modelData)
-                                    color: active ? Theme.foam : Theme.fgMute
+                                    color: active || outRowMa.containsMouse ? Theme.accent : Theme.fgMute
                                     font.family: Theme.font
                                     font.pixelSize: 13
                                 }
@@ -178,7 +178,7 @@ ColumnLayout {
                                 Text {
                                     visible: active
                                     text: "󰄬"
-                                    color: Theme.foam
+                                    color: Theme.accent
                                     font.family: Theme.font
                                     font.pixelSize: 12
                                 }
@@ -230,7 +230,7 @@ ColumnLayout {
 
                                 Text {
                                     text: Audio.iconFor({ properties: {}, description: modelData.label, name: "", isSink: true })
-                                    color: Theme.fgMute
+                                    color: profRowMa.containsMouse ? Theme.accent : Theme.fgMute
                                     font.family: Theme.font
                                     font.pixelSize: 13
                                 }
@@ -288,7 +288,7 @@ ColumnLayout {
                 Layout.fillWidth: true
                 value: Audio.inputVolume
                 muted: Audio.inputMuted
-                accent: Theme.iris
+                accent: Theme.accent
                 icon: Audio.microphoneIcon(false)
                 onMoved: (v) => System.setMicVolume(v)
                 onMutePressed: System.toggleMicMute()
@@ -367,7 +367,7 @@ ColumnLayout {
 
                                 Text {
                                     text: "󰍬"
-                                    color: active ? Theme.iris : Theme.fgMute
+                                    color: active || inRowMa.containsMouse ? Theme.accent : Theme.fgMute
                                     font.family: Theme.font
                                     font.pixelSize: 13
                                 }
@@ -383,7 +383,7 @@ ColumnLayout {
                                 Text {
                                     visible: active
                                     text: "󰄬"
-                                    color: Theme.iris
+                                    color: Theme.accent
                                     font.family: Theme.font
                                     font.pixelSize: 12
                                 }

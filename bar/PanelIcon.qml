@@ -11,6 +11,7 @@ Item {
     property string icon: ""
     property color  iconColor: Theme.fg
     property color  iconActiveColor: Theme.accent
+    property color  iconHoverColor: Theme.fg
     property bool   active: false
     property var    state: null
     property bool   framed: true
@@ -49,7 +50,7 @@ Item {
         text: root.icon
         color: root.active
             ? root.iconActiveColor
-            : (ma.containsMouse ? Theme.fg : root.iconColor)
+            : (ma.containsMouse ? root.iconHoverColor : root.iconColor)
         font.family: Theme.font
         font.pixelSize: 14
         Behavior on color { ColorAnimation { duration: 150 } }

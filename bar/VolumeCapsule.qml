@@ -41,9 +41,10 @@ Item {
 
         Text {
             text: Audio.volumeIcon(Audio.outputVolume, Audio.outputMuted)
-            color: Audio.outputMuted ? Theme.rose : Theme.foam
+            color: (ma.containsMouse || (root.state && root.state.open)) ? Theme.accent : Theme.fg
             font.family: Theme.font
             font.pixelSize: 14
+            Behavior on color { ColorAnimation { duration: 150 } }
         }
 
         Text {

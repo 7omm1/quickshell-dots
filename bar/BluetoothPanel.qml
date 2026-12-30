@@ -110,7 +110,7 @@ ColumnLayout {
             id: btScanIcon
             visible: System.btAvailable && System.btPowered
             text: System.btScanning ? "󰄉" : "󰑐"
-            color: System.btScanning ? Theme.accent : Theme.fgMute
+            color: System.btScanning || btScanMa.containsMouse ? Theme.accent : Theme.fgMute
             font.family: Theme.font
             font.pixelSize: 14
 
@@ -190,7 +190,7 @@ ColumnLayout {
 
                         Text {
                             text: "󰂯"
-                            color: modelData.connected ? Theme.accent : Theme.fgMute
+                            color: modelData.connected || btMouse.containsMouse ? Theme.accent : Theme.fgMute
                             font.family: Theme.font; font.pixelSize: 12
                         }
                         Text {

@@ -1082,6 +1082,7 @@ Scope {
                             clip: true
 
                             GummyMouseArea {
+                                id: clockMa
                                 anchors.fill: parent
                                 acceptedButtons: Qt.NoButton
                                 onEntered: UIState.enterBarPanel("calendar")
@@ -1104,17 +1105,19 @@ Scope {
 
                                 Text {
                                     text: Clock.dayShort
-                                    color: Theme.fgDim
+                                    color: (clockMa.containsMouse || UIState.barPanel === "calendar") ? Theme.accent : Theme.fg
                                     font.family: Theme.font
                                     font.pixelSize: 12
+                                    Behavior on color { ColorAnimation { duration: 150 } }
                                 }
                                 Rectangle { width: 1; height: 14; color: Theme.borderSep }
                                 Text {
                                     text: Clock.time
-                                    color: Theme.fg
+                                    color: (clockMa.containsMouse || UIState.barPanel === "calendar") ? Theme.accent : Theme.fg
                                     font.family: Theme.font
                                     font.pixelSize: 14
                                     font.bold: true
+                                    Behavior on color { ColorAnimation { duration: 150 } }
                                 }
                                 Item {
                                     id: dndIndicator
@@ -1241,8 +1244,9 @@ Scope {
                                                 onUnhovered: UIState.leaveBarPanel("wifi")
                                                 icon: System.netType === "ethernet" ? "󰈀"
                                                     : (System.netType === "wifi" ? "󰤨" : "󰤭")
-                                                iconColor: System.netType === "offline" ? Theme.fgMute : Theme.accent
-                                                iconActiveColor: Theme.foam
+                                                iconColor: Theme.fg
+                                                iconHoverColor: Theme.accent
+                                                iconActiveColor: Theme.accent
                                                 active: WifiPanelState.open
                                                 Layout.alignment: Qt.AlignVCenter
                                             }
@@ -1278,7 +1282,8 @@ Scope {
                                                 onHovered: UIState.enterBarPanel("bluetooth")
                                                 onUnhovered: UIState.leaveBarPanel("bluetooth")
                                                 icon: System.btAvailable && System.btPowered ? "󰂯" : "󰂲"
-                                                iconColor: System.btAvailable && System.btPowered ? Theme.accent : Theme.fgMute
+                                                iconColor: Theme.fg
+                                                iconHoverColor: Theme.accent
                                                 iconActiveColor: Theme.accent
                                                 active: BluetoothPanelState.open
                                                 Layout.alignment: Qt.AlignVCenter
@@ -1311,9 +1316,8 @@ Scope {
                                                     text: "󰅇"
                                                     font.family: Theme.font
                                                     font.pixelSize: 15
-                                                    color: UIState.clipboardOpen
-                                                        ? Theme.accent
-                                                        : (clipMa.containsMouse ? Theme.fg : Theme.fgDim)
+                                                    color: (clipMa.containsMouse || UIState.clipboardOpen)
+                                                        ? Theme.accent : Theme.fg
                                                     Behavior on color { ColorAnimation { duration: 150 } }
                                                 }
 

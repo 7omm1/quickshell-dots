@@ -97,7 +97,7 @@ Item {
                     Rectangle {
                         width: 28; height: 28; radius: 8
                         color: pm.containsMouse ? Theme.tintHover : "transparent"
-                        Text { anchors.centerIn: parent; text: "󰅁"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: 16 }
+                        Text { anchors.centerIn: parent; text: "󰅁"; color: pm.containsMouse ? Theme.accent : Theme.fgMute; font.family: Theme.font; font.pixelSize: 16 }
                         MouseArea { id: pm; anchors.fill: parent; hoverEnabled: true; onClicked: root.navigate(-1) }
                     }
 
@@ -111,7 +111,7 @@ Item {
                     Rectangle {
                         width: 28; height: 28; radius: 8
                         color: nm.containsMouse ? Theme.tintHover : "transparent"
-                        Text { anchors.centerIn: parent; text: "󰅂"; color: Theme.fgDim; font.family: Theme.font; font.pixelSize: 16 }
+                        Text { anchors.centerIn: parent; text: "󰅂"; color: nm.containsMouse ? Theme.accent : Theme.fgMute; font.family: Theme.font; font.pixelSize: 16 }
                         MouseArea { id: nm; anchors.fill: parent; hoverEnabled: true; onClicked: root.navigate(1) }
                     }
                 }
@@ -169,7 +169,7 @@ Item {
                         anchors.centerIn: parent
                         text: parent.displayNum
                         color: parent.isToday ? Theme.onAccent
-                             : parent.isSelected ? Theme.accent
+                             : parent.isSelected || ma.containsMouse ? Theme.accent
                              : (parent.isCurrentMonth ? Theme.fg : Theme.fgSubtle)
                         font.family: Theme.font; font.pixelSize: 12; font.bold: parent.isToday || parent.isSelected || parent.isCurrentMonth
                     }

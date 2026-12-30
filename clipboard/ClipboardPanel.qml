@@ -113,7 +113,7 @@ ColumnLayout {
             Text {
                 anchors.centerIn: parent
                 text: "󰅖"
-                color: Theme.fgMute
+                color: closeMa.containsMouse ? Theme.accent : Theme.fgMute
                 font.family: Theme.font
                 font.pixelSize: 13
             }
@@ -221,15 +221,17 @@ ColumnLayout {
                     Text {
                         anchors.centerIn: parent
                         text: modelData.label + "  " + modelData.count
-                        color: panel.activeTab === index
-                            ? Theme.fg : Theme.fgMute
+                        color: panel.activeTab === index || tabMa.containsMouse
+                            ? Theme.accent : Theme.fgMute
                         font.family: Theme.font
                         font.pixelSize: 12
                         font.bold: panel.activeTab === index
                     }
 
                     MouseArea {
+                        id: tabMa
                         anchors.fill: parent
+                        hoverEnabled: true
                         cursorShape: Qt.PointingHandCursor
                         onClicked: panel.activeTab = index
                     }

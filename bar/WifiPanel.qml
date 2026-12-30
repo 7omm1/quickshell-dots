@@ -8,7 +8,7 @@ ColumnLayout {
     id: panel
 
     property string pwdSsid: ""
-    readonly property color wifiColor: System.netType === "offline" ? Theme.fgMute : Theme.foam
+    readonly property color wifiColor: System.netType === "offline" ? Theme.fgMute : Theme.accent
 
     onPwdSsidChanged: {
         if (pwdSsid !== "") Qt.callLater(function() {
@@ -80,8 +80,8 @@ ColumnLayout {
             id: wifiToggle
             visible: System.wifiAvailable
             width: 42; height: 22; radius: 11
-            color: System.wifiEnabled ? Theme.foam : Theme.bgInput
-            border.color: System.wifiEnabled ? Theme.foam : Theme.borderFocus
+            color: System.wifiEnabled ? Theme.accent : Theme.bgInput
+            border.color: System.wifiEnabled ? Theme.accent : Theme.borderFocus
             border.width: 1
 
             transform: Scale {
@@ -128,7 +128,7 @@ ColumnLayout {
             property real jellyY: 1
             id: wifiScanIcon
             text: "󰑐"
-            color: Theme.fgMute
+            color: wifiScanMa.containsMouse ? Theme.accent : Theme.fgMute
             font.family: Theme.font
             font.pixelSize: 14
 
@@ -202,7 +202,7 @@ ColumnLayout {
 
                         Text {
                             text: modelData.active ? "󰤨" : (modelData.secure ? "󰌾" : "󰤨")
-                            color: modelData.active ? Theme.foam : Theme.fgMute
+                            color: modelData.active || netHover.containsMouse || wifiBtnMouse.containsMouse ? Theme.accent : Theme.fgMute
                             font.family: Theme.font; font.pixelSize: 12
                         }
                         Text {
@@ -216,7 +216,7 @@ ColumnLayout {
                         Text {
                             visible: System.savedWifi[modelData.ssid] !== undefined
                             text: "󰌋"
-                            color: Theme.foam
+                            color: Theme.accent
                             opacity: 0.75
                             font.family: Theme.font; font.pixelSize: 10
                         }
@@ -227,11 +227,11 @@ ColumnLayout {
                             id: wifiBtn
                             width: 26; height: 26; radius: 13
                             color: modelData.active
-                                ? Qt.rgba(Theme.foam.r, Theme.foam.g, Theme.foam.b, 0.20)
+                                ? Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.20)
                                 : (wifiBtnMouse.containsMouse ? Theme.bgSurface : "transparent")
                             border.width: 1
                             border.color: modelData.active
-                                ? Theme.foam
+                                ? Theme.accent
                                 : (wifiBtnMouse.containsMouse ? Theme.fgMute : Theme.borderSep)
 
                             Behavior on color { ColorAnimation { duration: 160 } }
@@ -247,7 +247,7 @@ ColumnLayout {
                             Text {
                                 anchors.centerIn: parent
                                 text: modelData.active ? "󰄬" : (modelData.secure ? "󰌾" : "󰤨")
-                                color: modelData.active ? Theme.foam : Theme.fgMute
+                                color: modelData.active || wifiBtnMouse.containsMouse ? Theme.accent : Theme.fgMute
                                 font.family: Theme.font; font.pixelSize: 14
                                 Behavior on color { ColorAnimation { duration: 160 } }
                             }

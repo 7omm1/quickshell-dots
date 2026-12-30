@@ -222,12 +222,14 @@ Item {
                 Text {
                     anchors.centerIn: parent
                     text: card.pinned ? "󰐃" : "󰐄"
-                    color: card.pinned ? Theme.gold : Theme.fgMute
+                    color: card.pinned || pinMa.containsMouse ? Theme.accent : Theme.fgMute
                     font.family: Theme.font
                     font.pixelSize: 12
                 }
                 MouseArea {
+                    id: pinMa
                     anchors.fill: parent
+                    hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         Clipboard.togglePin(card.item)

@@ -41,7 +41,7 @@ Item {
             Text {
                 anchors.centerIn: parent
                 text: root.muted ? "󰝟" : root.icon
-                color: root.muted ? Theme.rose : root.accent
+                color: root.muted ? Theme.rose : (muteMa.containsMouse ? Theme.accent : Theme.fgMute)
                 font.family: Theme.font
                 font.pixelSize: 15
                 Behavior on color { ColorAnimation { duration: Theme.animFast } }
