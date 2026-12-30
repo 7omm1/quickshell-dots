@@ -75,7 +75,7 @@ Scope {
 
                     PathMove { x: frame.leftEdge + frame.corner; y: frame.barHeight }
                     PathLine { x: frame.sidebarLeft - frame.sidebarCorner; y: frame.barHeight }
-                    PathArc { x: frame.sidebarLeft; y: frame.barHeight + frame.sidebarCorner; radiusX: frame.sidebarCorner; radiusY: frame.sidebarCorner; direction: frame.sidebarGeometry ? PathArc.Counterclockwise : PathArc.Clockwise }
+                    PathArc { x: frame.sidebarLeft; y: frame.barHeight + frame.sidebarCorner; radiusX: frame.sidebarCorner; radiusY: frame.sidebarCorner; direction: PathArc.Clockwise }
                     PathLine { x: frame.sidebarLeft; y: frame.sidebarBottom - frame.sidebarCorner }
                     PathArc { x: frame.sidebarGeometry ? frame.sidebarLeft + frame.sidebarCorner : frame.width - frame.edge; y: frame.sidebarBottom; radiusX: frame.sidebarGeometry ? frame.sidebarCorner : 0; radiusY: frame.sidebarGeometry ? frame.sidebarCorner : 0; direction: PathArc.Counterclockwise }
                     PathLine { x: frame.width - frame.edge - (frame.sidebarGeometry ? frame.sidebarCorner : 0); y: frame.sidebarBottom }
