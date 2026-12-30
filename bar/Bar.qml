@@ -430,11 +430,6 @@ Scope {
                     onTapped: if (trayMenu.visible) trayMenu.closeAll()
                 }
 
-                Rectangle {
-                    anchors.fill: parent
-                    color: Theme.bgShell
-                }
-
                 Item {
                     id: barContent
                     anchors.fill: parent

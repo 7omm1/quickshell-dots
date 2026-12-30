@@ -41,9 +41,10 @@ Scope {
             readonly property real leftRight: leftPanelGeometry ? leftPanelGeometry.right : leftEdge
             readonly property real leftCorner: leftPanelGeometry ? leftPanelGeometry.corner : 0
             readonly property var monitor: Hyprland.monitorFor(modelData)
+            readonly property bool monitorFullscreen: !!(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
 
             screen: modelData
-            visible: sidebarGeometry || osdGeometry || leftPanelGeometry || !(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
+            visible: sidebarGeometry || osdGeometry || leftPanelGeometry || !monitorFullscreen
             color: "transparent"
             anchors.top: true
             anchors.bottom: true
@@ -66,11 +67,11 @@ Scope {
                     fillColor: Theme.bgShell
                     fillRule: ShapePath.OddEvenFill
                     strokeColor: "transparent"
-                    startX: 0; startY: frame.barHeight
-                    PathLine { x: frame.width; y: frame.barHeight }
+                    startX: 0; startY: frame.monitorFullscreen ? frame.barHeight : 0
+                    PathLine { x: frame.width; y: frame.monitorFullscreen ? frame.barHeight : 0 }
                     PathLine { x: frame.width; y: frame.height }
                     PathLine { x: 0; y: frame.height }
-                    PathLine { x: 0; y: frame.barHeight }
+                    PathLine { x: 0; y: frame.monitorFullscreen ? frame.barHeight : 0 }
 
                     PathMove { x: frame.leftEdge + frame.corner; y: frame.barHeight }
                     PathLine { x: frame.sidebarLeft - frame.sidebarCorner; y: frame.barHeight }
