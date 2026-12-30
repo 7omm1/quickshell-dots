@@ -2,7 +2,7 @@
 
 Un escritorio para Hyprland construido con [Quickshell](https://quickshell.outfoxxed.me) y Qt 6. Incluye la shell, la configuración de Hyprland y ajustes para aplicaciones de terminal.
 
-[Volver al README](../README.md) · [Plan de pruebas](pruebas-release.md) · [Notas de la beta](beta.md)
+[Volver al README en español](../README.es.md) · [Plan de pruebas](pruebas-release.md) · [Notas de la beta](beta.md)
 
 ## Contenido
 
