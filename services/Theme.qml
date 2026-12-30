@@ -17,6 +17,7 @@ Singleton {
     readonly property var themeList: [
         { id: "forest-vermilion",   name: "Cream × Forest × Vermilion" },
         { id: "aubergine-amber",    name: "Aubergine × Bone × Amber" },
+        { id: "violet-night",       name: "Royal Purple × Lilac × Gold" },
         { id: "midnight-lime",      name: "Midnight × Periwinkle × Lime" },
         { id: "ocean-coral",        name: "Ocean × Ice × Coral" },
         { id: "sand-teal",          name: "Sand × Ink × Teal" },
@@ -28,6 +29,7 @@ Singleton {
     readonly property var palettes: ({
         "forest-vermilion": { bg: "#EEE2CB", fg: "#1B4532", accent: "#EE4129" },
         "aubergine-amber":  { bg: "#2B1C33", fg: "#D9D3CC", accent: "#FF8C12" },
+        "violet-night":     { bg: "#100317", fg: "#D89BFF", accent: "#FFC400" },
         "midnight-lime":    { bg: "#8E7FE3", fg: "#1E1830", accent: "#C6FF24" },
         "ocean-coral":      { bg: "#102B46", fg: "#DCEFF4", accent: "#FF755C" },
         "sand-teal":        { bg: "#F2D3A2", fg: "#372E3C", accent: "#087F8C" }
