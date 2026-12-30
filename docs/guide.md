@@ -1,138 +1,138 @@
-# Guía de quickshell-dotfiles
+# quickshell-dotfiles guide
 
-Un escritorio para Hyprland construido con [Quickshell](https://quickshell.outfoxxed.me) y Qt 6. Incluye la shell, la configuración de Hyprland y ajustes para aplicaciones de terminal.
+A Hyprland desktop built with [Quickshell](https://quickshell.outfoxxed.me) and Qt 6. The repository includes the shell, a Hyprland configuration and application dotfiles.
 
-[Volver al README en español](../README.es.md) · [Plan de pruebas](pruebas-release.md) · [Notas de la beta](beta.md)
+[Español](guide.es.md) · [Back to README](../README.md) · [Testing plan](pruebas-release.md) (Spanish) · [Beta notes](beta.md) (Spanish)
 
-## Contenido
+## Contents
 
-- [El escritorio](#el-escritorio)
-- [Requisitos](#requisitos)
-- [Instalación](#instalación)
+- [The desktop](#the-desktop)
+- [Requirements](#requirements)
+- [Installation](#installation)
 - [NixOS](#nixos)
-- [Configuración del equipo](#configuración-del-equipo)
-- [Temas y fondos](#temas-y-fondos)
-- [Atajos y comandos](#atajos-y-comandos)
-- [Actualización](#actualización)
-- [Desinstalación y recuperación](#desinstalación-y-recuperación)
+- [Machine configuration](#machine-configuration)
+- [Themes and wallpapers](#themes-and-wallpapers)
+- [Keybindings and commands](#keybindings-and-commands)
+- [Updating](#updating)
+- [Uninstalling and recovery](#uninstalling-and-recovery)
 
-## El escritorio
+## The desktop
 
-- **Barra:** espacios de trabajo, aplicaciones, bandeja, reloj, notificaciones y controles de red, audio y batería.
-- **Panel izquierdo:** sistema, música, clima, fondos y traductor.
-- **Panel derecho:** controles rápidos, impresoras, accesibilidad, proyección, captura, grabación y sesión.
-- **Herramientas:** lanzador, portapapeles, calendario, pantalla de bloqueo y ajustes.
-- **Dotfiles:** Hyprland, Kitty, Neovim, Zsh, Yazi, Cava, Btop y otras aplicaciones.
+- **Bar:** workspaces, apps, system tray, clock, notifications, network, audio and battery controls.
+- **Left panel:** system, music, weather, wallpapers and translator.
+- **Right panel:** quick controls, printers, accessibility, projection, capture, recording and session controls.
+- **Tools:** launcher, clipboard, calendar, lock screen and settings.
+- **Dotfiles:** Hyprland, Kitty, Neovim, Zsh, Yazi, Cava, Btop and other applications.
 
-## Requisitos
+## Requirements
 
-Necesitas Hyprland **0.56 o posterior con configuración Lua**, Quickshell, Qt 6 con 5Compat y JetBrainsMono Nerd Font. Para instalar y actualizar también se necesitan Bash, Python 3, Git y utilidades GNU.
+You need Hyprland **0.56 or newer with Lua configuration**, Quickshell, Qt 6 with 5Compat and JetBrainsMono Nerd Font. Installation and updates also need Bash, Python 3, Git and GNU utilities.
 
-| Función | Dependencias |
+| Feature | Dependencies |
 |---|---|
 | Audio | PipeWire, `pactl`, `parec` |
-| Red y Bluetooth | NetworkManager (`nmcli`), BlueZ (`bluetoothctl`) |
-| Portapapeles | `cliphist`, `wl-clipboard` |
-| Brillo y perfil de energía | `brightnessctl`, `power-profiles-daemon` |
-| Capturas | `grim`, `slurp`, `swappy` |
-| Grabación | `gpu-screen-recorder`, `slurp` |
-| Fondos | `awww` o `swww`; `mpvpaper` para videos |
-| Traductor y colores | `translate-shell`, `pywal` |
-| Luz nocturna | `hyprsunset` |
-| Impresoras | CUPS; `system-config-printer` para configuración |
-| Transmisión | `gnome-network-displays` |
-| Bloqueo | Linux-PAM |
+| Network and Bluetooth | NetworkManager (`nmcli`), BlueZ (`bluetoothctl`) |
+| Clipboard | `cliphist`, `wl-clipboard` |
+| Brightness and power profile | `brightnessctl`, `power-profiles-daemon` |
+| Screenshots | `grim`, `slurp`, `swappy` |
+| Recording | `gpu-screen-recorder`, `slurp` |
+| Wallpapers | `awww` or `swww`; `mpvpaper` for video |
+| Translator and colors | `translate-shell`, `pywal` |
+| Night light | `hyprsunset` |
+| Printers | CUPS; `system-config-printer` for setup |
+| Casting | `gnome-network-displays` |
+| Lock screen | Linux-PAM |
 
-El instalador ofrece instalar paquetes y la fuente; la disponibilidad depende de la distribución. Los componentes opcionales solo son necesarios para sus funciones.
+The installer offers to install packages and the font; availability depends on your distribution. Optional components are only needed for their respective features.
 
-## Instalación
+## Installation
 
-Clona el repositorio fuera de `~/.config` y ejecuta:
+Clone the repository outside `~/.config` and run:
 
 ```bash
 git clone https://github.com/7omm1/quickshell-dots.git
 cd quickshell-dots
-./install.sh --lang es
+./install.sh --lang en
 ```
 
-El instalador configura la shell y Hyprland. También ofrece instalar dependencias, la fuente, configuraciones de aplicaciones y el tema SDDM. Las configuraciones sustituidas se respaldan junto al archivo original en directorios `*.backup.*/original`.
+The installer configures the shell and Hyprland. It also offers to install dependencies, the font, application configurations and the SDDM theme. Replaced configurations are backed up next to the original in `*.backup.*/original` directories.
 
-Por defecto, la shell y Hyprland se enlazan al repositorio: conserva el clon en su ubicación. Con `--copy` se copian; las configuraciones de aplicaciones siguen usando enlaces.
+By default, the shell and Hyprland are linked to the repository: keep the clone in place. `--copy` copies them instead; application configurations still use links.
 
-| Opción | Acción |
+| Option | Action |
 |---|---|
-| `--deps` / `--no-deps` | Instalar u omitir paquetes |
-| `--dotfiles` / `--no-dotfiles` | Instalar u omitir ajustes de aplicaciones |
-| `--sddm` / `--no-sddm` | Instalar u omitir el tema de inicio de sesión |
-| `--no-hypr` | No modificar la configuración de Hyprland |
-| `--no-font` | Omitir la fuente |
-| `--copy` | Copiar la shell y Hyprland |
-| `--no-restart` | No reiniciar Quickshell explícitamente |
-| `--lang es` / `--lang en` | Elegir idioma |
+| `--deps` / `--no-deps` | Install or skip packages |
+| `--dotfiles` / `--no-dotfiles` | Install or skip application configurations |
+| `--sddm` / `--no-sddm` | Install or skip the login theme |
+| `--no-hypr` | Leave the Hyprland configuration untouched |
+| `--no-font` | Skip the font |
+| `--copy` | Copy the shell and Hyprland |
+| `--no-restart` | Do not explicitly restart Quickshell |
+| `--lang en` / `--lang es` | Select language |
 
-Para ver todas las opciones: `./install.sh --help`.
+For all options, run `./install.sh --help`.
 
-Después, configura tu equipo, inicia sesión en Hyprland y ejecuta `qs` si la shell aún no está activa. Para cambiar el gestor de inicio de sesión a SDDM hay que habilitarlo por separado.
+After installation, configure your machine, log in to Hyprland and run `qs` if the shell is not already running. To use SDDM as your display manager, enable it separately.
 
 ### NixOS
 
-El módulo opcional instala los paquetes y activa servicios; no enlaza los archivos de usuario:
+The optional module installs packages and enables services; it does not link user files:
 
 ```nix
 imports = [
-  /ruta/a/quickshell-dots/nixos/quickshell-desktop.nix
-  # /ruta/a/quickshell-dots/nixos/quickshell-services.nix
+  /path/to/quickshell-dots/nixos/quickshell-desktop.nix
+  # /path/to/quickshell-dots/nixos/quickshell-services.nix
 ];
 ```
 
-Aplica la configuración con `sudo nixos-rebuild switch` y ejecuta `./install.sh --lang es` para configurar el usuario. El segundo módulo añade servicios de impresión y transmisión. El instalador también muestra una lista para configurar los paquetes manualmente.
+Apply the configuration with `sudo nixos-rebuild switch`, then run `./install.sh --lang en` to configure the user account. The second module adds printing and casting services. The installer also shows a list for configuring packages manually.
 
-## Configuración del equipo
+## Machine configuration
 
-Edita `~/.config/hypr/quickshell-host.lua` para monitores, teclado, cursor o GPU. El instalador conserva este archivo al actualizar; hay ejemplos en [quickshell-host.example.lua](../hypr/quickshell-host.example.lua).
+Edit `~/.config/hypr/quickshell-host.lua` for monitors, keyboard, cursor or GPU settings. The installer preserves this file during updates; examples are available in [quickshell-host.example.lua](../hypr/quickshell-host.example.lua).
 
 ```lua
 hl.monitor({ output = "eDP-1", mode = "1920x1200@165", position = "0x0", scale = 1 })
-hl.config({ input = { kb_layout = "latam" } })
+hl.config({ input = { kb_layout = "us" } })
 ```
 
-Aplica los cambios con `hyprctl reload`. Los atajos y aplicaciones predeterminadas están en [hyprland.lua](../hypr/hyprland.lua).
+Apply changes with `hyprctl reload`. Keybindings and default applications are in [hyprland.lua](../hypr/hyprland.lua).
 
-Las configuraciones de aplicaciones están en [`dotfiles/`](../dotfiles/). Al usar enlaces, editarlas modifica el repositorio. Usa `--no-dotfiles` para omitirlas.
+Application configurations are in [`dotfiles/`](../dotfiles/). When linked, editing them changes the repository. Use `--no-dotfiles` to skip them.
 
-## Temas y fondos
+## Themes and wallpapers
 
-Cambia el tema y el fondo desde el panel izquierdo. Los fondos se buscan en `~/Pictures/Wallpapers` por defecto.
+Change the theme and wallpaper from the left panel. Wallpapers are loaded from `~/Pictures/Wallpapers` by default.
 
-Los temas incluidos son `forest-vermilion`, `aubergine-amber`, `midnight-lime`, `ocean-coral`, `sand-teal` y `pywal`. Los colores de Kitty y Yazi se generan en `~/.cache`; no edites esos archivos generados directamente.
+Available themes are `forest-vermilion`, `aubergine-amber`, `midnight-lime`, `ocean-coral`, `sand-teal` and `pywal`. Kitty and Yazi colors are generated in `~/.cache`; do not edit those generated files directly.
 
-Para regenerarlos:
+To regenerate them:
 
 ```bash
 ./scripts/sync-theme-external.sh
 ```
 
-### Pantalla de inicio SDDM
+### SDDM login screen
 
-El tema se instala opcionalmente con `./install.sh --sddm`. En NixOS se usa el módulo de [`sddm-theme-quickshell/nixos.nix`](../sddm-theme-quickshell/nixos.nix). El instalador no cambia automáticamente el gestor de inicio de sesión.
+The theme can be installed with `./install.sh --sddm`. On NixOS, use the [`sddm-theme-quickshell/nixos.nix`](../sddm-theme-quickshell/nixos.nix) module. The installer does not automatically switch display managers.
 
-Desde los ajustes de fondo puedes elegir una imagen o video para el inicio de sesión y usar la imagen de perfil. Esas acciones solicitan permisos de administrador.
+Wallpaper settings let you choose a login image or video and use your profile picture. These actions require administrator authorization.
 
-## Atajos y comandos
+## Keybindings and commands
 
-| Atajo | Acción |
+| Shortcut | Action |
 |---|---|
-| `Super + Espacio` | Lanzador |
-| `Super + A` / `Super + D` | Panel izquierdo / derecho |
-| `Super + W` | Fondos de pantalla |
-| `Super + X` | Calendario |
-| `Super + V` | Alternar ventana flotante |
-| `Super + M` | Bloquear pantalla |
-| `Super + S` | Capturar una región |
-| `Super + Shift + S` | Capturar pantalla completa |
+| `Super + Space` | Launcher |
+| `Super + A` / `Super + D` | Left / right panel |
+| `Super + W` | Wallpapers |
+| `Super + X` | Calendar |
+| `Super + V` | Toggle floating window |
+| `Super + M` | Lock screen |
+| `Super + S` | Capture a region |
+| `Super + Shift + S` | Capture the full screen |
 | `Super + Enter` | Terminal |
 
-También puedes controlar la shell mediante IPC:
+You can also control the shell through IPC:
 
 ```bash
 qs ipc call shell toggleLauncher
@@ -143,49 +143,49 @@ qs ipc call shell toggleRecord
 qs ipc call shell restartShell
 ```
 
-### Capturas y grabación
+### Screenshots and recording
 
-El panel derecho permite elegir pantalla, región o ventana para grabar. Las grabaciones se guardan en el directorio de videos configurado en el sistema; si no existe una ruta configurada, se usa `~/Videos`. Las capturas se abren en Swappy.
+The right panel offers screen, region or window recording. Recordings are saved in the system's configured videos directory, or `~/Videos` if no path is configured. Screenshots open in Swappy.
 
-### Wi-Fi de demostración
+### Wi-Fi demo
 
-Para mostrar redes ficticias durante una grabación, inicia la shell con `QS_WIFI_DEMO=1`. En ese modo los controles Wi-Fi son simulados. Vuelve a iniciarla sin la variable para recuperar los datos reales.
+Start the shell with `QS_WIFI_DEMO=1` to show fictional networks while recording. Wi-Fi controls are simulated in this mode. Restart without the variable to restore real network data.
 
-## Actualización
+## Updating
 
-| Objetivo | Comando |
+| Goal | Command |
 |---|---|
-| Última versión estable | `./update.sh` |
-| Versión concreta | `./update.sh --version TAG` |
-| Rama de desarrollo | `./update.sh --dev` |
+| Latest stable release | `./update.sh` |
+| Specific version | `./update.sh --version TAG` |
+| Development branch | `./update.sh --dev` |
 
-Guarda los cambios locales antes de actualizar. El actualizador requiere un clon limpio y una instalación registrada; la actualización estable se detiene si no hay una etiqueta estable publicada. Las versiones se descargan de `origin` sin verificar firmas, así que usa un remoto de confianza. Consulta los detalles en las [notas de la beta](beta.md).
+Save local changes before updating. The updater requires a clean clone and a registered installation; stable updates stop if no stable tag has been published. Releases are fetched from `origin` without signature verification, so use a trusted remote. See the [beta notes](beta.md) (Spanish) for details.
 
-## Desinstalación y recuperación
+## Uninstalling and recovery
 
-Cierra la shell y ejecuta:
+Close the shell and run:
 
 ```bash
-./uninstall.sh --lang es
+./uninstall.sh --lang en
 ```
 
-El asistente retira los enlaces registrados que todavía coincidan, archiva las copias y ofrece restaurar los originales. Conserva los datos, fondos, paquetes y el archivo de configuración del equipo. Para recuperar respaldos anteriores o archivos del sistema, consulta las [notas de la beta](beta.md).
+The uninstaller removes registered links that still match, archives copies and offers to restore the originals. It keeps user data, wallpapers, packages and machine-specific configuration. See the [beta notes](beta.md) (Spanish) for recovery of older backups or system files.
 
-## Estructura del repositorio
+## Repository layout
 
 ```text
-bar/                  Barra y paneles desplegables
-sidebar/              Paneles laterales y ajustes
-launcher/             Lanzador de aplicaciones
-services/             Estado y servicios de la shell
-hypr/                 Configuración de Hyprland
-dotfiles/             Configuración de aplicaciones
-scripts/              Utilidades de instalación y escritorio
-sddm-theme-quickshell/ Tema de inicio de sesión
-nixos/                Módulos opcionales para NixOS
-docs/                 Guías y pruebas
+bar/                  Bar and popout panels
+sidebar/              Side panels and settings
+launcher/             Application launcher
+services/             Shell state and services
+hypr/                 Hyprland configuration
+dotfiles/             Application configurations
+scripts/              Installation and desktop utilities
+sddm-theme-quickshell/ Login theme
+nixos/                Optional NixOS modules
+docs/                 Guides and testing
 ```
 
-## Licencia
+## License
 
 [MIT](../LICENSE)

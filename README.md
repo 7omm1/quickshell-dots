@@ -60,7 +60,7 @@ The installer sets up the shell and Hyprland, and offers to install dependencies
 
 ### NixOS
 
-Declare Hyprland and the dependencies in your NixOS configuration. The installer shows a package list and offers to install Quickshell in your profile. See the [NixOS guide](docs/guide.md#nixos) (Spanish).
+Declare Hyprland and the dependencies in your NixOS configuration. The installer shows a package list and offers to install Quickshell in your profile. See the [NixOS guide](docs/guide.md#nixos).
 
 After installation, configure your monitors, keyboard and GPU in `~/.config/hypr/quickshell-host.lua`, log in to Hyprland and run `qs` if needed.
 
@@ -98,7 +98,7 @@ Save local changes before updating. The stable channel requires a published stab
 ./uninstall.sh --lang en
 ```
 
-The uninstaller offers to restore backed-up configurations. See the [full guide](docs/guide.md) (Spanish) for configuration and recovery.
+The uninstaller offers to restore backed-up configurations. See the [full guide](docs/guide.md) for configuration and recovery.
 
 ## License
 

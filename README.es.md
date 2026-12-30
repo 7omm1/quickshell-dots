@@ -60,7 +60,7 @@ El asistente configura la shell y Hyprland, y ofrece instalar dependencias, fuen
 
 ### NixOS
 
-Declara Hyprland y las dependencias en tu configuración de NixOS. El instalador muestra una lista de paquetes y ofrece instalar Quickshell en tu perfil. Consulta la [guía de NixOS](docs/guide.md#nixos).
+Declara Hyprland y las dependencias en tu configuración de NixOS. El instalador muestra una lista de paquetes y ofrece instalar Quickshell en tu perfil. Consulta la [guía de NixOS](docs/guide.es.md#nixos).
 
 Tras instalar, ajusta monitores, teclado y GPU en `~/.config/hypr/quickshell-host.lua`, inicia sesión en Hyprland y ejecuta `qs` si es necesario.
 
@@ -98,7 +98,7 @@ Guarda tus cambios locales antes de actualizar. El canal estable requiere una et
 ./uninstall.sh --lang es
 ```
 
-El asistente ofrece restaurar las configuraciones respaldadas. Consulta la [guía completa](docs/guide.md) para configuración y recuperación.
+El asistente ofrece restaurar las configuraciones respaldadas. Consulta la [guía completa](docs/guide.es.md) para configuración y recuperación.
 
 ## Licencia
 
