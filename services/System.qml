@@ -121,6 +121,15 @@ Singleton {
     property var    wifiList:    []
     property var    savedWifi:   ({})
     property string lastWifiSsid: ""
+    readonly property bool wifiDemo: Quickshell.env("QS_WIFI_DEMO") === "1"
+    property string demoWifiActive: "Casa Aurora"
+    readonly property var demoWifiNetworks: [
+        { ssid: "Casa Aurora", signal: 94, secure: true },
+        { ssid: "Cafe del Parque", signal: 78, secure: true },
+        { ssid: "Nube Azul", signal: 65, secure: true },
+        { ssid: "Estudio Norte", signal: 53, secure: true },
+        { ssid: "Invitados", signal: 42, secure: false }
+    ]
     property bool   btAvailable: true
     property bool   btPowered:   false
     property bool   btScanning:  false
@@ -271,18 +280,38 @@ Singleton {
     }
 
     function scanWifi() {
+        if (wifiDemo) {
+            root.wifiAvailable = true
+            root.wifiList = root.wifiEnabled ? root.demoWifiNetworks.map(function(net) {
+                return { ssid: net.ssid, signal: net.signal, secure: net.secure,
+                         active: net.ssid === root.demoWifiActive }
+            }) : []
+            root.netType = root.wifiEnabled && root.demoWifiActive !== "" ? "wifi" : "offline"
+            root.netSsid = root.netType === "wifi" ? root.demoWifiActive : "Sin conexión"
+            return
+        }
         p_wifiScan.running = true
     }
 
     function toggleWifiPower() {
         const next = !root.wifiEnabled
         root.wifiEnabled = next
+        if (wifiDemo) {
+            scanWifi()
+            return
+        }
         execCmd("nmcli radio wifi " + (next ? "on" : "off"))
         if (next) Qt.callLater(scanWifi)
         else root.wifiList = []
     }
 
     function disconnectWifi(ssid) {
+        if (wifiDemo) {
+            root.demoWifiActive = ""
+            root.wifiStatus = "Redes Wi-Fi"
+            scanWifi()
+            return
+        }
         const safe = (ssid || "").replace(/'/g, "'\\''")
         root.wifiStatus = "Desconectando..."
         execCmd("nmcli connection down id '" + safe + "' 2>/dev/null || nmcli device disconnect wlan0 2>/dev/null")
@@ -292,6 +321,7 @@ Singleton {
     signal wifiAuthResult(bool ok)
 
     function getWifiPassword(ssid) {
+        if (wifiDemo) return ""
         const store = root.savedWifi || {}
         const v = store[ssid]
         return typeof v === "string" ? v : ""
@@ -321,6 +351,14 @@ Singleton {
 
     function connectWifiWithPassword(ssid, password, remember) {
         if (!ssid) return
+        if (wifiDemo) {
+            root.lastWifiSsid = ssid
+            root.demoWifiActive = ssid
+            root.wifiStatus = "Conectado a " + ssid
+            scanWifi()
+            root.wifiAuthResult(true)
+            return
+        }
         const rem = (remember === undefined) ? true : remember
         const cleanPass = (password || "").trim()
         if (cleanPass.length > 0 && cleanPass.length < 8) {
@@ -589,11 +627,11 @@ Singleton {
                 root._rt = now
 
                 const netInfo = p[5] || ""
-                if (netInfo !== "") {
+                if (!root.wifiDemo && netInfo !== "") {
                     const np = netInfo.split(":")
                     root.netType = np[0] === "ethernet" ? "ethernet" : "wifi"
                     root.netSsid = np[2] || (root.netType === "ethernet" ? "Ethernet" : "Wi-Fi")
-                } else {
+                } else if (!root.wifiDemo) {
                     root.netType = "offline"
                     root.netSsid = "Sin conexión"
                 }

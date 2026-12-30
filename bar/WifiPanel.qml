@@ -214,7 +214,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                         }
                         Text {
-                            visible: System.savedWifi[modelData.ssid] !== undefined
+                            visible: !System.wifiDemo && System.savedWifi[modelData.ssid] !== undefined
                             text: "󰌋"
                             color: Theme.accent
                             opacity: 0.75

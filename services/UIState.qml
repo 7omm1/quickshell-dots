@@ -327,8 +327,8 @@ Singleton {
         } else if (recordDialog) {
             recordDialog = false
         } else {
-            // El selector vive dentro del panel derecho.
-            closeAll()
+            // Keep hover management when the selector opens inside the sidebar.
+            if (!rightOpen) closeAll()
             rightOpen = true
             recordDialog = true
             captureDialog = false
@@ -342,7 +342,7 @@ Singleton {
 
     function toggleCaptureDialog() {
         const next = !captureDialog
-        closeAll()
+        if (!rightOpen) closeAll()
         rightOpen = true
         captureDialog = next
         if (next) {
