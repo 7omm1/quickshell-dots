@@ -2,7 +2,7 @@
 
 <p align="center">Un escritorio para Hyprland, hecho a tu manera.</p>
 
-[![Recorrido por el escritorio Quickshell](assets/quickshell-recorrido.jpg)](assets/quickshell-recorrido.mp4)
+https://github.com/user-attachments/assets/2d8a7d0f-96b4-4bf5-a03e-4edaaf9fd096
 
 ## El escritorio
 
