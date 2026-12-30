@@ -10,6 +10,8 @@ import "notifications"
 import "launcher"
 
 ShellRoot {
+    Component.onCompleted: Weather.refresh()
+
     // Create themed surfaces only after the saved palette has been applied.
     LazyLoader {
         active: Theme.ready
