@@ -1,6 +1,6 @@
 # Revisión del shell
 
-La revisión inicial del 30 de diciembre de 2026 abarcó 25 520 líneas de QML. Los puntos 1 y 2 están implementados y probados en un entorno aislado. Queda la validación en equipo real.
+La revisión inicial del 30 de diciembre de 2026 abarcó 25 520 líneas de QML. Los puntos 1, 2 y 3 están implementados y probados en un entorno aislado. Queda la validación en equipo real.
 
 ## 1. Conectividad y privacidad
 
@@ -96,21 +96,25 @@ Se contaron invocaciones de `bash`, `nmcli`, `ip`, `brightnessctl`, `hyprctl` y 
 
 ### Estado de los paneles de la barra
 
-[Wi-Fi](../services/WifiPanelState.qml), [Bluetooth](../services/BluetoothPanelState.qml), [volumen](../services/VolumePanelState.qml), [batería](../services/BatteryPanelState.qml) y [VPN](../services/VpnPanelState.qml) comparten geometría y selección mediante `UIState.barPanel`. Los cuatro primeros también repiten `show()`, `hide()` y `toggle()`.
-
-Extraer un componente común parametrizado por `panelId`. Conservar los puntos de acceso actuales durante la migración y unificar los nombres de las coordenadas de batería. Revisar los consumidores de `panelTop`, `panelX`, `panelW` y `panelH` antes de eliminar propiedades.
+**Implementado.** [BarPanelState.qml](../services/BarPanelState.qml) centraliza la selección mediante `UIState.barPanel` y las operaciones `show()`, `hide()` y `toggle()`. Los cinco singletons mantienen sus nombres y especifican su `panelId`. Batería usa las mismas coordenadas que los demás. Se retiraron `panelTop`, `panelX`, `panelW` y `panelH` tras confirmar que solo las escribía [BarPopout.qml](../bar/BarPopout.qml) y ningún componente las leía. La [prueba de paneles](../tests/bar-panels.sh) comprueba selección exclusiva, cambio de panel y cierre sin afectar a otro panel activo.
 
 ### Posición de las cápsulas
 
-[PanelIcon](../bar/PanelIcon.qml#L70), [VolumeCapsule](../bar/VolumeCapsule.qml#L73) y [BatteryCapsule](../bar/BatteryCapsule.qml#L258) repiten el cálculo de posición y tamaño. Extraer un componente compartido que reciba el elemento y su estado. Obtener los márgenes de la barra en lugar de sumar una constante de 10 píxeles.
+**Implementado.** [CapsuleGeometry.qml](../bar/CapsuleGeometry.qml) sigue el elemento y sus contenedores hasta el contenido de la ventana. Usa los márgenes reales de la barra y conserva el centro durante la deformación al pulsar. [PanelIcon](../bar/PanelIcon.qml), [VolumeCapsule](../bar/VolumeCapsule.qml) y el tanque de [BatteryCapsule](../bar/BatteryCapsule.qml) usan este componente. Cada pantalla consulta su propio centro en lugar de compartir la última posición publicada. Se retiraron los temporizadores de 250 ms.
 
-Comprobar que el seguimiento detecta desplazamientos de los contenedores al cambiar la bandeja o la lista de tareas antes de retirar los temporizadores de respaldo.
+La [prueba de paneles](../tests/bar-panels.sh) cubre cambios de tamaño, márgenes, desplazamiento de contenedores, cambio de padre y dos monitores simulados. También comprueba el movimiento de la cápsula al variar el ancho de la bandeja y retirar una tarea, y simula la entrada y salida del puntero mediante las funciones de UIState. Pasó sin pantalla a escalas 1×, 1,5× y 2×. La suite completa [tests/check.sh](../tests/check.sh) terminó con código 0.
 
-Conservar el componente Page de [BarPopout.qml](../bar/BarPopout.qml), el fondo continuo de [ScreenFrame.qml](../bar/ScreenFrame.qml), el desenfoque, la sombra y las animaciones de [DropReveal.qml](../sidebar/DropReveal.qml). Verificar las esquinas y los bordes con fondos claros y oscuros, en las escalas disponibles, durante apertura, cierre, redimensionamiento y cambio de panel. Probar también el puntero, el foco, Escape y los clics externos.
+Al cambiar de panel, [BarPopout.qml](../bar/BarPopout.qml) anima el centro horizontal, el ancho y el alto con la misma curva de 280 ms. La [prueba de transición](../tests/bar-transition.sh) reproduce el salto horizontal de la versión anterior y verifica las posiciones intermedias, la inversión del movimiento antes de terminar y el cierre. Pasó sin pantalla a escalas 1×, 1,5× y 2×.
 
-### Código posiblemente obsoleto
+Se conservaron `Page`, [ScreenFrame.qml](../bar/ScreenFrame.qml) y [DropReveal.qml](../sidebar/DropReveal.qml). Queda verificar en Hyprland la alineación, las esquinas, el desenfoque, la sombra y los bordes sobre fondos claros y oscuros en las escalas disponibles. Probar apertura, cierre, redimensionamiento, cambio de panel, puntero, foco, Escape y clics externos.
 
-[CursorPos.qml](../services/CursorPos.qml) contiene una consulta a hyprctl cada 100 ms. La revisión no encontró referencias activas al singleton. Confirmar si se instancia antes de retirarlo o atribuirle consumo.
+### Recarga de Quickshell
+
+La sesión de Hyprland rechazó las recargas que declaraban `NetworkMonitor` y `PanelTransition` dentro de sus componentes. Se movieron a [NetworkMonitor.qml](../services/NetworkMonitor.qml) y [PanelTransition.qml](../bar/PanelTransition.qml). [Clock.qml](../services/Clock.qml) conserva el último instante válido durante la recarga. El registro de la instancia activa confirmó la carga de la configuración actualizada.
+
+### Código sin uso
+
+**Retirado.** No se encontraron referencias a `CursorPos.qml` en el código. En una prueba aislada de 700 ms con `hyprctl` simulado, usar los cinco estados de panel no produjo consultas de cursor. Al acceder expresamente a `CursorPos.x`, el control produjo ocho consultas. Se eliminó el singleton sin atribuirle consumo en reposo.
 
 ## 4. Organización del código
 
@@ -138,7 +142,7 @@ Migrar una responsabilidad por vez. Mantener inicialmente la interfaz pública d
 
 1. **Implementado.** Gestión de perfiles y secretos Wi-Fi y separación del modo de demostración VPN. Falta la prueba en equipo real.
 2. **Implementado.** Seguimiento por eventos, estadísticas adaptativas y ahorro durante el bloqueo y el apagado de pantallas. Falta la validación en equipo real.
-3. Compartir el estado y la geometría de los paneles de la barra.
+3. **Implementado.** Estado y geometría compartidos de los paneles de la barra. Falta la comprobación visual e interactiva en Hyprland.
 4. **Implementado en el punto 2.** Separación de las estadísticas y actualización adaptativa.
 5. Dividir progresivamente System, el reproductor y las barras laterales.
 6. Ampliar configuración, privacidad, accesibilidad y diagnóstico.
