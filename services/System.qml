@@ -105,8 +105,8 @@ Singleton {
     property bool   powerProfileAvailable: false
     property bool   _powerProfileSynced: false
 
-    property real   volume:     0.5
-    property bool   muted:      false
+    readonly property real volume: Audio.outputVolume
+    readonly property bool muted: Audio.outputMuted
     property real   brightness: 0.7
     property int    _pendingBrightness: -1
 
@@ -220,19 +220,43 @@ Singleton {
 
     function setVolume(newVal) {
         const clamped = Math.max(0, Math.min(1.0, newVal))
-        root.volume = clamped
-        const pct = Math.round(clamped * 100)
-        const ico = root.muted || pct === 0 ? "󰝟" : (pct < 35 ? "󰕿" : (pct < 70 ? "󰖀" : "󰕾"))
-        triggerOsd(ico, clamped, pct + "%")
         Audio.setOutputVolume(clamped)
     }
 
     function changeVolume(delta) { setVolume(root.volume + delta) }
 
     function toggleMute() {
-        root.muted = !root.muted
-        triggerOsd(root.muted ? "󰝟" : "󰕾", root.muted ? 0 : root.volume, root.muted ? "Mute" : Math.round(root.volume * 100) + "%")
-        Audio.setOutputMuted(root.muted)
+        Audio.setOutputMuted(!root.muted)
+    }
+
+    property var _osdOutput: null
+    property real _osdVolume: 0
+    property bool _osdMuted: false
+
+    Connections {
+        target: Audio
+        function onOutputChanged() { audioOsdUpdate.restart() }
+        function onOutputVolumeChanged() { audioOsdUpdate.restart() }
+        function onOutputMutedChanged() { audioOsdUpdate.restart() }
+    }
+
+    Timer {
+        id: audioOsdUpdate
+        interval: 0
+        onTriggered: {
+            const output = Audio.output
+            const volume = Audio.outputVolume
+            const muted = Audio.outputMuted
+            if (output && output === root._osdOutput
+                    && (muted !== root._osdMuted || Math.abs(volume - root._osdVolume) > 0.015)) {
+                const pct = Math.round(volume * 100)
+                root.triggerOsd(Audio.volumeIcon(volume, muted), muted ? 0 : volume,
+                    muted ? "Mute" : pct + "%")
+            }
+            root._osdOutput = output
+            root._osdVolume = volume
+            root._osdMuted = muted
+        }
     }
 
     // ── Micrófono ─────────────────────────────────────────────────
@@ -393,39 +417,19 @@ Singleton {
         id: p_fast
         command: [
             "bash", "-c",
-            // LC_ALL=C: pactl/nmcli responden en inglés aunque el locale del
-            // usuario sea es_*, si no "Mute: sí" nunca coincide con 'yes' y el
-            // poller cree que nunca hay mute (probando el desmuteo muerto).
-            "export LC_ALL=C; " +
-            "VOL=$(pactl get-sink-volume @DEFAULT_SINK@ 2>/dev/null | grep -Po '[0-9]+(?=%)' | head -1 || echo 50); " +
-            "MUTE=$(pactl get-sink-mute @DEFAULT_SINK@ 2>/dev/null | grep -q 'yes' && echo 1 || echo 0); " +
-            "BRI=$(brightnessctl -c backlight -m 2>/dev/null | grep -oE '[0-9]+%' | head -1 | tr -d '%'); " +
-            "echo \"$VOL|$MUTE|$BRI\""
+            "brightnessctl -c backlight -m 2>/dev/null | grep -oE '[0-9]+%' | head -1 | tr -d '%'"
         ]
         stdout: StdioCollector {
             onStreamFinished: {
-                const parts = this.text.trim().split("|")
-                if (parts.length < 3) return
-                const newVol  = (parseFloat(parts[0]) || 0) / 100.0
-                const newMute = parts[1] === "1"
-                const parsedBri = parseFloat(parts[2])
+                const parsedBri = parseFloat(this.text.trim())
                 const newBri = isNaN(parsedBri) ? root.brightness : parsedBri / 100.0
 
                 if (root._initialized) {
-                    if (newMute !== root.muted) {
-                        root.muted = newMute
-                        root.triggerOsd(newMute ? "󰝟" : "󰕾", newMute ? 0 : newVol, newMute ? "Mute" : Math.round(newVol * 100) + "%")
-                    } else if (Math.abs(newVol - root.volume) > 0.015) {
-                        root.volume = newVol
-                        const pct = Math.round(newVol * 100)
-                        root.triggerOsd(pct === 0 ? "󰝟" : (pct < 35 ? "󰕿" : (pct < 70 ? "󰖀" : "󰕾")), newVol, pct + "%")
-                    } else if (!brightnessSet.running && root._pendingBrightness < 0 && Math.abs(newBri - root.brightness) > 0.02) {
+                    if (!brightnessSet.running && root._pendingBrightness < 0 && Math.abs(newBri - root.brightness) > 0.02) {
                         root.brightness = newBri
                         root.triggerOsd("󰃠", newBri, Math.round(newBri * 100) + "%")
                     }
                 } else {
-                    root.volume     = newVol
-                    root.muted      = newMute
                     root.brightness = newBri
                     root._initialized = true
                 }
@@ -807,5 +811,5 @@ Singleton {
 
     Timer { id: powerProfileRefresh; interval: 900;  onTriggered: p_powerProfile.running = true }
 
-    Component.onCompleted: { scanWifi(); scanBluetooth() }
+    Component.onCompleted: { audioOsdUpdate.restart(); scanWifi(); scanBluetooth() }
 }
