@@ -452,14 +452,13 @@ Singleton {
 
     property bool recordDialog: false
     property string recordToken: ""
-    property double recordStartedAt: 0
 
     function startRecording(mode, screen, cursor, desktopAudio, microphone, fps, quality, format) {
         if (recording) return
         recordDialog = false
         recording = true
         recordToken = String(Date.now())
-        recordStartedAt = Date.now()
+        recordStartup.restart()
         Quickshell.execDetached(["bash", Quickshell.shellDir + "/scripts/record.sh", mode,
                               screen, cursor ? "yes" : "no", desktopAudio ? "yes" : "no",
                               microphone ? "yes" : "no", String(fps), quality, format, recordToken])
@@ -467,7 +466,34 @@ Singleton {
 
     function stopRecording() {
         if (recording && recordToken !== "") {
-            runCmd('bash "' + Quickshell.shellDir + '/scripts/record.sh" stop ' + recordToken)
+            Quickshell.execDetached(["bash", Quickshell.shellDir + "/scripts/record.sh", "stop", recordToken])
+        }
+    }
+
+    FileView {
+        path: (Quickshell.env("XDG_CACHE_HOME") || Quickshell.env("HOME") + "/.cache") + "/qs-record-process"
+        watchChanges: true
+        preload: true
+        printErrors: false
+        onFileChanged: {
+            reload()
+            recordRefresh.restart()
+        }
+    }
+
+    // Allow the detached helper to publish its token before accepting an empty status.
+    Timer {
+        id: recordStartup
+        interval: 3000
+        onTriggered: recordRefresh.restart()
+    }
+
+    Timer {
+        id: recordRefresh
+        interval: 60
+        onTriggered: {
+            if (recordQuery.running) restart()
+            else recordQuery.running = true
         }
     }
 
@@ -476,19 +502,21 @@ Singleton {
         command: ["bash", Quickshell.shellDir + "/scripts/record.sh", "status"]
         stdout: StdioCollector { id: recordStatus }
         onExited: function(code) {
-            if (code !== 0 || Date.now() - root.recordStartedAt < 3000) return
+            if (code !== 0 || recordRefresh.running) return
             const token = recordStatus.text.trim()
+            if (recordStartup.running && token !== root.recordToken) return
+            recordStartup.stop()
             root.recordToken = token
             root.recording = token !== ""
         }
     }
 
     Timer {
-        interval: 1500
+        interval: 30000
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: if (!recordQuery.running) recordQuery.running = true
+        onTriggered: recordRefresh.restart()
     }
 
     // ═══ Toggle subpanel (wifi/bt/notifs) with auto-collapse ═══
