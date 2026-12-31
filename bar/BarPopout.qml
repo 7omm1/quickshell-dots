@@ -98,7 +98,7 @@ Scope {
                     Math.max(0, parent.width - win.edgeInset - win.rightInset))
                 readonly property real minCenterX: win.edgeInset + targetWidth / 2
                 readonly property real maxCenterX: parent.width - win.rightInset - targetWidth / 2
-                readonly property real centerX: Math.max(minCenterX,
+                property real centerX: Math.max(minCenterX,
                     Math.min(maxCenterX, win.sizePage.centerX - win.leftShift))
                 readonly property real availableWidth: Math.max(0, 2 * Math.min(
                     centerX - win.edgeInset, parent.width - win.rightInset - centerX))
@@ -117,22 +117,19 @@ Scope {
                     onHoveredChanged: root.setPanelHovered(win, hovered)
                 }
 
+                Behavior on centerX {
+                    enabled: frame.progress > 0
+                    PanelTransition {}
+                }
+
                 Behavior on contentWidth {
                     enabled: frame.progress > 0
-                    NumberAnimation {
-                        duration: 280
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
-                    }
+                    PanelTransition {}
                 }
 
                 Behavior on contentHeight {
                     enabled: frame.progress > 0
-                    NumberAnimation {
-                        duration: 280
-                        easing.type: Easing.BezierSpline
-                        easing.bezierCurve: [0.22, 1, 0.36, 1, 1, 1]
-                    }
+                    PanelTransition {}
                 }
 
                 SequentialAnimation {
