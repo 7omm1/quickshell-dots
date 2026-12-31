@@ -822,23 +822,17 @@ Singleton {
         }
     }
 
-    component NetworkMonitor: Process {
-        id: monitor
-        running: true
-        stdout: SplitParser { onRead: networkRefresh.restart() }
-        onStarted: networkRefresh.restart()
-        onExited: {
-            networkRefresh.restart()
-            reconnect.restart()
-        }
-        property Timer reconnect: Timer {
-            interval: 5000
-            onTriggered: monitor.running = true
-        }
+    NetworkMonitor {
+        id: nmEvents
+        command: ["nmcli", "monitor"]
+        onRefreshRequested: networkRefresh.restart()
     }
 
-    NetworkMonitor { id: nmEvents; command: ["nmcli", "monitor"] }
-    NetworkMonitor { id: linkEvents; command: ["ip", "monitor", "link"] }
+    NetworkMonitor {
+        id: linkEvents
+        command: ["ip", "monitor", "link"]
+        onRefreshRequested: networkRefresh.restart()
+    }
 
     Process {
         id: networkQuery
