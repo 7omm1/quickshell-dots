@@ -1,4 +1,6 @@
-# La revisión inicial del 30 de diciembre de 2026 abarcó 25 520 líneas de QML. El punto 1 está implementado y probado en un entorno aislado. El trabajo del punto 2 ha comenzado; los demás apartados recogen propuestas pendientes.
+# Revisión del shell
+
+La revisión inicial del 30 de diciembre de 2026 abarcó 25 520 líneas de QML. Los puntos 1 y 2 están implementados y probados en un entorno aislado. Queda la validación en equipo real.
 
 ## 1. Conectividad y privacidad
 
@@ -30,36 +32,36 @@ El [estado de la VPN](../services/System.qml#L61) ya no consulta `/tmp/quickshel
 
 ## 2. Rendimiento en reposo
 
-Los [temporizadores de System](../services/System.qml#L800) y los de [luz nocturna](../services/UIState.qml#L236) y [grabación](../services/UIState.qml#L461) siguen activos con los paneles cerrados.
+Los temporizadores de [System](../services/System.qml), [ResourceSampler](../services/ResourceSampler.qml) y [UIState](../services/UIState.qml) tienen las siguientes frecuencias en reposo.
 
 | Consulta | Intervalo normal | Activaciones por minuto, aprox. |
 |---|---:|---:|
-| Brillo | 700 ms | 86 |
-| Estadísticas del sistema | 2,5 s | 24 |
-| VPN de NetworkManager | 2,5 s | 24 |
-| Interfaces VPN | 2,5 s | 24 |
-| Teclado | 2 s | 30 |
+| Brillo (respaldo con dispositivo) | 2 s | 30 |
+| Estadísticas del sistema | Según la métrica | 53 |
+| Teclado, red y VPN (respaldo compartido) | 60 s | 1 |
 | Perfil energético | 4 s | 15 |
-| Luz nocturna | 2 s | 30 |
-| Grabación | 1,5 s | 40 |
+| Luz nocturna (respaldo) | 30 s | 2 |
+| Grabación (respaldo) | 30 s | 2 |
 | Información estática | 60 s | 1 |
-| **Total** | | **274** |
+| Estado de pantallas en Hyprland | 10 s | 6 |
+| **Total** | | **110** |
 
-Al retirar la consulta de demostración VPN, la estimación pasó de 304 a 274 activaciones por minuto. El cálculo suma las frecuencias configuradas en el perfil normal. Retirar las consultas de volumen y silencio reduce los subprocesos, pero no esta cifra porque el temporizador de brillo conserva su intervalo. Una activación puede omitir una consulta en curso o lanzar varios subprocesos. El consumo real de CPU y energía queda por medir.
+La estimación inicial era de 304 activaciones por minuto. El cálculo suma los temporizadores recurrentes de estas consultas en el perfil normal, con paneles cerrados y pantalla encendida. Excluye el inicio, los eventos, las animaciones y los reintentos por fallos. Separar las métricas aumenta el número de temporizadores frente a la consulta conjunta, pero evita lanzar todo el grupo de procesos en cada muestra. Las activaciones no equivalen a procesos iniciados ni miden consumo de energía.
 
 ### Sustituir consultas periódicas por eventos
 
 - **Audio — implementado.** La barra y [System.qml](../services/System.qml) usan volumen y silencio de [Audio.qml](../services/Audio.qml), respaldado por PipeWire. Se retiraron las dos consultas periódicas de `pactl`; el OSD agrupa los cambios simultáneos y no muestra un aviso al cambiar de salida. La prueba aislada de [conectividad](../tests/connectivity.sh) cubre cambios externos, silencio, controles locales y cambio de dispositivo. Queda pendiente comprobarlos con dispositivos PipeWire reales.
-- **Brillo.** Separarlo del audio. Evaluar la lectura directa de sysfs y comprobar si el dispositivo informa de cambios externos. Conservar una consulta de respaldo cuando sea necesaria.
+- **Brillo — implementado.** `brightnessctl -m` identifica el dispositivo y su máximo. [System.qml](../services/System.qml) vigila y relee `brightness` en sysfs sin crear procesos cada vez. El respaldo se ejecuta cada 2 s, cada 5 s en ahorro y cada 30 s si falta el dispositivo. La [prueba aislada](../tests/connectivity.sh) comprueba el arranque sin OSD y un cambio externo de un punto porcentual en un archivo simulado. Falta confirmar qué cambios notifica el controlador físico.
 - **Voz — implementado.** [UIState.qml](../services/UIState.qml) vigila con `FileView` el archivo de estado y actualiza las bandas al recibir cambios, sin recargarlo cada 120 ms. Un temporizador de una sola activación apaga el indicador si la información de escucha caduca. La [prueba aislada](../tests/voice.sh) cubre la creación inicial, reemplazos atómicos, expiración, recuperación y eliminación del archivo. Queda pendiente comprobar la animación durante el dictado real.
-- **Teclado y red.** Aprovechar eventos de Hyprland y NetworkManager. Consultar el estado inicial y recuperarlo al reconectar los servicios.
-- **Grabación y luz nocturna.** Actualizar el estado al iniciar y finalizar los procesos. Espaciar las comprobaciones de respaldo para detectar cambios externos.
+- **Teclado y red — implementado.** [System.qml](../services/System.qml) consulta el teclado al inicio, al cambiar la distribución, al recargar Hyprland y al cambiar el monitor enfocado. `nmcli monitor` e `ip monitor link` actualizan red y VPN, con reintento tras 5 s y respaldo compartido con teclado cada minuto. Los contadores VPN se refrescan cada 2,5 s con el panel abierto. La [prueba aislada](../tests/connectivity.sh) simula un cambio de distribución, conexión Wi-Fi y reconexión del monitor de NetworkManager con Ethernet. Queda probar los eventos reales del compositor y de túneles VPN.
+- **Grabación — implementado.** [UIState.qml](../services/UIState.qml) vigila `qs-record-process` con `FileView` y valida la sesión mediante [record.sh](../scripts/record.sh) al iniciar, al cambiar el archivo y cada 30 s como respaldo. Si el proceso muere sin limpiar el archivo, el indicador puede tardar hasta 30 s en apagarse. La [prueba aislada](../tests/recording.sh) usa el script real con un grabador simulado y cubre una sesión previa, inicio local y externo, parada y fallo de arranque. Falta probar la captura real de pantalla, región y ventana en Hyprland.
+- **Luz nocturna — implementado.** [UIState.qml](../services/UIState.qml) comprueba el estado inicial y los cambios locales, observa la salida del proceso que inicia y comprueba cada 30 s los cambios externos. La [prueba aislada](../tests/night-light.sh) simula una sesión existente, apagado, encendido y salida espontánea. Falta validar la temperatura en Hyprland.
 
 ### Adaptar las estadísticas a lo que está visible
 
-[System.qml](../services/System.qml#L506) agrupa CPU, RAM, GPU, temperatura, red, batería y disco en una consulta de Bash. Separar las lecturas según su coste y utilizar directamente `/proc` y `/sys` cuando corresponda.
+**Implementado.** [ResourceSampler.qml](../services/ResourceSampler.qml) lee CPU, memoria y tráfico directamente desde `/proc`. Consulta la batería y las zonas térmicas de sysfs por separado, usa `df` para la raíz y conserva el [auxiliar de GPU](../scripts/gpu-stats.sh). [System.qml](../services/System.qml) mantiene su interfaz pública y gestiona las alertas de batería.
 
-Estos intervalos son puntos de partida para medir. Los indicadores visibles en la barra también deben contar como consumidores de datos.
+La pestaña Sistema de la barra izquierda acelera CPU, RAM, GPU, temperatura y disco. La página Sistema de ajustes acelera también batería y tráfico. El panel de batería acelera solo la batería. La cápsula conserva su lectura cada 15 s al cerrar el panel. La [prueba de recursos](../tests/resources.sh) combina lecturas reales de `/proc` y disco con sensores y GPU simulados.
 
 | Métrica | Panel cerrado | Panel abierto |
 |---|---:|---:|
@@ -68,10 +70,27 @@ Estos intervalos son puntos de partida para medir. Los indicadores visibles en l
 | GPU | 15 s | 2 s |
 | Temperatura | 10 s | 3 s |
 | Almacenamiento | 60 s | 10 s |
-| Batería | Eventos o 15 s | 5 s |
+| Batería | 15 s | 5 s |
 | Velocidad de red | 3 s | 1 s |
 
-Ampliar el modo de ahorro existente para reducir el trabajo visual con la sesión bloqueada o la pantalla apagada. Mantener operativos el bloqueo, las alarmas y los avisos críticos. Al reanudar, refrescar los datos visibles.
+### Bloqueo, apagado de pantallas y reanudación
+
+**Implementado.** En ahorro energético se duplican los intervalos de las métricas salvo el de batería. Con la sesión bloqueada se usan los intervalos de ahorro de panel cerrado y se pausan las animaciones y consultas de geometría de la barra. [LockView.qml](../sidebar/LockView.qml) conserva el formulario de desbloqueo y reduce la frecuencia de sus dos animaciones de fondo.
+
+[System.qml](../services/System.qml) comprueba los monitores de Hyprland cada 10 s y al recibir eventos de pantalla. Solo suspende las métricas no esenciales y las animaciones de bloqueo cuando todas las salidas físicas habilitadas informan que están apagadas. Mantiene la batería cada 15 s, el bloqueo, las alarmas y los avisos críticos. Al volver la imagen, desbloquear o detectar un salto de tiempo tras una suspensión, refresca los datos. La [prueba aislada](../tests/resources.sh) cubre los ritmos de CPU, el bloqueo, varias salidas, la pausa y la reanudación simulados. Queda verificar DPMS, suspensión, desbloqueo y alertas reales en Hyprland.
+
+### Verificación del punto 2
+
+La suite [tests/check.sh](../tests/check.sh) terminó con código 0 el 31 de diciembre de 2026. El analizador de Qt aceptó los archivos QML modificados. La carga del shell completo sin pantalla quedó limitada por la falta de un backend para `PanelWindow`.
+
+Comparación exploratoria de [System.qml](../services/System.qml) frente a `c8928ba` en Quickshell sin interfaz gráfica, con el mismo perfil equilibrado y servicios de escritorio simulados. Se tomó una muestra de 6,8 s por escenario y versión. La CPU incluye el proceso y los hijos ya terminados, como porcentaje de un núcleo. La memoria residente corresponde solo a Quickshell al final de cada muestra.
+
+| Escenario | CPU anterior → actual | Memoria residente anterior → actual | Invocaciones observadas antes → ahora |
+|---|---:|---:|---:|
+| Reposo | 6,03 % → 0,29 % | 77,3 → 89,4 MiB | 42 → 1 |
+| Pestaña Sistema activa | 7,50 % → 1,03 % | 77,2 → 89,8 MiB | 42 → 7 |
+
+Se contaron invocaciones de `bash`, `nmcli`, `ip`, `brightnessctl`, `hyprctl` y `df` mediante envoltorios de prueba. Estos añaden coste a cada llamada. El aumento de memoria de unos 12 MiB y la reducción de CPU necesitan confirmación con el shell completo. Falta medir energía, latencia y consumo sostenido antes y después de suspender con los mismos monitores.
 
 ## 3. Reutilización de componentes
 
@@ -118,9 +137,9 @@ Migrar una responsabilidad por vez. Mantener inicialmente la interfaz pública d
 ## 6. Orden de trabajo y verificación
 
 1. **Implementado.** Gestión de perfiles y secretos Wi-Fi y separación del modo de demostración VPN. Falta la prueba en equipo real.
-2. **En curso.** Audio unificado en PipeWire y vigilancia de voz por eventos; pendientes las consultas de grabación, teclado y red.
+2. **Implementado.** Seguimiento por eventos, estadísticas adaptativas y ahorro durante el bloqueo y el apagado de pantallas. Falta la validación en equipo real.
 3. Compartir el estado y la geometría de los paneles de la barra.
-4. Separar las estadísticas e implementar la actualización adaptativa.
+4. **Implementado en el punto 2.** Separación de las estadísticas y actualización adaptativa.
 5. Dividir progresivamente System, el reproductor y las barras laterales.
 6. Ampliar configuración, privacidad, accesibilidad y diagnóstico.
 
