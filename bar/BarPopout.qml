@@ -218,7 +218,6 @@ Scope {
                         id: wifi
                         name: "wifi"
                         pageWidth: 280
-                        panelState: WifiPanelState
                         sourceComponent: WifiPanel {}
                     }
 
@@ -226,8 +225,7 @@ Scope {
                         id: vpn
                         name: "vpn"
                         pageWidth: 280
-                        centerX: VpnPanelState.iconX + VpnPanelState.iconW / 2 + win.leftShift
-                        panelState: VpnPanelState
+                        centerX: VpnPanelState.iconCenter(win.modelData) + win.leftShift
                         sourceComponent: VpnPanel {}
                     }
 
@@ -235,15 +233,13 @@ Scope {
                         id: bluetooth
                         name: "bluetooth"
                         pageWidth: 280
-                        panelState: BluetoothPanelState
                         sourceComponent: BluetoothPanel {}
                     }
 
                     Page {
                         id: volume
                         name: "volume"
-                        centerX: VolumePanelState.iconX + VolumePanelState.iconW / 2 + win.leftShift
-                        panelState: VolumePanelState
+                        centerX: VolumePanelState.iconCenter(win.modelData) + win.leftShift
                         sourceComponent: VolumePanel {}
                     }
 
@@ -259,8 +255,7 @@ Scope {
                     Page {
                         id: battery
                         name: "battery"
-                        centerX: BatteryPanelState.batX + BatteryPanelState.batW / 2 + win.leftShift
-                        panelState: BatteryPanelState
+                        centerX: BatteryPanelState.iconCenter(win.modelData) + win.leftShift
                         sourceComponent: BatteryPanel {}
                     }
 
@@ -282,7 +277,6 @@ Scope {
                 id: page
 
                 required property string name
-                property var panelState: null
                 property real pageWidth: 320
                 property real centerX: win.width
                 readonly property bool current: win.sizePanel === name
@@ -315,11 +309,6 @@ Scope {
                             : [0.34, 0.8, 0.34, 1, 1, 1]
                     }
                 }
-
-                Binding { target: page.panelState; when: page.panelState !== null; property: "panelX"; value: win.modelData.width - page.pageWidth - win.rightInset }
-                Binding { target: page.panelState; when: page.panelState !== null; property: "panelTop"; value: win.margins.top }
-                Binding { target: page.panelState; when: page.panelState !== null; property: "panelW"; value: page.pageWidth }
-                Binding { target: page.panelState; when: page.panelState !== null; property: "panelH"; value: page.panelHeight }
             }
         }
     }

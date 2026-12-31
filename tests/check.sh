@@ -22,6 +22,7 @@ python3 tests/karaoke.py
 "${QS_WIFI_PYTHON:-python3}" tests/wifi.py
 bash tests/lifecycle.sh
 if command -v qs >/dev/null; then
+    bash tests/bar-panels.sh
     bash tests/connectivity.sh
     bash tests/resources.sh
     bash tests/voice.sh

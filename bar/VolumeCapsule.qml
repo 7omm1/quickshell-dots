@@ -68,29 +68,5 @@ Item {
         }
     }
 
-    // Igual que PanelIcon: mapToGlobal entrega coordenadas relativas a la
-    // ventana de la barra; se suma su margen (10,10).
-    function reportRect() {
-        if (!root.state) return
-        const p = root.mapToGlobal(Qt.point(0, 0))
-        root.state.iconX = p.x + 10
-        root.state.iconY = p.y + 10
-        root.state.iconW = root.width
-        root.state.iconH = root.height
-    }
-
-    Component.onCompleted: Qt.callLater(reportRect)
-    onWidthChanged: reportRect()
-    onHeightChanged: reportRect()
-    onXChanged: reportRect()
-    onYChanged: reportRect()
-
-    // La barra puede recolocarse al aparecer/desaparecer bandeja o taskbar.
-    Timer {
-        interval: 250
-        running: root.state !== null && !System.visualsPaused
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.reportRect()
-    }
+    CapsuleGeometry { target: root; panelState: root.state }
 }

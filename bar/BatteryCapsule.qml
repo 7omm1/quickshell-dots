@@ -86,8 +86,6 @@ Rectangle {
             implicitWidth: percentLabel.implicitWidth + (System.batCharging ? 45 : 31)
             implicitHeight: 20
             Layout.alignment: Qt.AlignVCenter
-            onWidthChanged: root.reportRect()
-            onHeightChanged: root.reportRect()
 
             Behavior on implicitWidth {
                 NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
@@ -252,28 +250,7 @@ Rectangle {
         }
     }
 
-    // Se publica el rectángulo del tanque (el icono visible) como información
-    // de geometría. mapToGlobal devuelve coordenadas relativas a la ventana de
-    // la barra; se suma su margen (10,10) para obtener las globales.
-    function reportRect() {
-        const p = tank.mapToGlobal(Qt.point(0, 0))
-        BatteryPanelState.batX = p.x + 10
-        BatteryPanelState.batY = p.y + 10
-        BatteryPanelState.batW = tank.width
-        BatteryPanelState.batH = tank.height
-    }
-
-    Component.onCompleted: Qt.callLater(reportRect)
-    onWidthChanged: reportRect()
-    onHeightChanged: reportRect()
-
-    Timer {
-        interval: 250
-        running: root.visible && !System.visualsPaused
-        repeat: true
-        triggeredOnStart: true
-        onTriggered: root.reportRect()
-    }
+    CapsuleGeometry { target: tank; panelState: BatteryPanelState }
 
     GummyMouseArea {
         id: batMa
