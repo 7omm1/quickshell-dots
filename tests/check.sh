@@ -25,6 +25,7 @@ if command -v qs >/dev/null; then
     bash tests/connectivity.sh
     bash tests/voice.sh
     bash tests/recording.sh
+    bash tests/night-light.sh
     bash tests/quickshell.sh
     bash tests/karaoke.sh
 else

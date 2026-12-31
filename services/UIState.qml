@@ -216,8 +216,9 @@ Singleton {
         updateRealScreens()
         if (nightLightPrefs.enabled) {
             nightLight = true
-            runCmd("pgrep -x hyprsunset >/dev/null || hyprsunset -t " + nightLightPrefs.temperature)
+            nightLightProcess.running = true
         }
+        nightLightRefresh.restart()
     }
     Connections {
         target: Quickshell
@@ -258,15 +259,37 @@ Singleton {
         }
     }
 
+    Process {
+        id: nightLightProcess
+        command: ["bash", "-c", 'pgrep -x hyprsunset >/dev/null || exec hyprsunset -t "$1"',
+                  "bash", String(nightLightPrefs.temperature)]
+        onExited: nightLightRefresh.restart()
+    }
+
+    Process {
+        id: nightLightStop
+        command: ["pkill", "-x", "hyprsunset"]
+        onExited: nightLightRefresh.restart()
+    }
+
     Timer {
-        interval: 2000
-        running: true
-        repeat: true
+        id: nightLightRefresh
+        interval: 300
         onTriggered: {
-            if (nightLightQuery.running) return
+            if (nightLightQuery.running || nightLightStop.running) {
+                restart()
+                return
+            }
             nightLightQuery.revision = root.nightLightRevision
             nightLightQuery.running = true
         }
+    }
+
+    Timer {
+        interval: 30000
+        running: true
+        repeat: true
+        onTriggered: nightLightRefresh.restart()
     }
 
     // Toasts flotantes clásicos. Desactivados: las notificaciones se muestran
@@ -360,8 +383,9 @@ Singleton {
         nightLightRevision++
         nightLight = !nightLight
         nightLightPrefs.enabled = nightLight
-        const cmd = nightLight ? "hyprsunset -t " + nightLightPrefs.temperature : "pkill -x hyprsunset"
-        runCmd(cmd)
+        if (nightLight) nightLightProcess.running = true
+        else nightLightStop.running = true
+        nightLightRefresh.restart()
     }
 
     // Mantener el equipo despierto: detiene un idle daemon (hypridle/swayidle,
