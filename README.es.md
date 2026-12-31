@@ -17,6 +17,18 @@ https://github.com/user-attachments/assets/2d8a7d0f-96b4-4bf5-a03e-4edaaf9fd096
 > [!NOTE]
 > En preparación para la primera beta. Consulta el [plan de pruebas](docs/pruebas-release.md).
 
+## Karaoke
+
+En el panel de música, pulsa el micrófono. El icono junto al micrófono abre la pantalla completa y Escape vuelve al panel. En pantalla completa, `Ctrl+M` alterna entre **Económico** (sin análisis automático), **Inteligente** (predeterminado, comprueba letras estimadas o de fuentes menos precisas) y **Precisión** (intenta analizar también letras sincronizadas y transcribir pistas sin letra). El análisis necesita un archivo local o una URL compatible con yt-dlp. La primera vez puede descargar modelos y tardar varios minutos.
+
+- Pulsa un verso para saltar a él. Haz clic derecho cuando empieces a oírlo para calibrar la letra. En pantalla completa, `Ctrl+0` restablece el ajuste.
+- En pantalla completa, `Ctrl+Shift+C` captura 18 segundos y calibra una letra existente durante una estrofa a velocidad normal. Usa `pactl` y `parec` con PipeWire-Pulse y requiere una única salida identificable de la aplicación. Procesa la muestra localmente en un archivo temporal. Una pausa o un salto durante la captura cancela el ajuste.
+- En pantalla completa, `Ctrl+L` inicia o cancela la alineación.
+- En pantalla completa, `Ctrl+Shift+T` envía los versos al servicio de traducción de `translate-shell` para mostrarlos en español. `Ctrl+Shift+I` exporta una copia WAV de un archivo local a `~/Music/Karaoke` mediante Demucs.
+- La caché local conserva hasta 250 versiones con sus ajustes. En pantalla completa, `Ctrl+R` repite la consulta de letras.
+
+Para activar la alineación, ejecuta `bash scripts/setup-lyrics-align.sh` con Nix o con `uv`, `ffmpeg` y `ffprobe`. Para instalar el separador de voces opcional usa `uv tool install --python 3.11 --torch-backend cpu demucs --with numpy --with 'torch<2.9' --with 'torchaudio<2.9'`.
+
 ## Requisitos
 
 - [Hyprland 0.56+](https://hyprland.org) (configuración Lua)
