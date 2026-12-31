@@ -1,0 +1,133 @@
+# La revisión inicial del 30 de diciembre de 2026 abarcó 25 520 líneas de QML. El punto 1 está implementado y probado en un entorno aislado. Los demás apartados recogen propuestas pendientes.
+
+## 1. Conectividad y privacidad
+
+**Estado del 30 de diciembre de 2026.** Se implementaron los cuatro cambios. Queda pendiente la validación con hardware Wi-Fi y una sesión de Hyprland.
+
+### Perfiles y contraseñas Wi-Fi
+
+- **Reconexión.** El [escaneo con libnm](../scripts/wifi.py#L71) obtiene los puntos de acceso y perfiles compatibles directamente de NetworkManager. Si hay varios perfiles para la misma red, se prioriza la preferencia de autoconexión, después la última conexión y finalmente el UUID. La reconexión usa el UUID seleccionado.
+- **Cambio de clave.** La [activación](../scripts/wifi.py#L138) prueba la clave nueva en una conexión temporal con un UUID distinto. Para un perfil existente se copian sus ajustes, incluidos IP y DNS. El perfil original se actualiza únicamente tras la activación correcta, con «Recordar contraseña» habilitado y si sigue en la misma versión.
+- **Privacidad.** El [panel](../bar/WifiPanel.qml) entrega la clave por la entrada estándar del [proceso auxiliar](../services/System.qml#L311). El shell ya no escribe claves en JSON ni las pasa como argumentos de comandos. NetworkManager gestiona la persistencia. Desmarcar «Recordar contraseña» mantiene la clave nueva solo durante la conexión y conserva cualquier perfil anterior.
+- **Caracteres especiales.** Los SSID se leen de campos estructurados. Se respetan los espacios iniciales y finales de nombres y claves, además de los dos puntos, las barras invertidas y el carácter `|`. Las redes con SSID que no se pueda decodificar como UTF-8 se omiten.
+- **Límites.** El formulario admite claves personales WPA-PSK y SAE. Las redes empresariales requieren un perfil configurado en NetworkManager. Si el secreto pertenece a un agente externo, el perfil tiene cambios pendientes o libnm no ofrece control de versión, la sesión con la nueva clave permanece temporal y el panel lo indica.
+
+El auxiliar requiere Python 3, PyGObject y la interfaz de introspección NM 1.0 de libnm. El instalador y el módulo NixOS incluyen las dependencias. Para comprobarlas desde la raíz del repositorio se puede ejecutar `"${QS_WIFI_PYTHON:-python3}" scripts/wifi.py check`.
+
+### Archivo de contraseñas anterior
+
+Al iniciar el servicio y después de conectar, el [verificador](../scripts/wifi.py#L195) compara las entradas de `${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/wifi-passwords.json` con los secretos de perfiles persistentes. Solo retira el archivo si puede confirmar todas las claves y el archivo sigue intacto. Si falta un perfil, una clave difiere o se deniega el acceso, el archivo puede seguir conteniendo claves en texto plano. El shell no lo usa para autenticar ni sobrescribe perfiles a partir de sus datos.
+
+### VPN
+
+El [estado de la VPN](../services/System.qml#L61) ya no consulta `/tmp/quickshell-vpn-preview`. La demostración se habilita explícitamente al iniciar Quickshell con `QS_VPN_DEMO=1`. La barra indica «DEMO» y el [panel](../bar/VpnPanel.qml) muestra «VPN · Demostración». Una conexión real tiene preferencia y el modo de demostración nunca activa `vpnActive`.
+
+### Verificación
+
+- [Pruebas de Wi-Fi](../tests/wifi.py). Usan perfiles libnm en memoria y simulan las operaciones de red. Cubren selección por UUID, caracteres especiales, errores de autenticación, persistencia opcional, secretos administrados por agentes y retirada del archivo antiguo.
+- [Prueba de Quickshell](../tests/connectivity.sh). Ejecuta System.qml sin pantalla con un auxiliar simulado. Comprueba la entrada estándar, la opción de recordar y la separación entre demostración y VPN activa.
+- **Pendiente en equipo real.** Probar una clave incorrecta con DNS personalizado, reconectar después de cerrar sesión, comprobar la caducidad de la conexión temporal y verificar el indicador al conectar y desconectar una VPN. Revisar foco, Escape, bordes y transiciones del panel en las escalas disponibles.
+
+## 2. Rendimiento en reposo
+
+Los [temporizadores de System](../services/System.qml#L800) y los de [luz nocturna](../services/UIState.qml#L236) y [grabación](../services/UIState.qml#L461) siguen activos con los paneles cerrados.
+
+| Consulta | Intervalo normal | Activaciones por minuto, aprox. |
+|---|---:|---:|
+| Volumen y brillo | 700 ms | 86 |
+| Estadísticas del sistema | 2,5 s | 24 |
+| VPN de NetworkManager | 2,5 s | 24 |
+| Interfaces VPN | 2,5 s | 24 |
+| Teclado | 2 s | 30 |
+| Perfil energético | 4 s | 15 |
+| Luz nocturna | 2 s | 30 |
+| Grabación | 1,5 s | 40 |
+| Información estática | 60 s | 1 |
+| **Total** | | **274** |
+
+Al retirar la consulta de demostración VPN, la estimación pasó de 304 a 274 activaciones por minuto. El cálculo suma las frecuencias configuradas en el perfil normal. Una activación puede omitir una consulta en curso o lanzar varios subprocesos. El consumo real de CPU y energía queda por medir.
+
+### Sustituir consultas periódicas por eventos
+
+- **Audio.** [Audio.qml](../services/Audio.qml#L25) ya expone volumen y silencio mediante PipeWire. Usar esas propiedades para la barra y el OSD, y retirar las consultas duplicadas a [pactl](../services/System.qml#L393). Comprobar los cambios de dispositivo, el silencio y los ajustes externos sin duplicar avisos.
+- **Brillo.** Separarlo del audio. Evaluar la lectura directa de sysfs y comprobar si el dispositivo informa de cambios externos. Conservar una consulta de respaldo cuando sea necesaria.
+- **Voz.** [UIState.qml](../services/UIState.qml#L23) recarga y analiza un JSON cada 120 ms mientras dispone del UID, unas 500 consultas adicionales por minuto. Vigilar los cambios del archivo con FileView, actualizar las bandas durante la escucha y mantener un temporizador de expiración por si el proceso deja de responder.
+- **Teclado y red.** Aprovechar eventos de Hyprland y NetworkManager. Consultar el estado inicial y recuperarlo al reconectar los servicios.
+- **Grabación y luz nocturna.** Actualizar el estado al iniciar y finalizar los procesos. Espaciar las comprobaciones de respaldo para detectar cambios externos.
+
+### Adaptar las estadísticas a lo que está visible
+
+[System.qml](../services/System.qml#L506) agrupa CPU, RAM, GPU, temperatura, red, batería y disco en una consulta de Bash. Separar las lecturas según su coste y utilizar directamente `/proc` y `/sys` cuando corresponda.
+
+Estos intervalos son puntos de partida para medir. Los indicadores visibles en la barra también deben contar como consumidores de datos.
+
+| Métrica | Panel cerrado | Panel abierto |
+|---|---:|---:|
+| CPU | 5 s | 1 s |
+| RAM | 10 s | 2 s |
+| GPU | 15 s | 2 s |
+| Temperatura | 10 s | 3 s |
+| Almacenamiento | 60 s | 10 s |
+| Batería | Eventos o 15 s | 5 s |
+| Velocidad de red | 3 s | 1 s |
+
+Ampliar el modo de ahorro existente para reducir el trabajo visual con la sesión bloqueada o la pantalla apagada. Mantener operativos el bloqueo, las alarmas y los avisos críticos. Al reanudar, refrescar los datos visibles.
+
+## 3. Reutilización de componentes
+
+### Estado de los paneles de la barra
+
+[Wi-Fi](../services/WifiPanelState.qml), [Bluetooth](../services/BluetoothPanelState.qml), [volumen](../services/VolumePanelState.qml), [batería](../services/BatteryPanelState.qml) y [VPN](../services/VpnPanelState.qml) comparten geometría y selección mediante `UIState.barPanel`. Los cuatro primeros también repiten `show()`, `hide()` y `toggle()`.
+
+Extraer un componente común parametrizado por `panelId`. Conservar los puntos de acceso actuales durante la migración y unificar los nombres de las coordenadas de batería. Revisar los consumidores de `panelTop`, `panelX`, `panelW` y `panelH` antes de eliminar propiedades.
+
+### Posición de las cápsulas
+
+[PanelIcon](../bar/PanelIcon.qml#L70), [VolumeCapsule](../bar/VolumeCapsule.qml#L73) y [BatteryCapsule](../bar/BatteryCapsule.qml#L258) repiten el cálculo de posición y tamaño. Extraer un componente compartido que reciba el elemento y su estado. Obtener los márgenes de la barra en lugar de sumar una constante de 10 píxeles.
+
+Comprobar que el seguimiento detecta desplazamientos de los contenedores al cambiar la bandeja o la lista de tareas antes de retirar los temporizadores de respaldo.
+
+Conservar el componente Page de [BarPopout.qml](../bar/BarPopout.qml), el fondo continuo de [ScreenFrame.qml](../bar/ScreenFrame.qml), el desenfoque, la sombra y las animaciones de [DropReveal.qml](../sidebar/DropReveal.qml). Verificar las esquinas y los bordes con fondos claros y oscuros, en las escalas disponibles, durante apertura, cierre, redimensionamiento y cambio de panel. Probar también el puntero, el foco, Escape y los clics externos.
+
+### Código posiblemente obsoleto
+
+[CursorPos.qml](../services/CursorPos.qml) contiene una consulta a hyprctl cada 100 ms. La revisión no encontró referencias activas al singleton. Confirmar si se instancia antes de retirarlo o atribuirle consumo.
+
+## 4. Organización del código
+
+| Archivo | Líneas en la revisión inicial | División propuesta |
+|---|---:|---|
+| [System.qml](../services/System.qml) | 891 | Red, Bluetooth, brillo, batería, perfiles de energía, estadísticas y teclado |
+| [MediaPlayerFull.qml](../sidebar/MediaPlayerFull.qml) | 2557 | Controles, portada, línea de tiempo, proveedor de letras, vista de letras y karaoke |
+| [Bar.qml](../bar/Bar.qml) | 1437 | Grupos de indicadores y controles compartidos |
+| [LeftSidebar.qml](../sidebar/LeftSidebar.qml) | 1372 | Contenido de cada pestaña y navegación |
+| [LockView.qml](../sidebar/LockView.qml) | 1045 | Presentación y controles de entrada, preservando el ciclo de bloqueo |
+| [ReminderPanel.qml](../sidebar/ReminderPanel.qml) | 836 | Lista y edición de recordatorios |
+| [RightSidebar.qml](../sidebar/RightSidebar.qml) | 717 | Grupos de controles rápidos |
+| [WifiPanel.qml](../bar/WifiPanel.qml) | 623 | Lista de redes y formulario de autenticación |
+
+Migrar una responsabilidad por vez. Mantener inicialmente la interfaz pública de System para que los consumidores puedan cambiar de forma gradual. Separar también la grabación y la actividad de voz de UIState.
+
+## 5. Funciones propuestas
+
+- **Configuración.** Ampliar los ajustes de módulos y orden de la barra, transparencia, animaciones, demora de apertura al pasar el puntero, frecuencia de actualización, umbrales de batería y preferencias por monitor.
+- **Diagnóstico.** Añadir el comando IPC `qs ipc call shell diagnostics` para consultar dependencias, versiones de Qt y Quickshell, servicios, procesos, temporizadores y errores recientes. Excluir secretos y contenido del portapapeles.
+- **Privacidad del portapapeles.** Permitir pausar la captura, definir caducidad y límites, respetar contenido marcado como sensible y ofrecer limpieza al bloquear la sesión. Definir expresamente qué ocurre con los elementos fijados.
+- **Accesibilidad.** Completar la navegación por teclado, hacer visible el foco y añadir movimiento reducido, escala de texto, contraste elevado y nombres accesibles para los controles con iconos.
+
+## 6. Orden de trabajo y verificación
+
+1. **Implementado.** Gestión de perfiles y secretos Wi-Fi y separación del modo de demostración VPN. Falta la prueba en equipo real.
+2. Unificar el audio en PipeWire y reducir las consultas de voz, grabación, teclado y red.
+3. Compartir el estado y la geometría de los paneles de la barra.
+4. Separar las estadísticas e implementar la actualización adaptativa.
+5. Dividir progresivamente System, el reproductor y las barras laterales.
+6. Ampliar configuración, privacidad, accesibilidad y diagnóstico.
+
+Acompañar cada cambio con pruebas de regresión. Comparar CPU, memoria, procesos iniciados y latencia de respuesta antes y después, con el mismo perfil energético y los mismos monitores. Repetir en reposo, con paneles abiertos y tras suspender y reanudar la sesión.
+
+### Resultado de la revisión inicial
+
+La suite [tests/check.sh](../tests/check.sh) terminó con código 0. Incluyó alarmas en tres zonas horarias, almacenamiento, recuperación, reversión de cambios, ciclo de vida y karaoke. Consultar también el [plan de pruebas de lanzamiento](pruebas-release.md).
+
+Quickshell advirtió que se compiló con Qt 6.12.0 y que el entorno utilizaba Qt 6.12.1. Conviene alinear las versiones antes de investigar fallos de estabilidad. Las pruebas aisladas también mostraron limitaciones de IPC, D-Bus y contexto gráfico. Quedan pendientes las mediciones de consumo y las comprobaciones visuales e interactivas en Hyprland.
