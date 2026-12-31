@@ -18,9 +18,11 @@ for zone in America/Lima America/New_York Europe/Madrid; do
 done
 bash tests/storage.sh
 python3 tests/rollback.py
+python3 tests/karaoke.py
 bash tests/lifecycle.sh
 if command -v qs >/dev/null; then
     bash tests/quickshell.sh
+    bash tests/karaoke.sh
 else
     echo "SKIP tests/quickshell.sh (requires Quickshell)"
 fi
