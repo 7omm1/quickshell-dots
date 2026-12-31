@@ -21,15 +21,21 @@ mkdir -p "$DATA_DIR" "$CONFIG_DIR" "$BIN_DIR"
 # 1. Herramientas base (python3, wtype, curl)
 if ! command -v python3 >/dev/null 2>&1 \
    || ! command -v wtype >/dev/null 2>&1 \
-   || ! command -v curl >/dev/null 2>&1; then
+   || ! command -v curl >/dev/null 2>&1 \
+   || ! command -v pw-cat >/dev/null 2>&1; then
     log "Instalando python3, wtype y curl…"
-    bash "$HOME_DIR/.config/quickshell/scripts/ensure-tools.sh" voice || true
+    if ! bash "$(dirname "$0")/ensure-tools.sh" voice; then
+        log "No se pudieron instalar las dependencias. Se canceló la autorización o falló el gestor de paquetes."
+        exit 1
+    fi
 fi
 
-if ! command -v python3 >/dev/null 2>&1; then
-    notify "No se encontró python3. Instálalo y vuelve a intentar."
-    exit 1
-fi
+for tool in python3 wtype curl pw-cat; do
+    if ! command -v "$tool" >/dev/null 2>&1; then
+        log "No se encontró $tool después de instalar."
+        exit 1
+    fi
+done
 
 # NixOS: libvosk.so necesita libstdc++.so.6 (vive en el store de GCC).
 LIBSTD=""

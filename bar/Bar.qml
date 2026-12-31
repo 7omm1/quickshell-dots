@@ -1098,6 +1098,32 @@ Scope {
                                 anchors.verticalCenter: parent.verticalCenter
                                 spacing: 10
 
+                                Item {
+                                    id: voiceVisualizer
+                                    Layout.preferredWidth: UIState.voiceListening ? 29 : 0
+                                    Layout.preferredHeight: 20
+                                    opacity: UIState.voiceListening ? 1 : 0
+                                    clip: true
+                                    Behavior on Layout.preferredWidth { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+                                    Behavior on opacity { NumberAnimation { duration: 260 } }
+
+                                    Row {
+                                        anchors.centerIn: parent
+                                        spacing: 2
+                                        Repeater {
+                                            model: 5
+                                            delegate: Rectangle {
+                                                required property int index
+                                                width: 3
+                                                height: 2 + Math.min(1, Math.sqrt(UIState.voiceBands[index] || 0) * 1.25) * 14
+                                                anchors.verticalCenter: parent.verticalCenter
+                                                radius: width / 2
+                                                color: Theme.rose
+                                                Behavior on height { NumberAnimation { duration: 110 } }
+                                            }
+                                        }
+                                    }
+                                }
                                 Text {
                                     text: Clock.dayShort
                                     color: (clockMa.containsMouse || UIState.barPanel === "calendar") ? Theme.accent : Theme.fg
@@ -1155,6 +1181,32 @@ Scope {
                                         anchors.fill: parent
                                         cursorShape: Qt.PointingHandCursor
                                         onClicked: ReminderService.alarmPanelOpen = !ReminderService.alarmPanelOpen
+                                    }
+                                }
+                                Item {
+                                    Layout.preferredWidth: UIState.voiceListening ? 18 : 0
+                                    Layout.preferredHeight: 28
+                                    opacity: UIState.voiceListening ? 1 : 0
+                                    clip: true
+                                    Behavior on Layout.preferredWidth { NumberAnimation { duration: 360; easing.type: Easing.InOutCubic } }
+                                    Behavior on opacity { NumberAnimation { duration: 260 } }
+                                    Text {
+                                        anchors.centerIn: parent
+                                        text: "󰍬"
+                                        color: Theme.rose
+                                        font.family: Theme.font
+                                        font.pixelSize: 16
+                                        SequentialAnimation on opacity {
+                                            running: UIState.voiceListening
+                                            loops: Animation.Infinite
+                                            NumberAnimation { to: 0.25; duration: 600 }
+                                            NumberAnimation { to: 1; duration: 600 }
+                                        }
+                                    }
+                                    MouseArea {
+                                        anchors.fill: parent
+                                        cursorShape: Qt.PointingHandCursor
+                                        onClicked: Quickshell.execDetached(["python3", Quickshell.shellDir + "/scripts/voice-control.py", "stop"])
                                     }
                                 }
                                 Item {

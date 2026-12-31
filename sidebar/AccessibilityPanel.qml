@@ -14,7 +14,8 @@ ColumnLayout {
     property bool magnifierOn: false
     property bool voiceOn: false
     property bool voiceAvailable: false
-    property string voiceTool: ""
+    property var voiceStatus: ({ phase: "idle", missing: [] })
+    property bool voiceExpanded: false
     property bool voicePending: false
     property bool keyboardOn: false
     property bool keyboardAvailable: false
@@ -33,7 +34,6 @@ ColumnLayout {
         queryZoom.running = true
         queryLayout.running = true
         checkVoice.running = true
-        checkVoiceRunning.running = true
         checkKeyboard.running = true
         checkKeyboardRunning.running = true
     }
@@ -49,45 +49,21 @@ ColumnLayout {
         zoomRefreshTimer.restart()
     }
 
-    // ── Dictado por voz ──
-    function startVoice() {
-        if (voiceTool === "") {
-            installVoice()
-            return
+    function voiceCommand(action) {
+        if (action === "install") {
+            voicePending = true
+            voiceStatus = { phase: "installing", message: "Autoriza la instalación en la terminal." }
         }
-        const model = home + "/.config/nerd-dictation/model"
-        Quickshell.execDetached(["bash", "-c",
-            "nohup " + voiceTool + " begin --input=PW-CAT --simulate-input-tool=WTYPE"
-            + " --vosk-model-dir=\"" + model + "\" --continuous --timeout=0"
-            + " >/dev/null 2>&1 &"])
-        voiceOn = true
-        notify("Dictado por voz", "Habla y el texto se escribirá en la ventana activa.")
-        voiceRefreshTimer.restart()
-    }
-
-    function stopVoice() {
-        if (voiceTool !== "")
-            Quickshell.execDetached(["bash", "-c",
-                voiceTool + " end >/dev/null 2>&1; pkill -f '[n]erd-dictation begin' 2>/dev/null"])
-        else
-            Quickshell.execDetached(["bash", "-c", "pkill -f '[n]erd-dictation begin' 2>/dev/null"])
-        voiceOn = false
+        Quickshell.execDetached(["python3", scriptsDir + "/voice-control.py", action])
         voiceRefreshTimer.restart()
     }
 
     function toggleVoice() {
-        if (voiceOn) stopVoice()
-        else if (voiceAvailable) startVoice()
-        else installVoice()
-    }
-
-    function installVoice() {
-        if (voicePending) return
-        voicePending = true
-        notify("Dictado por voz", "Instalando nerd-dictation y el modelo de español. Puede tardar un momento…")
-        Quickshell.execDetached(["bash", "-c",
-            "bash " + scriptsDir + "/install-voice.sh >/tmp/quickshell-voice-install.log 2>&1"])
-        voiceInstallTimer.restart()
+        voiceExpanded = true
+        if (voiceOn) voiceCommand("stop")
+        else if (!voicePending && voiceAvailable && Audio.hasInput && !Audio.inputMuted)
+            voiceCommand("start")
+        else if (!voicePending && !voiceAvailable) voiceCommand("install")
     }
 
     // ── Teclado virtual ──
@@ -138,7 +114,7 @@ ColumnLayout {
         id: voiceRefreshTimer
         interval: 1200
         repeat: false
-        onTriggered: { checkVoiceRunning.running = true; checkVoice.running = true }
+        onTriggered: checkVoice.running = true
     }
 
     Timer {
@@ -146,14 +122,6 @@ ColumnLayout {
         interval: 800
         repeat: false
         onTriggered: checkKeyboardRunning.running = true
-    }
-
-    Timer {
-        id: voiceInstallTimer
-        interval: 2500
-        repeat: true
-        running: root.voicePending
-        onTriggered: checkVoice.running = true
     }
 
     Timer {
@@ -172,7 +140,7 @@ ColumnLayout {
         triggeredOnStart: true
         onTriggered: {
             queryZoom.running = true
-            checkVoiceRunning.running = true
+            checkVoice.running = true
             checkKeyboardRunning.running = true
         }
     }
@@ -203,30 +171,19 @@ ColumnLayout {
 
     Process {
         id: checkVoice
-        command: ["bash", "-c",
-            "p=\"$HOME/.local/bin/nerd-dictation\"; " +
-            "if [ -x \"$p\" ]; then echo \"$p\"; else command -v nerd-dictation 2>/dev/null; fi"]
+        command: ["python3", root.scriptsDir + "/voice-control.py", "status"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const v = (this.text || "").trim()
-                root.voiceTool = v
-                root.voiceAvailable = v !== ""
-                if (v !== "" && root.voicePending) {
-                    root.voicePending = false
-                    notify("Dictado por voz", "Instalado. Pulsa el botón para empezar a dictar.")
+                try {
+                    const state = JSON.parse(this.text)
+                    root.voiceStatus = state
+                    root.voicePending = state.phase === "installing"
+                    root.voiceOn = state.phase === "starting" || state.phase === "listening"
+                    root.voiceAvailable = (state.missing || []).length === 0
+                } catch (e) {
+                    root.voiceStatus = { phase: "error", message: "No se pudo consultar el dictado." }
+                    root.voiceOn = false
                 }
-            }
-        }
-    }
-
-    Process {
-        id: checkVoiceRunning
-        command: ["bash", "-c",
-            "pgrep -f '[n]erd-dictation begin' >/dev/null 2>&1 && echo yes || echo no"]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                if (root.voicePending) return
-                root.voiceOn = (this.text || "").trim() === "yes"
             }
         }
     }
@@ -278,10 +235,85 @@ ColumnLayout {
         icon: "󰍬"
         label: "Interacción por voz"
         detail: root.voicePending ? "Instalando…"
-            : (root.voiceOn ? "Escuchando" : (root.voiceAvailable ? "Inactiva" : "Instalar"))
+            : (root.voiceOn ? (root.voiceStatus.phase === "starting" ? "Iniciando…" : "Escuchando") : (root.voiceAvailable ? "Inactiva" : "Instalar"))
         ink: Theme.accent
         active: root.voiceOn
         onAct: root.toggleVoice()
+    }
+
+    ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 5
+        visible: root.voiceExpanded || root.voiceOn || root.voicePending || root.voiceStatus.phase === "error"
+
+        Text {
+            Layout.fillWidth: true
+            text: root.voiceOn ? "Micrófono activo · Reconocimiento local" : "El reconocimiento se procesa localmente."
+            color: root.voiceOn ? Theme.accent : Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 10
+            wrapMode: Text.Wrap
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: text !== ""
+            text: root.voiceStatus.phase === "error" ? (root.voiceStatus.message || "Error de dictado")
+                : (!Audio.hasInput ? "No hay micrófono disponible."
+                : (Audio.inputMuted ? "El micrófono está silenciado."
+                : (root.voiceStatus.phase === "listening" ? ((root.voiceStatus.level || 0) > 0.01 ? "El micrófono recibe sonido." : "Sin sonido detectable; habla cerca del micrófono.")
+                : (root.voiceStatus.message || ""))))
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 10
+            wrapMode: Text.Wrap
+        }
+        Text {
+            Layout.fillWidth: true
+            text: "Micrófono: " + Audio.inputName
+            color: Theme.fgDim
+            font.family: Theme.font
+            font.pixelSize: 10
+            elide: Text.ElideRight
+        }
+        Repeater {
+            model: Audio.inputs
+            delegate: MiniBtn {
+                required property var modelData
+                Layout.fillWidth: true
+                label: Audio.displayName(modelData)
+                detail: Audio.input === modelData ? "Seleccionado" : ""
+                active: Audio.input === modelData
+                enabled: !root.voiceOn
+                onAct: Audio.setDefaultInput(modelData)
+            }
+        }
+        MiniBtn {
+            Layout.fillWidth: true
+            visible: Audio.hasInput && Audio.inputMuted
+            label: "Activar micrófono"
+            onAct: Audio.setInputMuted(false)
+        }
+        MiniBtn {
+            Layout.fillWidth: true
+            visible: root.voiceStatus.phase === "error"
+            label: root.voiceAvailable ? "Reintentar dictado" : "Reintentar instalación"
+            onAct: root.voiceCommand(root.voiceAvailable ? "start" : "install")
+        }
+        MiniBtn {
+            Layout.fillWidth: true
+            visible: root.voiceStatus.phase === "error"
+            label: "Abrir registro de errores"
+            onAct: Quickshell.execDetached(["xdg-open", root.voiceStatus.log])
+        }
+        Text {
+            Layout.fillWidth: true
+            visible: root.voiceStatus.phase === "error"
+            text: "Registro: " + (root.voiceStatus.log || "")
+            color: Theme.fgMute
+            font.family: Theme.font
+            font.pixelSize: 9
+            wrapMode: Text.WrapAnywhere
+        }
     }
 
     MiniBtn {

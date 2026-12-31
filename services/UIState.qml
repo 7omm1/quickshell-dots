@@ -8,6 +8,37 @@ import QtCore
 Singleton {
     id: root
 
+    property var voiceActivity: ({})
+    readonly property bool voiceListening: voiceActivity.phase === "listening"
+        && Date.now() / 1000 - (voiceActivity.updated || 0) < 2
+    readonly property var voiceBands: voiceListening ? (voiceActivity.bands || []) : []
+    property string voiceUid: ""
+
+    Process {
+        id: voiceUidQuery
+        command: ["id", "-u"]
+        running: true
+        stdout: StdioCollector { onStreamFinished: root.voiceUid = (text || "").trim() }
+    }
+    FileView {
+        id: voiceActivityFile
+        path: root.voiceUid === "" ? "" : (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp")
+            + "/quickshell-voice-" + root.voiceUid + "/state.json"
+        blockLoading: true
+        printErrors: false
+    }
+    Timer {
+        interval: 120
+        repeat: true
+        running: root.voiceUid !== ""
+        triggeredOnStart: true
+        onTriggered: {
+            voiceActivityFile.reload()
+            try { root.voiceActivity = JSON.parse(voiceActivityFile.text()) }
+            catch (e) { root.voiceActivity = ({}) }
+        }
+    }
+
     // ═══ Visibilidad de paneles (independientes entre sí) ═══
     property bool leftOpen:       false
     property bool rightOpen:      false

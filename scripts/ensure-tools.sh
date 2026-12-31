@@ -23,7 +23,17 @@ pkg_install() {
     fi
 
     local -a runner=()
-    if [ "$(id -u)" -eq 0 ]; then
+    if [ "${QS_INSTALL_TERMINAL:-0}" = 1 ] && [ "$(id -u)" -ne 0 ] && has sudo; then
+        local terminal=""
+        for candidate in kitty alacritty konsole foot xterm; do
+            if has "$candidate"; then terminal="$candidate"; break; fi
+        done
+        if [ -z "$terminal" ]; then
+            echo "No se encontró una terminal para autorizar la instalación." >&2
+            return 1
+        fi
+        runner=("$terminal" -e sudo)
+    elif [ "$(id -u)" -eq 0 ]; then
         runner=()
     elif [ -n "${QS_SUDO_ASKPASS:-}" ] && [ -x "${QS_SUDO_ASKPASS}" ] && has sudo; then
         runner=(env SUDO_ASKPASS="$QS_SUDO_ASKPASS" sudo -A -p "")
@@ -116,16 +126,34 @@ case "${1:-}" in
         esac
         ;;
     voice)
-        missing=()
-        has python3 || missing+=("python3")
-        has wtype || missing+=("wtype")
-        has curl || missing+=("curl")
-        [ ${#missing[@]} -eq 0 ] && exit 0
-        if [ "$DISTRO" = "nixos" ]; then
-            nix_install nixpkgs#python3 nixpkgs#python3Packages.pip nixpkgs#wtype nixpkgs#curl
-        else
-            pkg_install python3 python3-pip wtype curl
-        fi
+        packages=()
+        case "$DISTRO" in
+            nixos)
+                has python3 || packages+=(nixpkgs#python3 nixpkgs#python3Packages.pip)
+                has wtype || packages+=(nixpkgs#wtype)
+                has curl || packages+=(nixpkgs#curl)
+                has pw-cat || packages+=(nixpkgs#pipewire)
+                [ ${#packages[@]} -eq 0 ] || nix_install "${packages[@]}"
+                ;;
+            *)
+                if ! has python3; then
+                    case "$DISTRO" in
+                        arch|endeavouros|manjaro|cachyos|garuda) packages+=(python python-pip) ;;
+                        *) packages+=(python3 python3-pip) ;;
+                    esac
+                fi
+                has wtype || packages+=(wtype)
+                has curl || packages+=(curl)
+                if ! has pw-cat; then
+                    case "$DISTRO" in
+                        arch|endeavouros|manjaro|cachyos|garuda) packages+=(pipewire) ;;
+                        fedora) packages+=(pipewire-utils) ;;
+                        *) packages+=(pipewire-bin) ;;
+                    esac
+                fi
+                [ ${#packages[@]} -eq 0 ] || QS_INSTALL_TERMINAL=1 pkg_install "${packages[@]}"
+                ;;
+        esac
         ;;
     *)
         echo "uso: $0 {cast|keyboard|print|voice}" >&2

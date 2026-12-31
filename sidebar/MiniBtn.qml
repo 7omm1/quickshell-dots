@@ -40,6 +40,7 @@ Rectangle {
     RowLayout {
         id: row
         anchors.centerIn: parent
+        width: Math.min(implicitWidth, Math.max(0, root.width - 20))
         spacing: 5
 
         Text {
@@ -52,6 +53,10 @@ Rectangle {
         Text {
             visible: root.label !== ""
             text: root.label
+            Layout.fillWidth: true
+            Layout.minimumWidth: 0
+            elide: Text.ElideRight
+            maximumLineCount: 1
             color: root.active ? Theme.fg : Theme.fgDim
             font.family: Theme.font
             font.pixelSize: 11
