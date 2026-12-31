@@ -841,6 +841,21 @@ Scope {
 
                                             Text {
                                                 visible: Translator.resultText !== ""
+                                                text: Translator.speaking ? "󰓛" : "󰕾"
+                                                color: speechHover.hovered ? Theme.accent : Theme.fgMute
+                                                font.family: Theme.font
+                                                font.pixelSize: 13
+
+                                                HoverHandler { id: speechHover; cursorShape: Qt.PointingHandCursor }
+                                                MouseArea {
+                                                    anchors.fill: parent
+                                                    cursorShape: Qt.PointingHandCursor
+                                                    onClicked: Translator.speak()
+                                                }
+                                            }
+
+                                            Text {
+                                                visible: Translator.resultText !== ""
                                                 text: "󰆏"
                                                 color: copyHover.hovered ? Theme.accent : Theme.fgMute
                                                 font.family: Theme.font
@@ -895,6 +910,16 @@ Scope {
                                                         selectByMouse: true
                                                         activeFocusOnPress: false
                                                     }
+                                                }
+
+                                                Text {
+                                                    Layout.fillWidth: true
+                                                    visible: Translator.speechError !== ""
+                                                    text: Translator.speechError
+                                                    color: Theme.rose
+                                                    font.family: Theme.font
+                                                    font.pixelSize: Theme.fontXs
+                                                    wrapMode: Text.Wrap
                                                 }
 
                                                 Text {

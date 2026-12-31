@@ -25,6 +25,9 @@ Singleton {
     property string errorText: ""
     property var alternatives: []
     property bool busy: false
+    property bool speaking: speechProc.running
+    property string speechError: ""
+    property bool _stoppingSpeech: false
     property bool _restarting: false
     property string _requestText: ""
 
@@ -345,6 +348,42 @@ Singleton {
         translate()
     }
 
+    function speak() {
+        if (speechProc.running) {
+            _stoppingSpeech = true
+            speechProc.running = false
+            return
+        }
+        const text = String(resultText || "").trim()
+        if (text === "") return
+        speechError = ""
+        const chars = Array.from(text)
+        const urls = []
+        while (chars.length > 0) {
+            let length = Math.min(160, chars.length)
+            if (length < chars.length) {
+                const prefix = chars.slice(0, length).join("")
+                const boundary = Math.max(prefix.lastIndexOf(" "), prefix.lastIndexOf("\n"))
+                if (boundary > 40) length = Array.from(prefix.slice(0, boundary + 1)).length
+            }
+            const chunk = chars.splice(0, length).join("").trim()
+            if (chunk !== "")
+                urls.push("https://translate.google.com/translate_tts?client=tw-ob&tl="
+                    + encodeURIComponent(targetLang) + "&q=" + encodeURIComponent(chunk))
+        }
+        if (urls.length === 0) return
+        speechProc.command = ["mpv", "--no-video", "--no-terminal", "--"].concat(urls)
+        speechProc.running = true
+    }
+
+    onResultTextChanged: {
+        speechError = ""
+        if (speechProc.running) {
+            _stoppingSpeech = true
+            speechProc.running = false
+        }
+    }
+
     function clear() {
         inputText = ""
         resultText = ""
@@ -495,6 +534,18 @@ Singleton {
             conciseRewrite = ""
         }
         busy = false
+    }
+
+    Process {
+        id: speechProc
+        onExited: (code) => {
+            if (root._stoppingSpeech) {
+                root._stoppingSpeech = false
+                return
+            }
+            if (code !== 0)
+                root.speechError = "No se pudo reproducir la voz. Comprueba la conexión y que mpv esté instalado."
+        }
     }
 
     Process {
