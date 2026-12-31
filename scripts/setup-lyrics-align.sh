@@ -7,6 +7,18 @@ set -euo pipefail
 PROFILE="${HOME}/.local/share/quickshell-lyrics/profile"
 mkdir -p "$(dirname "$PROFILE")"
 
+if ! command -v nix >/dev/null; then
+    command -v uv >/dev/null
+    command -v ffmpeg >/dev/null
+    command -v ffprobe >/dev/null
+    if [[ ! -x "$PROFILE/bin/python" ]]; then
+        uv venv --python 3.11 "$PROFILE"
+    fi
+    uv pip install --python "$PROFILE/bin/python" --torch-backend cpu whisperx yt-dlp
+    echo "Entorno listo: $PROFILE/bin/python"
+    exit 0
+fi
+
 # Nix deja un symlink 'result' en el directorio actual; se construye desde
 # un temporal para no ensuciar ~/.config/quickshell.
 TMPDIR_BUILD="$(mktemp -d)"

@@ -13,13 +13,16 @@ Entrada:
   --force      ignora la caché
 
 Salida: JSON por stdout con líneas y tiempos por palabra:
-  {"ok":true,"language":"es","offset":12.4,
+  {"ok":true,"language":"es","anchors":12,
    "lines":[{"time":12.4,"text":"...","words":[{"offset":0,"time":12.4}]}]}
 Los mensajes de progreso van por stderr con el prefijo "STATUS:".
 """
 
 import argparse
-import difflib
+from lyrics_sync import adapt, anchors_for, capture
+import signal
+import shutil
+import statistics
 import hashlib
 import json
 import os
@@ -171,7 +174,7 @@ def fetch_lyrics(title, artist, duration):
 
 def media_duration(path):
     """Duración real del audio en segundos (0 si no se puede leer)."""
-    ffprobe = os.path.join(PROFILE_BIN, "ffprobe")
+    ffprobe = shutil.which("ffprobe") or "ffprobe"
     try:
         out = subprocess.run(
             [ffprobe, "-v", "error", "-show_entries", "format=duration",
@@ -249,10 +252,10 @@ def prepare_audio(url, audio, tmpdir):
 
     log("Descargando audio…")
     ytdlp = os.path.join(PROFILE_BIN, "yt-dlp")
-    ffmpeg = os.path.join(PROFILE_BIN, "ffmpeg")
+    ffmpeg = shutil.which("ffmpeg") or "ffmpeg"
     outtmpl = os.path.join(tmpdir, "source.%(ext)s")
     cmd = [ytdlp, "--no-playlist", "--no-warnings", "-f", "bestaudio/best",
-           "--ffmpeg-location", PROFILE_BIN, "-o", outtmpl, url]
+           "--ffmpeg-location", os.path.dirname(ffmpeg), "-o", outtmpl, url]
     try:
         subprocess.run(cmd, check=True, stdout=subprocess.DEVNULL,
                        stderr=subprocess.PIPE)
@@ -300,108 +303,22 @@ def transcribe_words(audio_path, model_name, language=None):
         for w in (seg.words or []):
             tok = norm_token(w.word or "")
             if tok:
-                words.append({"token": tok, "start": float(w.start), "word": w.word})
+                words.append({"token": tok, "start": float(w.start), "end": float(w.end), "word": w.word})
     return (info.language or "en"), words
 
 
-def estimate_offset(lines, trans_words):
-    """Compara las líneas de la letra con la transcripción y devuelve
-    (desplazamiento global en segundos, nº de líneas que coinciden)."""
-    toks = [w["token"] for w in trans_words]
-    if not toks:
-        return 0.0, 0, 0
-    deltas = []
-    eligible = 0
-    for line in lines:
-        lt = [norm_token(w) for w in line["text"].split()]
-        lt = [t for t in lt if t]
-        if len(lt) < 4:
-            continue
-        eligible += 1
-        win = len(lt)
-        best_score, best_j = 0.0, -1
-        limit = max(0, len(toks) - win + 1)
-        for j in range(limit):
-            common = 0
-            for k in range(win):
-                if toks[j + k] == lt[k]:
-                    common += 1
-            score = common / win
-            if score > best_score:
-                best_score, best_j = score, j
-        if best_score >= 0.55 and best_j >= 0:
-            deltas.append((trans_words[best_j]["start"] - line["time"], best_score))
-    matched = len(deltas)
-    if not deltas:
-        return 0.0, 0, eligible
-    # Con una sola línea no hay evidencia suficiente: un coro repetido puede
-    # apuntar a cualquier parte de la canción.
-    if len(deltas) < 2:
-        return 0.0, matched, eligible
-    # Agrupa alrededor del desplazamiento con más apoyo (intro/outro distinta,
-    # coros repetidos, etc.) y toma la mediana del grupo dominante.
-    best_cluster = []
-    for d, _ in deltas:
-        cluster = [(dd, ss) for dd, ss in deltas if abs(dd - d) <= 2.0]
-        if sum(ss for _, ss in cluster) > sum(ss for _, ss in best_cluster):
-            best_cluster = cluster
-    vals = sorted(d for d, _ in best_cluster)
-    shift = vals[len(vals) // 2]
-    # Un salto mayor que medio minuto casi siempre significa que la letra es
-    # de otra versión; aplicarlo aplastaría los versos contra el inicio.
-    if abs(shift) > 30.0:
-        log("Desfase de %+.1f s demasiado grande; se ignora." % shift)
-        return 0.0, matched, eligible
-    return shift, matched, eligible
-
-
-def anchor_estimated_lines(lines, trans_words):
-    """Ubica versos aproximados en la transcripción, respetando su orden.
-
-    Exige coincidencias de texto, no solo actividad vocal: una voz hablada o
-    los instrumentos de la introducción no deben activar el karaoke.
-    """
-    tokens = [w["token"] for w in trans_words]
-    anchors = []
-    cursor = 0
-    eligible = 0
-    for i, line in enumerate(lines):
-        wanted = [norm_token(w) for w in line["text"].split()]
-        wanted = [w for w in wanted if w]
-        if len(wanted) < 2:
-            continue
-        eligible += 1
-        best = None
-        for j in range(cursor, len(tokens)):
-            for size in range(max(2, len(wanted) - 1), len(wanted) + 2):
-                if j + size > len(tokens):
-                    continue
-                score = difflib.SequenceMatcher(None, wanted, tokens[j:j + size], autojunk=False).ratio()
-                if score >= 0.8 and (best is None or score > best[0]):
-                    best = (score, j, size)
-            if best and best[0] >= 0.99:
-                break
-        if best:
-            _, j, size = best
-            anchors.append((i, float(trans_words[j]["start"])))
-            cursor = j + size
-    if len(anchors) < 2 or len(anchors) < eligible * 0.35 or anchors[0][0] != 0:
-        return False
-    original = [float(line["time"]) for line in lines]
-    for k, (index, start) in enumerate(anchors):
-        lines[index]["time"] = start
-        if k + 1 >= len(anchors):
-            continue
-        next_index, end = anchors[k + 1]
-        span = original[next_index] - original[index]
-        for i in range(index + 1, next_index):
-            fraction = ((original[i] - original[index]) / span if span > 0
-                        else (i - index) / (next_index - index))
-            lines[i]["time"] = start + (end - start) * fraction
-    last_index, last_start = anchors[-1]
-    for i in range(last_index + 1, len(lines)):
-        lines[i]["time"] = last_start + max(0.0, original[i] - original[last_index])
-    return True
+def transcript_lines(words):
+    result, group = [], []
+    for i, w in enumerate(words):
+        group.append(w)
+        if (len(group) >= 8 or i + 1 == len(words)
+                or words[i + 1]["start"] - w["end"] > 0.7
+                or w["word"].rstrip().endswith((".", "!", "?"))):
+            text = " ".join(x["word"].strip() for x in group)
+            result.append({"time": group[0]["start"], "end": w["end"],
+                           "text": text, "words": char_offsets(text, group)})
+            group = []
+    return result
 
 
 def char_offsets(text, words):
@@ -428,7 +345,7 @@ def char_offsets(text, words):
         out.append({
             "offset": int(idx),
             "time": round(float(w["start"]), 3),
-            "end": round(float(w.get("end", w["start"])), 3),
+            "end": round(float(w.get("end") or w["start"]), 3),
         })
         pos = max(pos, idx + len(key))
     # offsets estrictamente crecientes (el relleno los recorre en orden)
@@ -437,6 +354,8 @@ def char_offsets(text, words):
         if o["offset"] <= last:
             o["offset"] = min(max(0, len(text) - 1), last + 1)
         last = o["offset"]
+    for o in out:
+        o["offset"] = len(text[:o["offset"]].encode("utf-16-le")) // 2
     return out
 
 
@@ -472,10 +391,13 @@ def align_lines(audio_path, lines, language):
     if len(out) != len(segments):
         # Empareja por texto si el alineador descartó/partió segmentos.
         matched = []
+        cursor = 0
         for seg in segments:
             found = None
-            for cand in out:
+            for j in range(cursor, len(out)):
+                cand = out[j]
                 if (cand.get("text") or "").strip() == seg["text"].strip():
+                    cursor = j + 1
                     found = cand
                     break
             matched.append(found)
@@ -483,7 +405,13 @@ def align_lines(audio_path, lines, language):
     return out
 
 
+def stop_requested(signum, frame):
+    # Let temporary recordings and child processes unwind on cancellation.
+    raise SystemExit(128 + signum)
+
+
 def main():
+    signal.signal(signal.SIGTERM, stop_requested)
     ap = argparse.ArgumentParser()
     ap.add_argument("--title", default="")
     ap.add_argument("--artist", default="")
@@ -497,6 +425,9 @@ def main():
     ap.add_argument("--estimated", action="store_true")
     ap.add_argument("--transcribe-only", action="store_true")
     ap.add_argument("--out", default="")
+    ap.add_argument("--capture", default="")
+    ap.add_argument("--position", type=float, default=0)
+    ap.add_argument("--generate", action="store_true")
     args = ap.parse_args()
 
     # Fase aislada: CTranslate2 (faster-whisper) y torch no conviven en el
@@ -509,39 +440,54 @@ def main():
             json.dump({"language": language, "words": words}, f)
         return
 
-    key_src = "|".join(["v4", args.title, args.artist, str(int(args.duration)),
+    source_path = args.audio or urllib.parse.unquote(args.url.removeprefix("file://"))
+    revision = str(os.stat(source_path).st_mtime_ns) if os.path.isfile(source_path) else ""
+    local_text = ""
+    if args.lyrics:
+        with open(os.path.expanduser(args.lyrics), encoding="utf-8") as f:
+            local_text = f.read()
+    key_src = "|".join(["v7", revision, local_text, str(args.generate), args.title, args.artist, str(int(args.duration)),
                         args.url, args.audio, args.model, str(args.estimated), args.lrc_text])
     key = hashlib.sha1(key_src.encode("utf-8")).hexdigest()[:16]
     cache_path = os.path.join(CACHE_DIR, key + ".json")
-    if os.path.exists(cache_path) and not args.force:
+    if os.path.exists(cache_path) and not args.force and not args.capture:
         log("Usando letra alineada en caché.")
         sys.stdout.write("__ALIGN_JSON__" + open(cache_path, encoding="utf-8").read())
         return
 
-    if args.estimated and args.lrc_text:
+    if args.generate and args.capture:
+        fail("La captura solo se usa para calibrar letras existentes.")
+    if args.generate:
+        lines, source = [], "transcript"
+    elif args.lrc_text:
         lines = parse_lrc(args.lrc_text)
         source = "karaoke"
     elif args.lyrics:
-        src = open(os.path.expanduser(args.lyrics), encoding="utf-8").read()
+        src = local_text
         lines = parse_lrc(src) or plain_lines(src, args.duration)
         source = "archivo"
     else:
         log("Buscando letra…")
         lines, source = fetch_lyrics(args.title, args.artist, args.duration)
-        if not lines and args.lrc_text:
-            # Respaldo: la letra que ya muestra el karaoke (p. ej. QQ Music).
-            lines = parse_lrc(args.lrc_text) or plain_lines(args.lrc_text, args.duration)
-            source = "karaoke"
-    if not lines:
+    if not lines and not args.generate:
         fail("No se encontró letra para alinear.")
     log("Letra encontrada (%d líneas)." % len(lines))
 
     with tempfile.TemporaryDirectory(prefix="qs-lyrics-") as tmp:
-        audio_path = prepare_audio(args.url, args.audio, tmp)
+        if args.capture:
+            audio_path = os.path.join(tmp, "sample.wav")
+            log("Escuchando la aplicación durante 18 s…")
+            try:
+                capture(args.capture, audio_path)
+            except (OSError, ValueError, StopIteration, subprocess.SubprocessError) as exc:
+                fail("Captura no disponible: " + str(exc))
+            log("Muestra lista")
+        else:
+            audio_path = prepare_audio(args.url, args.audio, tmp)
         if not audio_path or not os.path.exists(audio_path):
             fail("No se pudo obtener el audio.")
         audio_duration = media_duration(audio_path)
-        if not lyrics_span_ok(lines, audio_duration):
+        if lines and not args.capture and not lyrics_span_ok(lines, audio_duration):
             fail("La letra no cuadra con la duración del audio "
                  "(parece de otra versión o de otra canción).")
         trans_path = os.path.join(tmp, "transcript.json")
@@ -559,26 +505,39 @@ def main():
         language = trans.get("language") or "en"
         trans_words = trans.get("words") or []
 
-        coverage = lyric_coverage(lines, trans_words)
-        if coverage < 0.15:
-            fail("La letra encontrada no coincide con la voz de esta pista "
-                 "(%d%% de coincidencia)." % round(coverage * 100))
+        if not trans_words:
+            fail("No se detectó voz.")
+        if args.generate:
+            generated = transcript_lines(trans_words)
+            sys.stdout.write("__ALIGN_JSON__" + json.dumps(
+                {"ok": True, "lines": generated, "source": "transcript"}, ensure_ascii=False))
+            return
+        if args.capture:
+            nearby = [l for l in lines if args.position - 12 <= l["time"] <= args.position + 30]
+            anchors = anchors_for(nearby, trans_words, norm_token)
+            shifts = [args.position + t - nearby[i]["time"] for i, t in anchors]
+            if len(shifts) < 2 or max(shifts) - min(shifts) > 1.5:
+                fail("Muestra insuficiente. Prueba durante otra estrofa.")
+            sys.stdout.write("__ALIGN_JSON__" + json.dumps({"ok": True, "delay": statistics.median(shifts)}))
+            return
 
-        if args.estimated or source == "lrclib-plain":
-            if not anchor_estimated_lines(lines, trans_words):
-                fail("No se pudo identificar con seguridad el comienzo de la letra en la voz.")
-            offset, matched_lines, eligible_lines = 0.0, 2, 0
-            log("Inicio de la letra identificado en la voz.")
-        else:
-            offset, matched_lines, eligible_lines = estimate_offset(lines, trans_words)
-        # Solo se rechaza cuando hay bastantes versos para comparar y ninguno
-        # coincide con la voz: indica letra de otra canción.
-        if eligible_lines >= 6 and matched_lines < 2:
-            fail("La letra encontrada no parece la de esta pista; no se puede alinear.")
-        if abs(offset) > 0.15:
-            log("Desfase detectado: %+.1f s." % offset)
-        for line in lines:
-            line["time"] = max(0.0, float(line["time"]) + offset)
+        def try_alignment(candidate, origin):
+            if not candidate or lyric_coverage(candidate, trans_words) < 0.15:
+                return []
+            points = anchors_for(candidate, trans_words, norm_token)
+            approximate = origin == "lrclib-plain" or (origin == "karaoke" and args.estimated)
+            return points if adapt(candidate, points, approximate) else []
+
+        anchors = try_alignment(lines, source)
+        if not anchors and args.lrc_text and args.title:
+            log("Comprobando otra versión de la letra…")
+            alternative, origin = fetch_lyrics(args.title, args.artist, args.duration)
+            anchors = try_alignment(alternative, origin)
+            if anchors:
+                lines, source = alternative, origin
+        if not anchors:
+            fail("Coincidencias insuficientes para corregir la letra con seguridad.")
+        log("Versos identificados: %d" % len(anchors))
         aligned = align_lines(audio_path, lines, language)
 
     out_lines = []
@@ -601,9 +560,11 @@ def main():
         if len(stamps) >= 2:
             first = stamps[0]["time"]
             last_w = stamps[-1]["time"]
-            if line_start - 3.0 <= first <= line_end + 3.0 and last_w >= first:
+            if (line_start <= first <= last_w <= line_end + 0.05
+                    and all(a["time"] <= b["time"] for a, b in zip(stamps, stamps[1:]))):
                 entry["time"] = round(first, 3)
                 entry["words"] = stamps
+                entry["end"] = min(line_end, stamps[-1]["end"])
                 aligned_hits += 1
         out_lines.append(entry)
     out_lines.sort(key=lambda x: x["time"])
@@ -620,11 +581,12 @@ def main():
     if not lyrics_span_ok(out_lines, audio_duration):
         fail("El resultado alineado no es coherente con la duración del audio.")
 
-    result = {"ok": True, "language": language, "offset": round(offset, 3),
+    result = {"ok": True, "language": language, "anchors": len(anchors),
               "source": source, "lines": out_lines}
     payload = json.dumps(result, ensure_ascii=False)
-    with open(cache_path, "w", encoding="utf-8") as f:
+    with tempfile.NamedTemporaryFile(mode="w", dir=CACHE_DIR, delete=False, encoding="utf-8") as f:
         f.write(payload)
+    os.replace(f.name, cache_path)
     sys.stdout.write("__ALIGN_JSON__" + payload)
 
 
