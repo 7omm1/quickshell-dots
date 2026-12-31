@@ -174,9 +174,7 @@ EOF
 chmod +x "$BIN_DIR/nerd-dictation"
 
 # 6. Prueba rápida de carga
-if "$BIN_DIR/nerd-dictation" --help >/dev/null 2>&1; then
-    notify "Dictado por voz listo. Usa el botón «Interacción por voz»."
-else
+if ! "$BIN_DIR/nerd-dictation" --help >/dev/null 2>&1; then
     notify "La instalación terminó, pero la prueba de nerd-dictation falló. Revisa /tmp/quickshell-voice-install.log"
     exit 1
 fi

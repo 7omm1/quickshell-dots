@@ -88,7 +88,6 @@ def worker_install(mode):
         absent = missing(mode)
         if absent: raise RuntimeError('Faltan: ' + ', '.join(absent))
         save(phase='idle', message='Instalación completada.')
-        notify('Dictado por voz', 'Instalación completada. Iniciando el micrófono.')
         subprocess.Popen([sys.executable, str(SCRIPT), 'start', mode],
                          stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL, start_new_session=True)
@@ -169,7 +168,6 @@ def worker_listen(mode):
         recorder = subprocess.Popen(['pw-cat', '--record', '--raw', '--format=s16', '--rate=16000', '--channels=1', '-'], stdout=subprocess.PIPE)
         last_audio = time.monotonic()
         last_update = 0
-        announced = False
         while not stopped:
             ready, _, _ = select.select([recorder.stdout], [], [], 1)
             if recorder.poll() is not None: raise RuntimeError('La captura de audio terminó. Consulta el registro.')
@@ -209,14 +207,10 @@ def worker_listen(mode):
                 if text:
                     result = subprocess.run(['wtype', '--', text + ' '], timeout=10)
                     if result.returncode: raise RuntimeError('No se pudo escribir en la ventana activa. Comprueba que Wayland permita wtype.')
-            if not announced:
-                notify('Dictado por voz', 'Micrófono activo. El reconocimiento se procesa localmente.')
-                announced = True
             if time.monotonic() - last_update >= 0.1:
                 save(phase='listening', level=round(level, 3), bands=bands)
                 last_update = time.monotonic()
         save(phase='idle', message='Dictado detenido.')
-        notify('Dictado por voz', 'Micrófono desactivado.')
     except Exception as exc:
         print(repr(exc), flush=True)
         save(phase='error', message=str(exc) or 'El dictado terminó inesperadamente.')

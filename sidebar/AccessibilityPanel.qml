@@ -66,7 +66,6 @@ ColumnLayout {
         else if (Audio.inputMuted) notify("Dictado por voz", "El micrófono está silenciado.")
         else if (voiceAvailable) voiceCommand("start")
         else {
-            notify("Dictado por voz", "Instalando el modelo de voz. El micrófono se activará al terminar.")
             voiceCommand("install")
         }
     }
