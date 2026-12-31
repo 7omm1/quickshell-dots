@@ -1666,7 +1666,7 @@ Item {
                 } }
 
                 Rectangle {
-                    visible: root.hasPlayer
+                    visible: root.hasLyrics
                     width: 32
                     height: 32
                     radius: 9
@@ -1685,10 +1685,7 @@ Item {
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: Qt.PointingHandCursor
-                        onClicked: {
-                            root.showLyrics = !root.showLyrics
-                            if (root.showLyrics) root.updateKaraokeLine()
-                        }
+                        onClicked: root.showLyrics = true
                     }
                 }
             }
@@ -1821,20 +1818,33 @@ Item {
                         ctx.drawImage(loadedSource, 0, 0, 24, 24)
                         const pixels = ctx.getImageData(0, 0, 24, 24).data
                         const palette = []
-                        // Keep each sample in its original position on the cover.
+                        // Sample inward from each edge so borders don't hide the artwork.
                         for (let side = 0; side < 4; side++) {
                             for (let n = 0; n < 8; n++) {
-                                const p = Math.round(n * 23 / 7)
-                                const x = side === 0 ? p : side === 1 ? 23 : side === 2 ? 23 - p : 0
-                                const y = side === 0 ? 0 : side === 1 ? p : side === 2 ? 23 : 23 - p
-                                const i = (y * 24 + x) * 4
+                                let red = 0, green = 0, blue = 0, total = 0
+                                for (let depth = 0; depth < 12; depth++) {
+                                    for (let p = n * 3; p < n * 3 + 3; p++) {
+                                        const x = [p, 23 - depth, 23 - p, depth][side]
+                                        const y = [depth, p, 23 - depth, 23 - p][side]
+                                        const i = (y * 24 + x) * 4
+                                        const r = pixels[i], g = pixels[i + 1], b = pixels[i + 2]
+                                        const chroma = Math.max(r, g, b) - Math.min(r, g, b)
+                                        // Retain neutral covers while giving vivid colors more weight.
+                                        const weight = pixels[i + 3] * (16 + chroma)
+                                        red += r * weight
+                                        green += g * weight
+                                        blue += b * weight
+                                        total += weight
+                                    }
+                                }
+                                const scale = 255 * Math.max(1, total)
                                 // Cache unit gradients per cover. Only transforms and opacity change per frame.
                                 const glow = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
                                 for (let j = 0; j <= 10; j++) {
                                     const t = j / 10
                                     const alpha = Math.exp(-5 * t * t) * (1 - t * t)
-                                    glow.addColorStop(t, Qt.rgba(pixels[i] / 255, pixels[i + 1] / 255,
-                                        pixels[i + 2] / 255, alpha))
+                                    glow.addColorStop(t, Qt.rgba(red / scale, green / scale,
+                                        blue / scale, total ? alpha : 0))
                                 }
                                 palette.push(glow)
                             }
@@ -1842,7 +1852,7 @@ Item {
                         gradients = palette
                     }
                     ctx.clearRect(0, 0, canvasSize.width, canvasSize.height)
-                    if (width <= 0 || height <= 0) return
+                    if (!gradients.length || width <= 0 || height <= 0) return
                     if (expanded) {
                         // Separate pools of light stay soft at any aspect ratio.
                         const size = Math.max(width, height * 1.2)
@@ -1853,19 +1863,11 @@ Item {
                             const r = size * (0.58 + 0.13 * Math.sin(a) + 0.12 * level)
                             ctx.setTransform(r, 0, 0, r, x, y)
                             ctx.globalAlpha = 0.53 + 0.13 * level
-                            if (gradients.length) {
-                                ctx.fillStyle = gradients[(j * 5 + 2) % gradients.length]
-                            } else {
-                                const fallback = ctx.createRadialGradient(0, 0, 0, 0, 0, 1)
-                                fallback.addColorStop(0, ["#4951bb", "#862966", "#16436d"][j % 3])
-                                fallback.addColorStop(1, "transparent")
-                                ctx.fillStyle = fallback
-                            }
+                            ctx.fillStyle = gradients[(j * 5 + 2) % gradients.length]
                             ctx.fillRect(-1, -1, 2, 2)
                         }
                         return
                     }
-                    if (!gradients.length) return
                     const left = root.x + coverGlow.x
                     const top = root.y + coverGlow.y
                     const span = coverGlow.width
@@ -2071,18 +2073,32 @@ Item {
             readonly property bool effects: !expanded && root.syncMode !== 0 && GraphicsInfo.api !== GraphicsInfo.Software
             readonly property int glyphRenderer: expanded && GraphicsInfo.api !== GraphicsInfo.Software
                 ? Text.CurveRendering : Text.QtRendering
+            // Reopening can recreate the list after the active line has already changed.
+            property bool snapToLine: true
+            function restoreFocus() {
+                snapToLine = true
+                Qt.callLater(view.scrollToLine)
+            }
+            Component.onCompleted: restoreFocus()
+            onVisibleChanged: if (visible) restoreFocus()
             Connections {
                 target: root
+                function onKaraokeActiveChanged() { if (root.karaokeActive) view.restoreFocus() }
+                function onFullscreenChanged() { if (!root.fullscreen) view.restoreFocus() }
                 function onCurrentLineIndexChanged() { Qt.callLater(view.scrollToLine) }
                 function onInstrumentalIndexChanged() { Qt.callLater(view.scrollToLine) }
             }
-            onVisibleChanged: if (visible) Qt.callLater(view.scrollToLine)
             function scrollToLine() {
                 if (!view.visible || !root.showLyrics || !karaokeList.count || karaokeList.height <= 0 || karaokeList.dragging) return
+                if (snapToLine) {
+                    lyricsScrollAnim.stop()
+                    karaokeList.cancelFlick()
+                }
                 karaokeList.forceLayout()
                 const idx = root.currentLineIndex
                 if (idx < 0) {
                     lyricsScrollAnim.stop()
+                    snapToLine = false
                     karaokeList.positionViewAtBeginning()
                     return
                 }
@@ -2100,6 +2116,11 @@ Item {
                 const focus = root.instrumentalIndex === idx ? item.pauseCenter
                     : Math.min(item.verseHeight / 2, karaokeList.height * 0.24)
                 const target = Math.max(start, Math.min(end, item.y + focus - karaokeList.height * 0.42))
+                if (snapToLine) {
+                    snapToLine = false
+                    karaokeList.contentY = target
+                    return
+                }
                 if (lyricsScrollAnim.running && Math.abs(lyricsScrollAnim.to - target) < 0.5) return
                 lyricsScrollAnim.stop()
                 if (Math.abs(karaokeList.contentY - target) < 0.5) return
@@ -2130,8 +2151,7 @@ Item {
                 onCountChanged: Qt.callLater(view.scrollToLine)
                 onModelChanged: {
                     lyricsScrollAnim.stop()
-                    positionViewAtBeginning()
-                    Qt.callLater(view.scrollToLine)
+                    view.restoreFocus()
                 }
                 onHeightChanged: Qt.callLater(view.scrollToLine)
                 onWidthChanged: Qt.callLater(view.scrollToLine)

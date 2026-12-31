@@ -79,6 +79,30 @@ ShellRoot {
                 view.fullscreen = false
                 view.nudgeLyricDelay(1)
                 if (view.currentLineIndex !== -1) throw Error("Invalid backward seek")
+                view.showLyrics = false
+                reopen.start()
+            }
+        }
+        Timer {
+            id: reopen
+            interval: 400
+            onTriggered: {
+                view.syncedLines = Array.from({length: 60}, (_, i) => ({time: i * 3, text: "Verso " + i}))
+                view.lyricDelay = -91
+                view.showLyrics = true
+                checkReopen.start()
+            }
+        }
+        Timer {
+            id: checkReopen
+            interval: 120
+            onTriggered: {
+                const loader = panel.overlay.children.find(child => child.objectName === "sidebarLyrics")
+                const list = loader.item.children.find(child => child.objectName === "karaokeList")
+                const line = list.itemAtIndex(30)
+                if (view.currentLineIndex !== 30 || !line ||
+                        Math.abs(line.y + line.verseHeight / 2 - list.contentY - list.height * 0.42) > 2)
+                    throw Error("Reopened karaoke did not focus the current verse")
                 console.log("Karaoke passed")
                 Qt.quit()
             }
