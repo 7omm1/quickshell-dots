@@ -139,7 +139,7 @@ Singleton {
 
     property real   _rx: 0
     property real   _rt: 0
-    property bool   _initialized: false
+    property bool brightnessInitialized: false
 
     Timer {
         id: osdHideTimer
@@ -300,7 +300,7 @@ Singleton {
         onExited: function(exitCode) {
             if (exitCode !== 0) console.warn("No se pudo ajustar el brillo (brightnessctl: " + exitCode + ")")
             if (root._pendingBrightness >= 0) root.applyPendingBrightness()
-            else p_fast.running = true
+            else root.refreshBrightness()
         }
     }
 
@@ -413,28 +413,52 @@ Singleton {
         p.running = true
     }
 
+    property string backlightPath: ""
+    property int backlightMax: 0
+
+    function refreshBrightness() {
+        if (backlightPath) backlight.reload()
+        else if (!backlightProbe.running) backlightProbe.running = true
+    }
+
+    function readBrightness(value) {
+        if (!isFinite(value) || value < 0 || value > 1 || brightnessSet.running || _pendingBrightness >= 0) return
+        const changed = Math.round(value * 100) !== Math.round(brightness * 100)
+        brightness = value
+        if (brightnessInitialized && changed) triggerOsd("󰃠", value, Math.round(value * 100) + "%")
+        brightnessInitialized = true
+    }
+
+    // Match the device selected by brightnessctl for writes.
     Process {
-        id: p_fast
-        command: [
-            "bash", "-c",
-            "brightnessctl -c backlight -m 2>/dev/null | grep -oE '[0-9]+%' | head -1 | tr -d '%'"
-        ]
+        id: backlightProbe
+        command: ["brightnessctl", "-c", "backlight", "-m"]
         stdout: StdioCollector {
             onStreamFinished: {
-                const parsedBri = parseFloat(this.text.trim())
-                const newBri = isNaN(parsedBri) ? root.brightness : parsedBri / 100.0
-
-                if (root._initialized) {
-                    if (!brightnessSet.running && root._pendingBrightness < 0 && Math.abs(newBri - root.brightness) > 0.02) {
-                        root.brightness = newBri
-                        root.triggerOsd("󰃠", newBri, Math.round(newBri * 100) + "%")
-                    }
-                } else {
-                    root.brightness = newBri
-                    root._initialized = true
-                }
+                const fields = text.trim().split("\n")[0].split(",")
+                if (fields[1] !== "backlight" || !(Number(fields[4]) > 0)) return
+                root.backlightMax = Number(fields[4])
+                root.readBrightness(Number(fields[2]) / root.backlightMax)
+                root.backlightPath = "/sys/class/backlight/" + fields[0] + "/brightness"
             }
         }
+    }
+
+    FileView {
+        id: backlight
+        path: root.backlightPath
+        watchChanges: true
+        printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.readBrightness(parseInt(text()) / root.backlightMax)
+        onLoadFailed: root.backlightPath = ""
+    }
+
+    Timer {
+        interval: !root.backlightPath ? 30000 : root.powerProfile === "power-saver" ? 5000 : 2000
+        running: true
+        repeat: true
+        onTriggered: root.refreshBrightness()
     }
 
     Process {
@@ -802,7 +826,6 @@ Singleton {
     }
 
     Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: keyboardQuery.running = true }
-    Timer { interval: root.powerProfile === "power-saver" ? 1800 : 700;  running: true; repeat: true; triggeredOnStart: true; onTriggered: p_fast.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpn.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpnTunnel.running = true }
@@ -811,5 +834,5 @@ Singleton {
 
     Timer { id: powerProfileRefresh; interval: 900;  onTriggered: p_powerProfile.running = true }
 
-    Component.onCompleted: { audioOsdUpdate.restart(); scanWifi(); scanBluetooth() }
+    Component.onCompleted: { audioOsdUpdate.restart(); refreshBrightness(); scanWifi(); scanBluetooth() }
 }

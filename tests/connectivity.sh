@@ -3,55 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 tmp=$(mktemp -d)
 trap 'rm -rf -- "$tmp"' EXIT
-mkdir -p "$tmp"/{services,scripts,bin,bar}
-cp services/{System,GummyMouseArea,WifiPanelState}.qml "$tmp/services/"
-cp bar/WifiPanel.qml "$tmp/bar/"
-cat > "$tmp/services/Audio.qml" <<'QML'
-pragma Singleton
-import Quickshell
-Singleton {
-    property var output: null
-    property real outputVolume: 0
-    property bool outputMuted: false
-    function volumeIcon(volume, muted) { return "audio" }
-    function setOutputVolume(volume) { outputVolume = volume }
-    function setOutputMuted(muted) { outputMuted = muted }
-}
-QML
-cat > "$tmp/services/UIState.qml" <<'QML'
-pragma Singleton
-import Quickshell
-Singleton { property string barPanel: "wifi" }
-QML
-{
-    echo 'pragma Singleton'
-    echo 'import Quickshell'
-    echo 'import QtQuick'
-    echo 'Singleton {'
-    for prop in accent bgCard bgCardHover bgInput bgSurface borderFocus borderSep fg fgDim fgMute fgSubtle rose; do
-        echo "readonly property color $prop: 'white'"
-    done
-    echo 'readonly property color onAccent: { return "white" }'
-    echo 'property int radiusSm: 4; property int radiusLg: 12; property string font: "Sans"'
-    echo '}'
-} > "$tmp/services/Theme.qml"
-cd "$tmp"
-# Keep unrelated desktop queries away from the host.
-for tool in bash sh nmcli hyprctl ip; do
-    ln -s /bin/true "bin/$tool"
-done
-cat > scripts/wifi.py <<'PY'
-import json, sys
-network = dict(ssid=" Casa:5G ", active=False, secure=True, uuid="", mode="wpa-psk")
-if sys.argv[1] == "scan":
-    print(json.dumps(dict(available=True, enabled=True, networks=[network])))
-elif sys.argv[1] == "action":
-    assert len(sys.argv) == 2
-    req = json.load(sys.stdin)
-    assert req["network"] == network
-    assert req["password"] == " abcdef " and req["remember"] is False
-    print("connected")
-PY
+source tests/system-fixture.sh
 cat > shell.qml <<'QML'
 import Quickshell
 import QtQuick
@@ -127,3 +79,31 @@ PATH="$tmp/bin:$PATH" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" QT_QPA_PLATFORM=offscre
     QS_WIFI_PYTHON=python3 timeout 8 qs -p "$tmp" > log 2>&1 || { cat log; exit 1; }
 grep -q 'Audio passed' log || { cat log; exit 1; }
 echo "Audio passed"
+cat > shell.qml <<'QML'
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import "services"
+ShellRoot {
+    FileView { id: writer; path: Quickshell.shellPath("brightness") }
+    Component.onCompleted: {
+        System.backlightMax = 200
+        System.backlightPath = writer.path
+    }
+    Timer {
+        interval: 300; running: true; repeat: true
+        onTriggered: {
+            if (System.brightness === 0.4 && !System.osdVisible) writer.setText("82")
+            else if (System.brightness === 0.41 && System.osdLabel === "41%") {
+                console.log("Brightness passed")
+                Qt.quit()
+            }
+        }
+    }
+}
+QML
+echo 80 > brightness
+PATH="$tmp/bin:$PATH" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" QT_QPA_PLATFORM=offscreen \
+    timeout 2 qs -p "$tmp" > log 2>&1 || { cat log; exit 1; }
+grep -q 'Brightness passed' log || { cat log; exit 1; }
+echo "Brightness passed"
