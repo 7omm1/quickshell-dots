@@ -7,11 +7,18 @@ ColumnLayout {
 
     id: panel
 
-    property string pwdSsid: ""
+    property var pwdNetwork: null
+    readonly property string pwdSsid: pwdNetwork ? pwdNetwork.ssid : ""
     readonly property color wifiColor: System.netType === "offline" ? Theme.fgMute : Theme.accent
 
     onPwdSsidChanged: {
-        if (pwdSsid !== "") Qt.callLater(function() {
+        if (!pwdSsid) {
+            pwdInput.text = ""
+            pwdModal.showPass = false
+            pwdModal.busy = false
+            return
+        }
+        Qt.callLater(function() {
             if (WifiPanelState.open && panel.pwdSsid !== "") pwdInput.forceActiveFocus()
         })
     }
@@ -19,7 +26,7 @@ ColumnLayout {
     Connections {
         target: WifiPanelState
         function onOpenChanged() {
-            if (!WifiPanelState.open) panel.pwdSsid = ""
+            if (!WifiPanelState.open) panel.pwdNetwork = null
         }
     }
 
@@ -65,6 +72,7 @@ ColumnLayout {
             }
             Text {
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: System.netSsid
                 color: Theme.fgMute
                 font.family: Theme.font
@@ -115,6 +123,7 @@ ColumnLayout {
 
         Text {
             Layout.fillWidth: true
+            textFormat: Text.PlainText
             text: System.wifiStatus !== "" ? System.wifiStatus : "Redes Wi-Fi"
             color: Theme.fgDim
             font.family: Theme.font
@@ -206,6 +215,7 @@ ColumnLayout {
                             font.family: Theme.font; font.pixelSize: 12
                         }
                         Text {
+                            textFormat: Text.PlainText
                             text: modelData.ssid
                             color: modelData.active ? Theme.fg : Theme.fgDim
                             font.family: Theme.font; font.pixelSize: 11
@@ -214,7 +224,7 @@ ColumnLayout {
                             Layout.fillWidth: true
                         }
                         Text {
-                            visible: !System.wifiDemo && System.savedWifi[modelData.ssid] !== undefined
+                            visible: !!modelData.uuid
                             text: "󰌋"
                             color: Theme.accent
                             opacity: 0.75
@@ -255,21 +265,15 @@ ColumnLayout {
                             GummyMouseArea {
                                 id: wifiBtnMouse
                                 anchors.fill: parent
+                                enabled: !System.wifiBusy
                                 onClicked: {
-                                    if (modelData.active) {
-                                        System.disconnectWifi(modelData.ssid)
-                                    } else if (!modelData.secure) {
-                                        System.connectWifiWithPassword(modelData.ssid, "", true)
+                                    if (modelData.active || !modelData.secure || modelData.uuid) {
+                                        System.wifiRequest(modelData, modelData.active)
+                                    } else if (modelData.mode === "other") {
+                                        System.wifiStatus = "Configura esta red en NetworkManager"
                                     } else {
-                                        const saved = System.getWifiPassword(modelData.ssid)
-                                        if (saved !== "") {
-                                            System.connectWifiWithPassword(modelData.ssid, saved, true)
-                                        } else {
-                                            pwdInput.text = ""
-                                            pwdModal.remember = true
-                                            panel.pwdSsid = modelData.ssid
-                                            pwdOpenAnim.restart()
-                                        }
+                                        panel.pwdNetwork = modelData
+                                        pwdOpenAnim.restart()
                                     }
                                 }
                             }
@@ -313,7 +317,7 @@ ColumnLayout {
 
         function submitPassword() {
             if (pwdModal.busy || panel.pwdSsid === "") return
-            if (pwdInput.text.trim().length < 8) {
+            if (!pwdInput.text.length || (panel.pwdNetwork.mode !== "sae" && pwdInput.text.length < 8)) {
                 pwdModal.hasError = true
                 jellyErrorAnim.restart()
                 pwdInput.forceActiveFocus()
@@ -321,25 +325,24 @@ ColumnLayout {
             }
             pwdModal.hasError = false
             pwdModal.busy = true
-            System.connectWifiWithPassword(panel.pwdSsid, pwdInput.text, pwdModal.remember)
+            System.wifiRequest(panel.pwdNetwork, false, pwdInput.text, pwdModal.remember)
+            pwdInput.text = ""
         }
 
         Connections {
             target: System
-            function onWifiAuthResult(ok) {
+            function onWifiAuthResult(network, ok, retrySaved) {
                 if (!WifiPanelState.open) return
-                // La contraseña guardada falló: pedirla de nuevo.
-                if (!ok && panel.pwdSsid === "" && System.lastWifiSsid !== "") {
-                    pwdInput.text = ""
-                    pwdModal.remember = true
-                    panel.pwdSsid = System.lastWifiSsid
-                    pwdOpenAnim.restart()
+                if (!panel.pwdNetwork) {
+                    if (!ok && retrySaved && (network.mode === "wpa-psk" || network.mode === "sae")) {
+                        panel.pwdNetwork = network
+                        pwdOpenAnim.restart()
+                    }
                     return
                 }
-                if (panel.pwdSsid === "") return
                 pwdModal.busy = false
                 if (ok) {
-                    panel.pwdSsid = ""
+                    panel.pwdNetwork = null
                     pwdInput.text = ""
                     pwdModal.hasError = false
                 } else {
@@ -400,7 +403,7 @@ ColumnLayout {
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 text: pwdModal.busy ? "Conectando..."
-                    : (pwdModal.hasError ? "Contraseña incorrecta" : "Contraseña de la red")
+                    : (pwdModal.hasError ? "No se pudo conectar" : "Contraseña de la red")
                 font.family: Theme.font
                 font.pixelSize: 12
                 font.bold: true
@@ -409,6 +412,7 @@ ColumnLayout {
             Text {
                 Layout.alignment: Qt.AlignHCenter
                 Layout.fillWidth: true
+                textFormat: Text.PlainText
                 text: panel.pwdSsid
                 font.family: Theme.font
                 font.pixelSize: 10
@@ -447,7 +451,7 @@ ColumnLayout {
                             clip: true
                             enabled: !pwdModal.busy
                             onTextEdited: if (pwdModal.hasError) pwdModal.hasError = false
-                            Keys.onEscapePressed: panel.pwdSsid = ""
+                            Keys.onEscapePressed: panel.pwdNetwork = null
                             onAccepted: pwdModal.submitPassword()
                         }
                         Text {
@@ -580,7 +584,7 @@ ColumnLayout {
                         onClicked: {
                             pwdModal.busy = false
                             pwdModal.hasError = false
-                            panel.pwdSsid = ""
+                            panel.pwdNetwork = null
                         }
                     }
                 }

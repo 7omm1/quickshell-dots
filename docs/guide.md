@@ -31,7 +31,7 @@ You need Hyprland **0.56 or newer with Lua configuration**, Quickshell, Qt 6 wit
 | Feature | Dependencies |
 |---|---|
 | Audio | PipeWire, `pactl`, `parec` |
-| Network and Bluetooth | NetworkManager (`nmcli`), BlueZ (`bluetoothctl`) |
+| Network and Bluetooth | NetworkManager (`nmcli`, PyGObject + libnm), BlueZ (`bluetoothctl`) |
 | Clipboard | `cliphist`, `wl-clipboard` |
 | Brightness and power profile | `brightnessctl`, `power-profiles-daemon` |
 | Screenshots | `grim`, `slurp`, `swappy` |

@@ -3,7 +3,7 @@ import QtQuick.Layouts
 import "../services"
 
 ColumnLayout {
-    readonly property bool preview: System.vpnPreview && System.vpnName === "" && System.vpnTunnel === ""
+    readonly property bool preview: System.vpnPreview
     spacing: 10
 
     function bytes(value) {
@@ -33,7 +33,7 @@ ColumnLayout {
             Layout.fillWidth: true
             spacing: 2
             Text {
-                text: "VPN"
+                text: preview ? "VPN · Demostración" : "VPN"
                 color: Theme.fg
                 font.family: Theme.font
                 font.pixelSize: 14

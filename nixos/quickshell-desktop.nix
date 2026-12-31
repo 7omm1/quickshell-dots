@@ -29,6 +29,12 @@
   };
 
   networking.networkmanager.enable = true;
+  environment.sessionVariables.QS_WIFI_PYTHON = let
+    python = pkgs.python3.withPackages (ps: [ ps.pygobject3 ]);
+  in toString (pkgs.writeShellScript "quickshell-wifi-python" ''
+    export GI_TYPELIB_PATH="${pkgs.networkmanager}/lib/girepository-1.0:${pkgs.glib}/lib/girepository-1.0''${GI_TYPELIB_PATH:+:$GI_TYPELIB_PATH}"
+    exec ${python}/bin/python3 "$@"
+  '');
   hardware.bluetooth.enable = true;
   services.power-profiles-daemon.enable = true;
 

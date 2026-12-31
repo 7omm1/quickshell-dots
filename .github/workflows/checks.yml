@@ -13,4 +13,7 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y python3-gi gir1.2-nm-1.0
       - run: bash tests/check.sh
+        env:
+          QS_WIFI_PYTHON: /usr/bin/python3

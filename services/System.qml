@@ -58,8 +58,9 @@ Singleton {
     }
     property string vpnName:   ""
     property string vpnTunnel: ""
-    property bool vpnPreview: false
-    readonly property bool vpnActive: vpnName !== "" || vpnTunnel !== "" || vpnPreview
+    readonly property bool vpnActive: vpnName !== "" || vpnTunnel !== ""
+    readonly property bool vpnPreview: !vpnActive && Quickshell.env("QS_VPN_DEMO") === "1"
+    readonly property bool vpnVisible: vpnActive || vpnPreview
     property string vpnDevice: ""
     property string vpnAddress: ""
     property string vpnGateway: ""
@@ -119,8 +120,8 @@ Singleton {
     property bool   wifiAvailable: true
     property string wifiStatus:  ""
     property var    wifiList:    []
-    property var    savedWifi:   ({})
-    property string lastWifiSsid: ""
+    readonly property bool wifiBusy: wifiAction.running
+    readonly property var wifiHelper: [Quickshell.env("QS_WIFI_PYTHON") || "python3", Quickshell.shellPath("scripts/wifi.py")]
     readonly property bool wifiDemo: Quickshell.env("QS_WIFI_DEMO") === "1"
     property string demoWifiActive: "Casa Aurora"
     readonly property var demoWifiNetworks: [
@@ -305,88 +306,26 @@ Singleton {
         else root.wifiList = []
     }
 
-    function disconnectWifi(ssid) {
+    signal wifiAuthResult(var network, bool ok, bool retrySaved)
+
+    function wifiRequest(network, disconnect, password = "", remember = true) {
+        if (wifiBusy || !network || !network.ssid) return
         if (wifiDemo) {
-            root.demoWifiActive = ""
-            root.wifiStatus = "Redes Wi-Fi"
+            demoWifiActive = disconnect ? "" : network.ssid
+            wifiStatus = disconnect ? "" : "Conectado a " + network.ssid
             scanWifi()
+            if (!disconnect) wifiAuthResult(network, true, false)
             return
         }
-        const safe = (ssid || "").replace(/'/g, "'\\''")
-        root.wifiStatus = "Desconectando..."
-        execCmd("nmcli connection down id '" + safe + "' 2>/dev/null || nmcli device disconnect wlan0 2>/dev/null")
-        Qt.callLater(scanWifi)
-    }
-
-    signal wifiAuthResult(bool ok)
-
-    function getWifiPassword(ssid) {
-        if (wifiDemo) return ""
-        const store = root.savedWifi || {}
-        const v = store[ssid]
-        return typeof v === "string" ? v : ""
-    }
-
-    function saveWifiPassword(ssid, password) {
-        if (!ssid || !password) return
-        let copy = Object.assign({}, root.savedWifi || {})
-        copy[ssid] = password
-        root.savedWifi = copy
-        persistWifi()
-    }
-
-    function forgetWifiPassword(ssid) {
-        if (!root.savedWifi || !(ssid in root.savedWifi)) return
-        let copy = Object.assign({}, root.savedWifi)
-        delete copy[ssid]
-        root.savedWifi = copy
-        persistWifi()
-    }
-
-    function persistWifi() {
-        Quickshell.execDetached(["bash", "-c",
-            'f="${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/wifi-passwords.json"; mkdir -p "$(dirname "$f")"; umask 077; printf "%s" "$1" > "$f"; chmod 600 "$f" 2>/dev/null',
-            "bash", JSON.stringify(root.savedWifi || {})])
-    }
-
-    function connectWifiWithPassword(ssid, password, remember) {
-        if (!ssid) return
-        if (wifiDemo) {
-            root.lastWifiSsid = ssid
-            root.demoWifiActive = ssid
-            root.wifiStatus = "Conectado a " + ssid
-            scanWifi()
-            root.wifiAuthResult(true)
-            return
-        }
-        const rem = (remember === undefined) ? true : remember
-        const cleanPass = (password || "").trim()
-        if (cleanPass.length > 0 && cleanPass.length < 8) {
-            root.wifiAuthResult(false)
-            return
-        }
-        const sSsid = ssid.replace(/'/g, "'\\''")
-        const sPass = cleanPass.replace(/'/g, "'\\''")
-        root.lastWifiSsid = ssid
-        root.wifiStatus = "Conectando a " + ssid + "..."
-        const cmd = sPass !== ""
-            ? ("nmcli connection delete id '" + sSsid + "' >/dev/null 2>&1; nmcli -w 12 device wifi connect '" + sSsid + "' password '" + sPass + "' 2>&1")
-            : ("nmcli -w 10 connection up id '" + sSsid + "' 2>&1 || nmcli -w 10 device wifi connect '" + sSsid + "' 2>&1")
-        const p = Qt.createQmlObject('import Quickshell.Io; Process { stdout: StdioCollector {} }', root)
-        p.command = ["bash", "-c", cmd]
-        p.onExited.connect(function(code) {
-            const out = (p.stdout.text || "")
-            const ok = (code === 0 && !out.includes("Error:") && !out.includes("Secrets were required"))
-            root.wifiStatus = ok ? ("Conectado a " + ssid) : "Redes Wi-Fi"
-            if (ok) {
-                if (rem && cleanPass !== "") root.saveWifiPassword(ssid, cleanPass)
-                else if (!rem) root.forgetWifiPassword(ssid)
-            }
-            root.wifiAuthResult(ok)
-            root.scanWifi()
-            p.destroy()
+        wifiStatus = disconnect ? "Desconectando..." : "Conectando a " + network.ssid + "..."
+        wifiAction.network = network
+        wifiAction.disconnecting = disconnect
+        wifiAction.retrySaved = !!network.uuid && !password
+        wifiAction.request = JSON.stringify({
+            action: disconnect ? "disconnect" : "connect", network, password, remember
         })
-        p.running = true
+        wifiAction.stdinEnabled = true
+        wifiAction.running = true
     }
 
     function scanBluetooth() {
@@ -516,7 +455,7 @@ Singleton {
                     root.vpnGateway = ""
                     root.vpnRx = -1
                     root.vpnTx = -1
-                    if (!root.vpnActive && UIState.barPanel === "vpn") UIState.barPanel = ""
+                    if (!root.vpnVisible && UIState.barPanel === "vpn") UIState.barPanel = ""
                 } else if (!p_vpnDetails.running) {
                     p_vpnDetails.requestedName = name
                     p_vpnDetails.running = true
@@ -541,17 +480,8 @@ Singleton {
                 } catch (e) {
                     root.vpnTunnel = ""
                 }
-                if (!root.vpnActive && UIState.barPanel === "vpn") UIState.barPanel = ""
+                if (!root.vpnVisible && UIState.barPanel === "vpn") UIState.barPanel = ""
             }
-        }
-    }
-
-    Process {
-        id: p_vpnPreview
-        command: ["test", "-f", "/tmp/quickshell-vpn-preview"]
-        onExited: (exitCode) => {
-            root.vpnPreview = exitCode === 0
-            if (!root.vpnActive && UIState.barPanel === "vpn") UIState.barPanel = ""
         }
     }
 
@@ -585,20 +515,20 @@ Singleton {
             'GPU=$(bash "$1"); ' +
             "TMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1 || echo 0); " +
             "RX=$(cat /sys/class/net/[ew]*/statistics/rx_bytes 2>/dev/null | awk '{s+=$1}END{print s+0}'); " +
-            "NET=$(nmcli -t -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -1 || echo ''); " +
+            "NET=$(nmcli -t -e no -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -1 || echo ''); " +
             "BAT_CAP=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || echo -1); " +
             "BAT_ST=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1 || echo ''); " +
             "BAT_ENERGY=$(cat /sys/class/power_supply/BAT*/energy_now 2>/dev/null | head -1 || echo 0); " +
             "BAT_FULL=$(cat /sys/class/power_supply/BAT*/energy_full 2>/dev/null | head -1 || echo 0); " +
             "BAT_POWER=$(cat /sys/class/power_supply/BAT*/power_now 2>/dev/null | head -1 || echo 0); " +
             "DF=$(df -Pk / 2>/dev/null | awk 'NR==2{print $5 \",\" $4 \",\" $2}'); " +
-            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$NET|$BAT_CAP|$BAT_ST|$DF|$BAT_ENERGY|$BAT_FULL|$BAT_POWER\"",
+            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$BAT_CAP|$BAT_ST|$DF|$BAT_ENERGY|$BAT_FULL|$BAT_POWER|$NET|\"",
             "bash", Quickshell.shellPath("scripts/gpu-stats.sh")
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = this.text.trim().split("|")
-                if (p.length < 12) return
+                if (p.length < 13) return
                 const memory = p[1].split(",")
                 root.ramUsedGiB = parseFloat(memory[0]) / 1048576
                 root.ramTotalGiB = parseFloat(memory[1]) / 1048576
@@ -610,7 +540,7 @@ Singleton {
                 root.hasGpu = g >= 0 && g <= 100
                 root.gpu = root.hasGpu ? Math.min(100, g) : 0
                 root.cpuTemp = Math.round((parseInt(p[3]) || 0) / 1000)
-                const storage = p[8].split(",")
+                const storage = p[7].split(",")
                 root.disk = Math.min(100, parseInt(storage[0]) || 0)
                 root.diskFreeGiB = parseFloat(storage[1]) / 1048576
                 root.diskFreeFraction = parseFloat(storage[1]) / parseFloat(storage[2])
@@ -626,19 +556,19 @@ Singleton {
                 root._rx = rx
                 root._rt = now
 
-                const netInfo = p[5] || ""
+                const netInfo = p.slice(11, -1).join("|")
                 if (!root.wifiDemo && netInfo !== "") {
                     const np = netInfo.split(":")
                     root.netType = np[0] === "ethernet" ? "ethernet" : "wifi"
-                    root.netSsid = np[2] || (root.netType === "ethernet" ? "Ethernet" : "Wi-Fi")
+                    root.netSsid = np.slice(2).join(":") || (root.netType === "ethernet" ? "Ethernet" : "Wi-Fi")
                 } else if (!root.wifiDemo) {
                     root.netType = "offline"
                     root.netSsid = "Sin conexión"
                 }
 
-                const bCap = parseInt(p[6])
+                const bCap = parseInt(p[5])
                 if (!isNaN(bCap) && bCap >= 0) {
-                    const charging = (p[7] === "Charging" || p[7] === "Full")
+                    const charging = (p[6] === "Charging" || p[6] === "Full")
                     root.hasBattery  = true
                     root.batPercent  = bCap
                     root.batCharging = charging
@@ -665,9 +595,9 @@ Singleton {
                     }
 
                     // Autonomía estimada: energy_now / potencia (µWh / µW).
-                    const eNow  = parseFloat(p[9]) || 0
-                    const eFull = parseFloat(p[10]) || 0
-                    const pNow  = parseFloat(p[11]) || 0
+                    const eNow  = parseFloat(p[8]) || 0
+                    const eFull = parseFloat(p[9]) || 0
+                    const pNow  = parseFloat(p[10]) || 0
                     root.batPower = pNow / 1000000
                     if (pNow > 0 && eNow > 0) {
                         if (charging)
@@ -721,65 +651,56 @@ Singleton {
     // sort -r garantiza que la red con '*' (conectada) salga primera y no sea pisada por otro AP del mismo SSID
     Process {
         id: p_wifiScan
-        command: [
-            "bash", "-c",
-            "RAD=$(nmcli radio wifi 2>/dev/null | grep -q 'enabled' && echo 1 || echo 0); " +
-            "echo \"RAD:$RAD\"; " +
-            "nmcli -t -f TYPE device status 2>/dev/null | grep -qx wifi && echo DEV:1 || echo DEV:0; " +
-            "nmcli -t -f IN-USE,SSID,SIGNAL,SECURITY dev wifi list --rescan auto 2>/dev/null | sort -r | head -n 20"
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const lines = this.text.trim().split("\n")
-                let list = []
-                let seen = {}
-                for (let i = 0; i < lines.length; i++) {
-                    const l = lines[i]
-                    if (!l) continue
-                    if (l.startsWith("RAD:")) {
-                        root.wifiEnabled = l.substring(4).trim() === "1"
-                        continue
-                    }
-                    if (l.startsWith("DEV:")) {
-                        root.wifiAvailable = l.substring(4).trim() === "1"
-                        continue
-                    }
-                    const parts = l.split(":")
-                    if (parts.length >= 3) {
-                        const inUse = parts[0].trim() === "*"
-                        const ssid  = parts[1].trim()
-                        const sig   = parseInt(parts[2]) || 0
-                        const sec   = (parts[3] || "").trim()
-                        if (ssid !== "" && !seen[ssid]) {
-                            seen[ssid] = true
-                            list.push({
-                                active: inUse,
-                                ssid:   ssid,
-                                signal: sig,
-                                secure: sec !== "" && sec !== "--"
-                            })
-                        }
-                    }
-                }
-                root.wifiList = list
+        command: root.wifiHelper.concat(["scan"])
+        stdout: StdioCollector { id: wifiScanOutput }
+        onExited: function(code) {
+            try {
+                if (code !== 0) throw new Error()
+                const data = JSON.parse(wifiScanOutput.text)
+                root.wifiEnabled = data.enabled
+                root.wifiAvailable = data.available
+                root.wifiList = data.networks
+                if (root.wifiStatus === "No se pudo consultar Wi-Fi") root.wifiStatus = ""
+            } catch (e) {
+                root.wifiList = []
+                root.wifiStatus = "No se pudo consultar Wi-Fi"
             }
         }
     }
 
     Process {
-        id: p_wifiSaved
-        command: ["bash", "-c", 'cat "${XDG_DATA_HOME:-$HOME/.local/share}/quickshell/wifi-passwords.json" 2>/dev/null']
-        running: true
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const raw = this.text.trim()
-                if (raw === "") return
-                try {
-                    const parsed = JSON.parse(raw)
-                    if (parsed && typeof parsed === "object" && !Array.isArray(parsed))
-                        root.savedWifi = parsed
-                } catch (e) {}
+        id: wifiMigration
+        command: root.wifiHelper.concat(["migrate"])
+        running: !root.wifiDemo
+    }
+
+    Process {
+        id: wifiAction
+        property var network: null
+        property bool disconnecting: false
+        property bool retrySaved: false
+        property string request: ""
+        command: root.wifiHelper.concat(["action"])
+        stdout: StdioCollector { id: wifiResult }
+        onStarted: {
+            write(request + "\n")
+            request = ""
+            stdinEnabled = false
+        }
+        onExited: function(code) {
+            request = ""
+            const result = code === 0 ? wifiResult.text.trim() : "failed"
+            const ok = result === "connected" || result === "temporary"
+            if (disconnecting) {
+                root.wifiStatus = result === "disconnected" ? "" : "No se pudo desconectar"
+            } else {
+                root.wifiStatus = result === "temporary" ? "Conectado sin guardar la clave"
+                    : ok ? "Conectado a " + network.ssid : "No se pudo conectar"
+                if (result === "connected" && !wifiMigration.running) wifiMigration.running = true
+                root.wifiAuthResult(network, ok, retrySaved)
             }
+            network = null
+            root.scanWifi()
         }
     }
 
@@ -881,7 +802,6 @@ Singleton {
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpn.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpnTunnel.running = true }
-    Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpnPreview.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 10000 : 4000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_powerProfile.running = true }
     Timer { interval: 60000; running: true; repeat: true; onTriggered: p_static.running = true }
 

@@ -33,6 +33,7 @@ https://github.com/user-attachments/assets/2d8a7d0f-96b4-4bf5-a03e-4edaaf9fd096
 - `pipewire`
 - `libpulse`
 - `networkmanager`
+- `python-gobject` (PyGObject + libnm)
 - `bluez`
 - `bluez-utils`
 - `cliphist`

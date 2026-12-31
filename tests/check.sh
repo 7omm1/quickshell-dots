@@ -19,8 +19,10 @@ done
 bash tests/storage.sh
 python3 tests/rollback.py
 python3 tests/karaoke.py
+"${QS_WIFI_PYTHON:-python3}" tests/wifi.py
 bash tests/lifecycle.sh
 if command -v qs >/dev/null; then
+    bash tests/connectivity.sh
     bash tests/quickshell.sh
     bash tests/karaoke.sh
 else

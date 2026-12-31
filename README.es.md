@@ -45,6 +45,7 @@ Para activar la alineación, ejecuta `bash scripts/setup-lyrics-align.sh` con Ni
 - `pipewire`
 - `libpulse`
 - `networkmanager`
+- `python-gobject` (PyGObject + libnm)
 - `bluez`
 - `bluez-utils`
 - `cliphist`

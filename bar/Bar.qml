@@ -1299,10 +1299,10 @@ Scope {
                                             }
 
                                             PanelIcon {
-                                                visible: System.vpnActive
+                                                visible: System.vpnVisible
                                                 framed: false
                                                 state: VpnPanelState
-                                                icon: "󰒃"
+                                                icon: System.vpnPreview ? "DEMO" : "󰒃"
                                                 iconColor: Theme.accent
                                                 active: VpnPanelState.open
                                                 clickEnabled: false

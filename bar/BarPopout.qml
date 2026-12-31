@@ -81,7 +81,7 @@ Scope {
                 sequence: "Escape"
                 enabled: win.selectedPanel !== ""
                 onActivated: {
-                    if (win.askingPassword) (wifi.item as WifiPanel).pwdSsid = ""
+                    if (win.askingPassword) (wifi.item as WifiPanel).pwdNetwork = null
                     else UIState.barPanel = ""
                 }
             }

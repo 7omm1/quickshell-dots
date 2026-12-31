@@ -446,22 +446,22 @@ detect_distro() {
 pkg_hint() {
     case "$DISTRO" in
         arch)
-            echo "sudo pacman -S --needed hyprland qt6-base qt6-declarative qt6-5compat qt6-svg pipewire wireplumber brightnessctl networkmanager bluez bluez-utils power-profiles-daemon wf-recorder slurp grim swappy hyprsunset libnotify cliphist wl-clipboard translate-shell"
+            echo "sudo pacman -S --needed hyprland qt6-base qt6-declarative qt6-5compat qt6-svg pipewire wireplumber brightnessctl networkmanager python-gobject bluez bluez-utils power-profiles-daemon wf-recorder slurp grim swappy hyprsunset libnotify cliphist wl-clipboard translate-shell"
             echo "Neovim (LazyVim): sudo pacman -S --needed neovim ripgrep fd unzip gcc make git nodejs npm lazygit"
             echo "AUR: quickshell-git swww mpvpaper gpu-screen-recorder"
             ;;
         fedora)
-            echo "sudo dnf install hyprland qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtsvg pipewire wireplumber brightnessctl NetworkManager bluez power-profiles-daemon wf-recorder slurp grim swappy libnotify cliphist wl-clipboard translate-shell"
+            echo "sudo dnf install hyprland qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtsvg pipewire wireplumber brightnessctl NetworkManager python3-gobject NetworkManager-libnm bluez power-profiles-daemon wf-recorder slurp grim swappy libnotify cliphist wl-clipboard translate-shell"
             echo "Neovim (LazyVim): sudo dnf install neovim ripgrep fd-find unzip gcc make git nodejs npm lazygit"
             echo "$(t hint_fedora_note)"
             ;;
         debian)
-            echo "sudo apt install pipewire wireplumber brightnessctl network-manager bluez power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin wl-clipboard cliphist translate-shell"
+            echo "sudo apt install pipewire wireplumber brightnessctl network-manager python3-gi gir1.2-nm-1.0 bluez power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin wl-clipboard cliphist translate-shell"
             echo "Neovim (LazyVim): sudo apt install neovim ripgrep fd-find unzip build-essential git nodejs npm lazygit"
             echo "$(t hint_debian_note)"
             ;;
         opensuse)
-            echo "sudo zypper install hyprland pipewire wireplumber brightnessctl NetworkManager bluez power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools cliphist wl-clipboard translate-shell"
+            echo "sudo zypper install hyprland pipewire wireplumber brightnessctl NetworkManager python3-gobject typelib-1_0-NM-1_0 bluez power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools cliphist wl-clipboard translate-shell"
             echo "Neovim (LazyVim): sudo zypper install neovim ripgrep fd unzip gcc make git nodejs npm lazygit"
             echo "$(t hint_opensuse_note)"
             ;;
@@ -514,7 +514,7 @@ install_dependencies() {
     case "$DISTRO" in
         arch)
             core=(qt6-base qt6-declarative qt6-5compat qt6-svg pipewire wireplumber
-                  brightnessctl networkmanager bluez bluez-utils power-profiles-daemon
+                  brightnessctl networkmanager python-gobject bluez bluez-utils power-profiles-daemon
                   grim slurp wf-recorder swappy libnotify kitty zsh neovim
                   ripgrep fd unzip gcc make git nodejs npm)
             hypr=(hyprland)
@@ -524,7 +524,7 @@ install_dependencies() {
             ;;
         fedora)
             core=(qt6-qtbase qt6-qtdeclarative qt6-qt5compat qt6-qtsvg pipewire
-                  wireplumber brightnessctl NetworkManager bluez power-profiles-daemon
+                  wireplumber brightnessctl NetworkManager python3-gobject NetworkManager-libnm bluez power-profiles-daemon
                   grim slurp wf-recorder swappy libnotify kitty zsh neovim
                   ripgrep fd-find unzip gcc make git nodejs npm)
             hypr=(hyprland)
@@ -533,7 +533,7 @@ install_dependencies() {
                    imv zathura mpv papirus-icon-theme translate-shell lazygit)
             ;;
         debian)
-            core=(pipewire wireplumber brightnessctl network-manager bluez
+            core=(pipewire wireplumber brightnessctl network-manager python3-gi gir1.2-nm-1.0 bluez
                   power-profiles-daemon grim slurp wf-recorder swappy libnotify-bin
                   kitty zsh neovim ripgrep fd-find unzip gcc make git nodejs npm)
             hypr=(hyprland)
@@ -542,7 +542,7 @@ install_dependencies() {
                    imv zathura mpv papirus-icon-theme translate-shell lazygit)
             ;;
         opensuse)
-            core=(pipewire wireplumber brightnessctl NetworkManager bluez
+            core=(pipewire wireplumber brightnessctl NetworkManager python3-gobject typelib-1_0-NM-1_0 bluez
                   power-profiles-daemon grim slurp wf-recorder swappy libnotify-tools
                   kitty zsh neovim ripgrep fd unzip gcc make git nodejs npm)
             hypr=(hyprland)
@@ -661,6 +661,10 @@ EOF
     fi
 }
 
+wifi_deps_available() {
+    "${QS_WIFI_PYTHON:-python3}" "$SCRIPT_DIR/scripts/wifi.py" check &>/dev/null
+}
+
 check_dependencies() {
     local required=(pactl brightnessctl nmcli hyprctl quickshell)
     local optional=(awww swww mpvpaper bluetoothctl powerprofilesctl wf-recorder slurp grim
@@ -671,6 +675,7 @@ check_dependencies() {
     for cmd in "${required[@]}"; do
         command -v "$cmd" &>/dev/null && success dep_found "$cmd" || { error dep_missing "$cmd"; missing+=("$cmd"); }
     done
+    wifi_deps_available || missing+=("PyGObject/libnm")
     for cmd in "${optional[@]}"; do
         command -v "$cmd" &>/dev/null || miss_opt+=("$cmd")
     done
@@ -690,6 +695,7 @@ check_dependencies() {
 }
 
 quickshell_deps_missing() {
+    wifi_deps_available || return 0
     local cmd
     for cmd in pactl brightnessctl nmcli hyprctl quickshell; do
         command -v "$cmd" &>/dev/null || return 0
