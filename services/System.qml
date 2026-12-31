@@ -15,13 +15,14 @@ Singleton {
     function updateCpu(ticks) {
         const next = {}
         const loads = []
-        for (const entry of ticks.split(",")) {
-            if (!entry) continue
-            const fields = entry.split(":")
+        for (const entry of ticks.split("\n")) {
+            if (!/^cpu\d*\s/.test(entry)) break
+            const fields = entry.trim().split(/\s+/)
             const key = fields[0]
             const last = previousTicks[key]
-            const total = Number(fields[1])
-            const idle = Number(fields[2])
+            // Guest ticks are already counted in user and nice.
+            const total = fields.slice(1, 9).reduce((sum, value) => sum + Number(value), 0)
+            const idle = Number(fields[4]) + Number(fields[5])
             next[key] = {total, idle}
             if (!last || total <= last.total) continue
             const load = Math.max(0, Math.min(100, 100 * (1 - (idle - last.idle) / (total - last.total))))
@@ -138,8 +139,6 @@ Singleton {
     property string btStatus:    ""
     property var    btDevices:   []
 
-    property real   _rx: 0
-    property real   _rt: 0
     property bool brightnessInitialized: false
 
     Timer {
@@ -457,7 +456,7 @@ Singleton {
 
     Timer {
         interval: !root.backlightPath ? 30000 : root.powerProfile === "power-saver" ? 5000 : 2000
-        running: true
+        running: !root.visualsPaused
         repeat: true
         onTriggered: root.refreshBrightness()
     }
@@ -531,101 +530,87 @@ Singleton {
         }
     }
 
-    Process {
-        id: p_stats
-        command: [
-            "bash", "-c",
-            "export LC_ALL=C; " +
-            // Guest ticks are already counted in user and nice.
-            "CPU=$(awk '/^cpu[0-9]* / {total=0; for(i=2;i<=9;i++) total+=$i; " +
-            "printf \"%s:%.0f:%.0f,\", $1,total,$5+$6}' /proc/stat); " +
-            "RAM=$(free -k | awk '/^Mem:/{print $3 \",\" $2}'); " +
-            'GPU=$(bash "$1"); ' +
-            "TMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1 || echo 0); " +
-            "RX=$(cat /sys/class/net/[ew]*/statistics/rx_bytes 2>/dev/null | awk '{s+=$1}END{print s+0}'); " +
-            "BAT_CAP=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || echo -1); " +
-            "BAT_ST=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1 || echo ''); " +
-            "BAT_ENERGY=$(cat /sys/class/power_supply/BAT*/energy_now 2>/dev/null | head -1 || echo 0); " +
-            "BAT_FULL=$(cat /sys/class/power_supply/BAT*/energy_full 2>/dev/null | head -1 || echo 0); " +
-            "BAT_POWER=$(cat /sys/class/power_supply/BAT*/power_now 2>/dev/null | head -1 || echo 0); " +
-            "DF=$(df -Pk / 2>/dev/null | awk 'NR==2{print $5 \",\" $4 \",\" $2}'); " +
-            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$BAT_CAP|$BAT_ST|$DF|$BAT_ENERGY|$BAT_FULL|$BAT_POWER|\"",
-            "bash", Quickshell.shellPath("scripts/gpu-stats.sh")
-        ]
-        stdout: StdioCollector {
-            onStreamFinished: {
-                const p = this.text.trim().split("|")
-                if (p.length < 12) return
-                const memory = p[1].split(",")
-                root.ramUsedGiB = parseFloat(memory[0]) / 1048576
-                root.ramTotalGiB = parseFloat(memory[1]) / 1048576
-                root.ram = Math.round(100 * root.ramUsedGiB / root.ramTotalGiB) || 0
-                root.updateCpu(p[0])
-                const adapter = p[2].split(",")
-                root.gpuTemp = parseFloat(adapter[1])
-                const g = parseInt(adapter[0])
-                root.hasGpu = g >= 0 && g <= 100
-                root.gpu = root.hasGpu ? Math.min(100, g) : 0
-                root.cpuTemp = Math.round((parseInt(p[3]) || 0) / 1000)
-                const storage = p[7].split(",")
-                root.disk = Math.min(100, parseInt(storage[0]) || 0)
-                root.diskFreeGiB = parseFloat(storage[1]) / 1048576
-                root.diskFreeFraction = parseFloat(storage[1]) / parseFloat(storage[2])
-                root.resourcesSampled()
+    property bool settingsSystemVisible: false
+    readonly property bool displaysOff: allDisplaysOff(Hyprland.monitors.values)
 
-                const rx = parseFloat(p[4]) || 0
-                const now = Date.now() / 1000
-                if (root._rx > 0 && rx >= root._rx && (now - root._rt) > 0) {
-                    const k = ((rx - root._rx) / (now - root._rt)) / 1024
-                    root.downloadKiBps = k
-                    root.netSpeed = k > 1024 ? (k / 1024).toFixed(1) + " MB/s" : Math.floor(k) + " KB/s"
-                }
-                root._rx = rx
-                root._rt = now
+    function allDisplaysOff(monitors) {
+        const outputs = monitors.filter(m => !m.name.startsWith("HEADLESS") && !m.lastIpcObject.disabled)
+        return outputs.length > 0 && outputs.every(m => m.lastIpcObject.dpmsStatus === false)
+    }
 
-                const bCap = parseInt(p[5])
-                if (!isNaN(bCap) && bCap >= 0) {
-                    const charging = (p[6] === "Charging" || p[6] === "Full")
-                    root.hasBattery  = true
-                    root.batPercent  = bCap
-                    root.batCharging = charging
+    // DPMS changes do not always produce a monitor hotplug event.
+    Timer {
+        property double lastCheck: Date.now()
+        interval: 10000
+        running: Hyprland.monitors.values.length > 0
+        repeat: true
+        onTriggered: {
+            Hyprland.refreshMonitors()
+            const now = Date.now()
+            if (now - lastCheck > 15000 && !root.displaysOff) root.refreshVisibleData()
+            lastCheck = now
+        }
+    }
 
-                    // Sonido al enchufar/desenchufar el cargador. Se ignora la
-                    // primera lectura para no sonar al iniciar la sesión.
-                    if (root._batChargingKnown && charging !== root._batChargingSeen)
-                        root.playPowerSound(charging)
-                    root._batChargingSeen = charging
-                    root._batChargingKnown = true
+    function refreshVisibleData() {
+        sampler.refresh()
+        keyboardRefresh.restart()
+        networkRefresh.restart()
+        powerProfileRefresh.restart()
+        if (!visualsPaused) refreshBrightness()
+        if (!p_static.running) p_static.running = true
+    }
 
-                    // Aviso único al llegar al 20%; se rearma al cargar o superar el 25%.
-                    if (charging || bCap >= 25) root.batLowNotified = false
-                    if (bCap <= 20 && !charging && !root.batLowNotified) {
-                        root.batLowNotified = true
-                        root.notifyLowBattery(bCap)
-                    }
+    onDisplaysOffChanged: if (!displaysOff) Qt.callLater(refreshVisibleData)
+    onVisualsPausedChanged: if (!visualsPaused) Qt.callLater(refreshVisibleData)
+    readonly property bool visualsPaused: displaysOff || LockState.locked
 
-                    // La alerta de batería baja desaparece sola en cuanto la
-                    // batería supera el 20 % o se conecta el cargador.
-                    if (charging || bCap > 20) {
-                        root.batWarningVisible = false
-                        AlertCenter.resolveSource("battery")
-                    }
+    ResourceSampler { id: sampler; system: root }
 
-                    // Autonomía estimada: energy_now / potencia (µWh / µW).
-                    const eNow  = parseFloat(p[8]) || 0
-                    const eFull = parseFloat(p[9]) || 0
-                    const pNow  = parseFloat(p[10]) || 0
-                    root.batPower = pNow / 1000000
-                    if (pNow > 0 && eNow > 0) {
-                        if (charging)
-                            root.batMinutes = eFull > eNow ? (eFull - eNow) / pNow * 60 : -1
-                        else
-                            root.batMinutes = eNow / pNow * 60
-                    } else {
-                        root.batMinutes = -1
-                    }
-                }
+    function updateBattery(fields) {
+        const bCap = parseInt(fields[0])
+        if (!isNaN(bCap) && bCap >= 0) {
+            const charging = (fields[1] === "Charging" || fields[1] === "Full")
+            root.hasBattery  = true
+            root.batPercent  = bCap
+            root.batCharging = charging
+
+            // Sonido al enchufar/desenchufar el cargador. Se ignora la
+            // primera lectura para no sonar al iniciar la sesión.
+            if (root._batChargingKnown && charging !== root._batChargingSeen)
+                root.playPowerSound(charging)
+            root._batChargingSeen = charging
+            root._batChargingKnown = true
+
+            // Aviso único al llegar al 20%; se rearma al cargar o superar el 25%.
+            if (charging || bCap >= 25) root.batLowNotified = false
+            if (bCap <= 20 && !charging && !root.batLowNotified) {
+                root.batLowNotified = true
+                root.notifyLowBattery(bCap)
             }
+
+            // La alerta de batería baja desaparece sola en cuanto la
+            // batería supera el 20 % o se conecta el cargador.
+            if (charging || bCap > 20) {
+                root.batWarningVisible = false
+                AlertCenter.resolveSource("battery")
+            }
+
+            // Autonomía estimada: energy_now / potencia (µWh / µW).
+            const eNow  = parseFloat(fields[2]) || 0
+            const eFull = parseFloat(fields[3]) || 0
+            const pNow  = parseFloat(fields[4]) || 0
+            root.batPower = pNow / 1000000
+            if (pNow > 0 && eNow > 0) {
+                if (charging)
+                    root.batMinutes = eFull > eNow ? (eFull - eNow) / pNow * 60 : -1
+                else
+                    root.batMinutes = eNow / pNow * 60
+            } else {
+                root.batMinutes = -1
+            }
+        } else {
+            root.hasBattery = false
         }
     }
 
@@ -899,7 +884,7 @@ Singleton {
 
     Timer {
         interval: 2500
-        running: UIState.barPanel === "vpn" && root.vpnName !== ""
+        running: !root.visualsPaused && UIState.barPanel === "vpn" && root.vpnName !== ""
         repeat: true
         onTriggered: if (!p_vpnDetails.running) {
             p_vpnDetails.requestedName = root.vpnName
@@ -920,9 +905,8 @@ Singleton {
         }
     }
 
-    Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
-    Timer { interval: root.powerProfile === "power-saver" ? 10000 : 4000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_powerProfile.running = true }
-    Timer { interval: 60000; running: true; repeat: true; onTriggered: p_static.running = true }
+    Timer { interval: root.visualsPaused ? 30000 : root.powerProfile === "power-saver" ? 10000 : 4000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_powerProfile.running = true }
+    Timer { interval: 60000; running: !root.displaysOff; repeat: true; onTriggered: p_static.running = true }
 
     Timer { id: powerProfileRefresh; interval: 900;  onTriggered: p_powerProfile.running = true }
 

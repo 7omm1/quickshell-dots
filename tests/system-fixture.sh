@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 mkdir -p "$tmp"/{services,scripts,bin,bar}
-cp services/{System,GummyMouseArea,WifiPanelState}.qml "$tmp/services/"
+cp services/{System,ResourceSampler,GummyMouseArea,WifiPanelState}.qml "$tmp/services/"
 cp bar/WifiPanel.qml "$tmp/bar/"
 cat > "$tmp/services/Audio.qml" <<'QML'
 pragma Singleton

@@ -8,6 +8,7 @@ import "../services"
 ColumnLayout {
     id: page
     property bool active: false
+    Binding { target: System; property: "settingsSystemVisible"; value: page.active }
     property var details: ({})
     readonly property string logoName: /^[a-zA-Z0-9][a-zA-Z0-9_.-]*$/.test(details.logo || "") ? details.logo : ""
     spacing: 14
