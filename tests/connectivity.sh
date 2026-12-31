@@ -107,3 +107,56 @@ PATH="$tmp/bin:$PATH" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" QT_QPA_PLATFORM=offscre
     timeout 2 qs -p "$tmp" > log 2>&1 || { cat log; exit 1; }
 grep -q 'Brightness passed' log || { cat log; exit 1; }
 echo "Brightness passed"
+unlink bin/nmcli
+unlink bin/hyprctl
+cat > bin/nmcli <<'SH'
+#!/bin/bash
+if [[ $1 == monitor ]]; then
+    if [[ -e "$HOME/reconnect" ]]; then
+        echo ethernet:connected:Cable > "$HOME/net"
+        exec sleep 20
+    fi
+    sleep 1
+    echo 'wifi:connected:Casa:5G' > "$HOME/net"
+    echo changed
+    sleep 1
+    touch "$HOME/reconnect"
+elif [[ ${!#} == dev ]]; then
+    cat "$HOME/net"
+fi
+SH
+cat > bin/hyprctl <<'SH'
+#!/bin/bash
+printf '{"keyboards":[{"main":true,"active_keymap":"%s"}]}\n' "$(cat "$HOME/layout")"
+SH
+chmod +x bin/nmcli bin/hyprctl
+echo English > layout
+touch net
+cat > shell.qml <<'QML'
+import Quickshell
+import Quickshell.Io
+import QtQuick
+import "services"
+ShellRoot {
+    FileView { id: layout; path: Quickshell.shellPath("layout"); onSaved: System.handleHyprlandEvent("activelayout") }
+    property int step: 0
+    Timer {
+        interval: 100; running: true; repeat: true
+        onTriggered: {
+            if (step === 0 && System.keyboardLayout === "English" && System.netType === "offline") {
+                layout.setText("Spanish")
+                step++
+            } else if (step === 1 && System.keyboardLayout === "Spanish" && System.netSsid === "Casa:5G") {
+                step++
+            } else if (step === 2 && System.netType === "ethernet" && System.netSsid === "Cable") {
+                console.log("Network events passed")
+                Qt.quit()
+            }
+        }
+    }
+}
+QML
+PATH="$tmp/bin:$PATH" HOME="$tmp" XDG_RUNTIME_DIR="$tmp" QT_QPA_PLATFORM=offscreen \
+    timeout 10 qs -p "$tmp" > log 2>&1 || { cat log; exit 1; }
+grep -q 'Network events passed' log || { cat log; exit 1; }
+echo "Network events passed"

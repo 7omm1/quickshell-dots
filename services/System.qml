@@ -1,6 +1,7 @@
 pragma Singleton
 import Quickshell
 import Quickshell.Io
+import Quickshell.Hyprland
 import QtQuick
 
 Singleton {
@@ -534,7 +535,6 @@ Singleton {
         id: p_stats
         command: [
             "bash", "-c",
-            // LC_ALL=C: nmcli en locale es_* dice "conectado", no "connected".
             "export LC_ALL=C; " +
             // Guest ticks are already counted in user and nice.
             "CPU=$(awk '/^cpu[0-9]* / {total=0; for(i=2;i<=9;i++) total+=$i; " +
@@ -543,20 +543,19 @@ Singleton {
             'GPU=$(bash "$1"); ' +
             "TMP=$(cat /sys/class/thermal/thermal_zone*/temp 2>/dev/null | sort -n | tail -1 || echo 0); " +
             "RX=$(cat /sys/class/net/[ew]*/statistics/rx_bytes 2>/dev/null | awk '{s+=$1}END{print s+0}'); " +
-            "NET=$(nmcli -t -e no -f TYPE,STATE,CONNECTION dev 2>/dev/null | grep ':connected:' | head -1 || echo ''); " +
             "BAT_CAP=$(cat /sys/class/power_supply/BAT*/capacity 2>/dev/null | head -1 || echo -1); " +
             "BAT_ST=$(cat /sys/class/power_supply/BAT*/status 2>/dev/null | head -1 || echo ''); " +
             "BAT_ENERGY=$(cat /sys/class/power_supply/BAT*/energy_now 2>/dev/null | head -1 || echo 0); " +
             "BAT_FULL=$(cat /sys/class/power_supply/BAT*/energy_full 2>/dev/null | head -1 || echo 0); " +
             "BAT_POWER=$(cat /sys/class/power_supply/BAT*/power_now 2>/dev/null | head -1 || echo 0); " +
             "DF=$(df -Pk / 2>/dev/null | awk 'NR==2{print $5 \",\" $4 \",\" $2}'); " +
-            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$BAT_CAP|$BAT_ST|$DF|$BAT_ENERGY|$BAT_FULL|$BAT_POWER|$NET|\"",
+            "echo \"$CPU|$RAM|$GPU|$TMP|$RX|$BAT_CAP|$BAT_ST|$DF|$BAT_ENERGY|$BAT_FULL|$BAT_POWER|\"",
             "bash", Quickshell.shellPath("scripts/gpu-stats.sh")
         ]
         stdout: StdioCollector {
             onStreamFinished: {
                 const p = this.text.trim().split("|")
-                if (p.length < 13) return
+                if (p.length < 12) return
                 const memory = p[1].split(",")
                 root.ramUsedGiB = parseFloat(memory[0]) / 1048576
                 root.ramTotalGiB = parseFloat(memory[1]) / 1048576
@@ -583,16 +582,6 @@ Singleton {
                 }
                 root._rx = rx
                 root._rt = now
-
-                const netInfo = p.slice(11, -1).join("|")
-                if (!root.wifiDemo && netInfo !== "") {
-                    const np = netInfo.split(":")
-                    root.netType = np[0] === "ethernet" ? "ethernet" : "wifi"
-                    root.netSsid = np.slice(2).join(":") || (root.netType === "ethernet" ? "Ethernet" : "Wi-Fi")
-                } else if (!root.wifiDemo) {
-                    root.netType = "offline"
-                    root.netSsid = "Sin conexión"
-                }
 
                 const bCap = parseInt(p[5])
                 if (!isNaN(bCap) && bCap >= 0) {
@@ -728,6 +717,7 @@ Singleton {
                 root.wifiAuthResult(network, ok, retrySaved)
             }
             network = null
+            networkRefresh.restart()
             root.scanWifi()
         }
     }
@@ -825,10 +815,112 @@ Singleton {
         }
     }
 
-    Timer { interval: 2000; running: true; repeat: true; triggeredOnStart: true; onTriggered: keyboardQuery.running = true }
+    function handleHyprlandEvent(name) {
+        if (["dpms", "monitoradded", "monitorremoved", "configreloaded"].includes(name))
+            Hyprland.refreshMonitors()
+        if (["activelayout", "configreloaded", "deviceadded", "deviceremoved"].includes(name))
+            keyboardRefresh.restart()
+    }
+
+    Connections {
+        target: Hyprland
+        function onRawEvent(event) { root.handleHyprlandEvent(event.name) }
+        function onFocusedMonitorChanged() { keyboardRefresh.restart() }
+    }
+
+    Timer {
+        id: keyboardRefresh
+        interval: 100
+        onTriggered: {
+            if (keyboardQuery.running) restart()
+            else keyboardQuery.running = true
+        }
+    }
+
+    component NetworkMonitor: Process {
+        id: monitor
+        running: true
+        stdout: SplitParser { onRead: networkRefresh.restart() }
+        onStarted: networkRefresh.restart()
+        onExited: {
+            networkRefresh.restart()
+            reconnect.restart()
+        }
+        property Timer reconnect: Timer {
+            interval: 5000
+            onTriggered: monitor.running = true
+        }
+    }
+
+    NetworkMonitor { id: nmEvents; command: ["nmcli", "monitor"] }
+    NetworkMonitor { id: linkEvents; command: ["ip", "monitor", "link"] }
+
+    Process {
+        id: networkQuery
+        environment: ({LC_ALL: "C"})
+        command: ["nmcli", "-t", "-e", "no", "-f", "TYPE,STATE,CONNECTION", "dev"]
+        stdout: StdioCollector {
+            onStreamFinished: {
+                if (root.wifiDemo) return
+                const line = text.split("\n").find(row => /^(wifi|ethernet):connected:/.test(row))
+                if (!line) {
+                    root.netType = "offline"
+                    root.netSsid = "Sin conexión"
+                    return
+                }
+                const fields = line.split(":")
+                root.netType = fields[0]
+                root.netSsid = fields.slice(2).join(":") || (root.netType === "ethernet" ? "Ethernet" : "Wi-Fi")
+            }
+        }
+    }
+
+    Timer {
+        id: networkRefresh
+        interval: 200
+        onTriggered: {
+            if (networkQuery.running || p_vpn.running || p_vpnTunnel.running || p_vpnDetails.running) {
+                restart()
+                return
+            }
+            if (!root.wifiDemo) networkQuery.running = true
+            p_vpn.running = true
+            p_vpnTunnel.running = true
+            if (UIState.barPanel === "wifi" && !p_wifiScan.running && !root.wifiBusy) root.scanWifi()
+        }
+    }
+
+    Connections {
+        target: UIState
+        function onBarPanelChanged() {
+            if (UIState.barPanel === "vpn") networkRefresh.restart()
+        }
+    }
+
+    Timer {
+        interval: 2500
+        running: UIState.barPanel === "vpn" && root.vpnName !== ""
+        repeat: true
+        onTriggered: if (!p_vpnDetails.running) {
+            p_vpnDetails.requestedName = root.vpnName
+            p_vpnDetails.running = true
+        }
+    }
+
+    Timer {
+        interval: 60000
+        running: true
+        repeat: true
+        triggeredOnStart: true
+        onTriggered: {
+            keyboardRefresh.restart()
+            networkRefresh.restart()
+            if (!nmEvents.running) nmEvents.running = true
+            if (!linkEvents.running) linkEvents.running = true
+        }
+    }
+
     Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_stats.running = true }
-    Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpn.running = true }
-    Timer { interval: root.powerProfile === "power-saver" ? 5000 : 2500; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_vpnTunnel.running = true }
     Timer { interval: root.powerProfile === "power-saver" ? 10000 : 4000; running: true; repeat: true; triggeredOnStart: true; onTriggered: p_powerProfile.running = true }
     Timer { interval: 60000; running: true; repeat: true; onTriggered: p_static.running = true }
 
