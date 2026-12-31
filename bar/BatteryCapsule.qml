@@ -65,7 +65,7 @@ Rectangle {
 
     Timer {
         interval: 33
-        running: System.hasBattery
+        running: System.hasBattery && !System.visualsPaused
         repeat: true
         onTriggered: {
             // La corriente se acelera al cargar o justo después de cambiar el nivel.
@@ -232,7 +232,7 @@ Rectangle {
                 styleColor: Theme.shadow
 
                 SequentialAnimation on opacity {
-                    running: System.batCharging
+                    running: System.batCharging && !System.visualsPaused
                     loops: Animation.Infinite
                     NumberAnimation { to: 0.45; duration: 700; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 1.0; duration: 700; easing.type: Easing.InOutSine }
@@ -269,7 +269,7 @@ Rectangle {
 
     Timer {
         interval: 250
-        running: root.visible
+        running: root.visible && !System.visualsPaused
         repeat: true
         triggeredOnStart: true
         onTriggered: root.reportRect()

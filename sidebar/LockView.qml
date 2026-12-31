@@ -17,7 +17,7 @@ FocusScope {
     property bool revealPassword: false
     property string notice: ""
     property var networkHistory: Array(25).fill(0)
-    readonly property int networkInterval: System.powerProfile === "power-saver" ? 5000 : 2500
+    readonly property int networkInterval: 6000
     readonly property var week: {
         const monday = new Date(Clock.now)
         monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7)
@@ -315,9 +315,9 @@ FocusScope {
                         property double startedAt: 0
 
                         Timer {
-                            interval: 33
+                            interval: 66
                             repeat: true
-                            running: view.visible && view.entered && !LockState.unlocking
+                            running: !System.displaysOff && view.visible && view.entered && !LockState.unlocking
                             onRunningChanged: if (running) lockRings.startedAt = Date.now()
                             onTriggered: lockRings.requestPaint()
                         }
@@ -635,9 +635,9 @@ FocusScope {
                                 property double animationStart: 0
 
                                 Timer {
-                                    interval: 33
+                                    interval: 66
                                     repeat: true
-                                    running: view.visible && view.entered && !LockState.unlocking
+                                    running: !System.displaysOff && view.visible && view.entered && !LockState.unlocking
                                     onRunningChanged: if (running) spiral.animationStart = Date.now()
                                     onTriggered: spiral.requestPaint()
                                 }
@@ -1010,7 +1010,7 @@ FocusScope {
 
     Timer {
         interval: view.networkInterval
-        running: view.visible
+        running: !System.displaysOff && view.visible
         repeat: true
         triggeredOnStart: true
         onTriggered: {
@@ -1038,7 +1038,7 @@ FocusScope {
 
     Timer {
         interval: 500
-        running: view.playing
+        running: !System.displaysOff && view.playing
         repeat: true
         onTriggered: view.player?.positionChanged()
     }

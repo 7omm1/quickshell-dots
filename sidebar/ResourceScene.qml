@@ -69,7 +69,7 @@ Rectangle {
         }
     }
     Timer {
-        running: view.active && view.visible
+        running: view.active && view.visible && !System.visualsPaused
         repeat: true
         interval: System.powerProfile === "power-saver" ? 100 : 40
         onTriggered: lights.requestPaint()

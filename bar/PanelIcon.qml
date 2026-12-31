@@ -85,7 +85,7 @@ Item {
     // La barra puede recolocarse al aparecer/desaparecer bandeja o taskbar.
     Timer {
         interval: 250
-        running: root.state !== null
+        running: root.state !== null && !System.visualsPaused
         repeat: true
         triggeredOnStart: true
         onTriggered: root.reportRect()

@@ -557,7 +557,7 @@ Scope {
 
                                             Timer {
                                                 interval: 150
-                                                running: true
+                                                running: !System.visualsPaused
                                                 repeat: true
                                                 triggeredOnStart: true
                                                 onTriggered: {
@@ -1197,7 +1197,7 @@ Scope {
                                         font.family: Theme.font
                                         font.pixelSize: 16
                                         SequentialAnimation on opacity {
-                                            running: UIState.voiceListening
+                                            running: UIState.voiceListening && !System.visualsPaused
                                             loops: Animation.Infinite
                                             NumberAnimation { to: 0.25; duration: 600 }
                                             NumberAnimation { to: 1; duration: 600 }
@@ -1218,7 +1218,7 @@ Scope {
                                         width: 12; height: 12; radius: 6
                                         color: Theme.rose
                                         SequentialAnimation on opacity {
-                                            running: UIState.recording
+                                            running: UIState.recording && !System.visualsPaused
                                             loops: Animation.Infinite
                                             NumberAnimation { to: 0.25; duration: 600 }
                                             NumberAnimation { to: 1; duration: 600 }
