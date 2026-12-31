@@ -23,6 +23,7 @@ python3 tests/karaoke.py
 bash tests/lifecycle.sh
 if command -v qs >/dev/null; then
     bash tests/connectivity.sh
+    bash tests/voice.sh
     bash tests/quickshell.sh
     bash tests/karaoke.sh
 else

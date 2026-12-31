@@ -1,4 +1,4 @@
-# La revisión inicial del 30 de diciembre de 2026 abarcó 25 520 líneas de QML. El punto 1 está implementado y probado en un entorno aislado. Los demás apartados recogen propuestas pendientes.
+# La revisión inicial del 30 de diciembre de 2026 abarcó 25 520 líneas de QML. El punto 1 está implementado y probado en un entorno aislado. El trabajo del punto 2 ha comenzado; los demás apartados recogen propuestas pendientes.
 
 ## 1. Conectividad y privacidad
 
@@ -34,7 +34,7 @@ Los [temporizadores de System](../services/System.qml#L800) y los de [luz noctur
 
 | Consulta | Intervalo normal | Activaciones por minuto, aprox. |
 |---|---:|---:|
-| Volumen y brillo | 700 ms | 86 |
+| Brillo | 700 ms | 86 |
 | Estadísticas del sistema | 2,5 s | 24 |
 | VPN de NetworkManager | 2,5 s | 24 |
 | Interfaces VPN | 2,5 s | 24 |
@@ -45,13 +45,13 @@ Los [temporizadores de System](../services/System.qml#L800) y los de [luz noctur
 | Información estática | 60 s | 1 |
 | **Total** | | **274** |
 
-Al retirar la consulta de demostración VPN, la estimación pasó de 304 a 274 activaciones por minuto. El cálculo suma las frecuencias configuradas en el perfil normal. Una activación puede omitir una consulta en curso o lanzar varios subprocesos. El consumo real de CPU y energía queda por medir.
+Al retirar la consulta de demostración VPN, la estimación pasó de 304 a 274 activaciones por minuto. El cálculo suma las frecuencias configuradas en el perfil normal. Retirar las consultas de volumen y silencio reduce los subprocesos, pero no esta cifra porque el temporizador de brillo conserva su intervalo. Una activación puede omitir una consulta en curso o lanzar varios subprocesos. El consumo real de CPU y energía queda por medir.
 
 ### Sustituir consultas periódicas por eventos
 
-- **Audio.** [Audio.qml](../services/Audio.qml#L25) ya expone volumen y silencio mediante PipeWire. Usar esas propiedades para la barra y el OSD, y retirar las consultas duplicadas a [pactl](../services/System.qml#L393). Comprobar los cambios de dispositivo, el silencio y los ajustes externos sin duplicar avisos.
+- **Audio — implementado.** La barra y [System.qml](../services/System.qml) usan volumen y silencio de [Audio.qml](../services/Audio.qml), respaldado por PipeWire. Se retiraron las dos consultas periódicas de `pactl`; el OSD agrupa los cambios simultáneos y no muestra un aviso al cambiar de salida. La prueba aislada de [conectividad](../tests/connectivity.sh) cubre cambios externos, silencio, controles locales y cambio de dispositivo. Queda pendiente comprobarlos con dispositivos PipeWire reales.
 - **Brillo.** Separarlo del audio. Evaluar la lectura directa de sysfs y comprobar si el dispositivo informa de cambios externos. Conservar una consulta de respaldo cuando sea necesaria.
-- **Voz.** [UIState.qml](../services/UIState.qml#L23) recarga y analiza un JSON cada 120 ms mientras dispone del UID, unas 500 consultas adicionales por minuto. Vigilar los cambios del archivo con FileView, actualizar las bandas durante la escucha y mantener un temporizador de expiración por si el proceso deja de responder.
+- **Voz — implementado.** [UIState.qml](../services/UIState.qml) vigila con `FileView` el archivo de estado y actualiza las bandas al recibir cambios, sin recargarlo cada 120 ms. Un temporizador de una sola activación apaga el indicador si la información de escucha caduca. La [prueba aislada](../tests/voice.sh) cubre la creación inicial, reemplazos atómicos, expiración, recuperación y eliminación del archivo. Queda pendiente comprobar la animación durante el dictado real.
 - **Teclado y red.** Aprovechar eventos de Hyprland y NetworkManager. Consultar el estado inicial y recuperarlo al reconectar los servicios.
 - **Grabación y luz nocturna.** Actualizar el estado al iniciar y finalizar los procesos. Espaciar las comprobaciones de respaldo para detectar cambios externos.
 
@@ -118,7 +118,7 @@ Migrar una responsabilidad por vez. Mantener inicialmente la interfaz pública d
 ## 6. Orden de trabajo y verificación
 
 1. **Implementado.** Gestión de perfiles y secretos Wi-Fi y separación del modo de demostración VPN. Falta la prueba en equipo real.
-2. Unificar el audio en PipeWire y reducir las consultas de voz, grabación, teclado y red.
+2. **En curso.** Audio unificado en PipeWire y vigilancia de voz por eventos; pendientes las consultas de grabación, teclado y red.
 3. Compartir el estado y la geometría de los paneles de la barra.
 4. Separar las estadísticas e implementar la actualización adaptativa.
 5. Dividir progresivamente System, el reproductor y las barras laterales.

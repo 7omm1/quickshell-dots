@@ -9,34 +9,60 @@ Singleton {
     id: root
 
     property var voiceActivity: ({})
-    readonly property bool voiceListening: voiceActivity.phase === "listening"
-        && Date.now() / 1000 - (voiceActivity.updated || 0) < 2
+    property bool voiceFresh: false
+    readonly property bool voiceListening: voiceActivity.phase === "listening" && voiceFresh
     readonly property var voiceBands: voiceListening ? (voiceActivity.bands || []) : []
     property string voiceUid: ""
+    property bool voiceDirectoryReady: false
+    readonly property string voiceDirectory: (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp")
+        + "/quickshell-voice-" + voiceUid
+
+    function updateVoiceActivity() {
+        try { root.voiceActivity = JSON.parse(voiceActivityFile.text()) }
+        catch (e) { root.voiceActivity = ({}) }
+        if (!root.voiceActivity || typeof root.voiceActivity !== "object") root.voiceActivity = ({})
+        const remaining = Math.min(2000, (Number(root.voiceActivity.updated) || 0) * 1000 + 2000 - Date.now())
+        root.voiceFresh = remaining > 0
+        voiceExpiry.stop()
+        if (root.voiceFresh && root.voiceActivity.phase === "listening") {
+            voiceExpiry.interval = Math.max(1, Math.ceil(remaining))
+            voiceExpiry.start()
+        }
+    }
 
     Process {
         id: voiceUidQuery
         command: ["id", "-u"]
         running: true
-        stdout: StdioCollector { onStreamFinished: root.voiceUid = (text || "").trim() }
+        stdout: StdioCollector {
+            onStreamFinished: {
+                root.voiceUid = (text || "").trim()
+                if (root.voiceUid !== "") voiceDirectoryInit.running = true
+            }
+        }
+    }
+    Process {
+        id: voiceDirectoryInit
+        command: ["mkdir", "-p", "-m", "700", root.voiceDirectory]
+        onExited: function(code) { root.voiceDirectoryReady = code === 0 }
     }
     FileView {
         id: voiceActivityFile
-        path: root.voiceUid === "" ? "" : (Quickshell.env("XDG_RUNTIME_DIR") || "/tmp")
-            + "/quickshell-voice-" + root.voiceUid + "/state.json"
-        blockLoading: true
+        path: root.voiceDirectoryReady ? root.voiceDirectory + "/state.json" : ""
+        preload: true
+        watchChanges: true
         printErrors: false
+        onFileChanged: reload()
+        onLoaded: root.updateVoiceActivity()
+        onLoadFailed: {
+            root.voiceActivity = ({})
+            root.voiceFresh = false
+            voiceExpiry.stop()
+        }
     }
     Timer {
-        interval: 120
-        repeat: true
-        running: root.voiceUid !== ""
-        triggeredOnStart: true
-        onTriggered: {
-            voiceActivityFile.reload()
-            try { root.voiceActivity = JSON.parse(voiceActivityFile.text()) }
-            catch (e) { root.voiceActivity = ({}) }
-        }
+        id: voiceExpiry
+        onTriggered: root.voiceFresh = false
     }
 
     // ═══ Visibilidad de paneles (independientes entre sí) ═══
