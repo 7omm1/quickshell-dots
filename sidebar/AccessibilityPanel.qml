@@ -15,8 +15,9 @@ ColumnLayout {
     property bool voiceOn: false
     property bool voiceAvailable: false
     property var voiceStatus: ({ phase: "idle", missing: [] })
-    property bool voiceExpanded: false
     property bool voicePending: false
+    property string voiceMode: "mix"
+    property string pendingVoiceMode: ""
     property bool keyboardOn: false
     property bool keyboardAvailable: false
     property string keyboardTool: ""
@@ -54,16 +55,26 @@ ColumnLayout {
             voicePending = true
             voiceStatus = { phase: "installing", message: "Autoriza la instalación en la terminal." }
         }
-        Quickshell.execDetached(["python3", scriptsDir + "/voice-control.py", action])
+        Quickshell.execDetached(["python3", scriptsDir + "/voice-control.py", action, voiceMode])
         voiceRefreshTimer.restart()
     }
 
     function toggleVoice() {
-        voiceExpanded = true
         if (voiceOn) voiceCommand("stop")
-        else if (!voicePending && voiceAvailable && Audio.hasInput && !Audio.inputMuted)
-            voiceCommand("start")
-        else if (!voicePending && !voiceAvailable) voiceCommand("install")
+        else if (voicePending || voiceSelect.running) return
+        else if (!Audio.hasInput) notify("Dictado por voz", "No hay micrófono disponible.")
+        else if (Audio.inputMuted) notify("Dictado por voz", "El micrófono está silenciado.")
+        else if (voiceAvailable) voiceCommand("start")
+        else {
+            notify("Dictado por voz", "Instalando el modelo de voz. El micrófono se activará al terminar.")
+            voiceCommand("install")
+        }
+    }
+
+    function selectVoiceMode(mode) {
+        if (voiceOn || voicePending || voiceSelect.running || mode === voiceMode) return
+        pendingVoiceMode = mode
+        voiceSelect.running = true
     }
 
     // ── Teclado virtual ──
@@ -176,6 +187,7 @@ ColumnLayout {
             onStreamFinished: {
                 try {
                     const state = JSON.parse(this.text)
+                    if (!voiceSelect.running) root.voiceMode = state.mode || "mix"
                     root.voiceStatus = state
                     root.voicePending = state.phase === "installing"
                     root.voiceOn = state.phase === "starting" || state.phase === "listening"
@@ -185,6 +197,16 @@ ColumnLayout {
                     root.voiceOn = false
                 }
             }
+        }
+    }
+
+    Process {
+        id: voiceSelect
+        command: ["python3", root.scriptsDir + "/voice-control.py", "select", root.pendingVoiceMode]
+        onExited: (code) => {
+            if (code === 0) root.voiceMode = root.pendingVoiceMode
+            root.pendingVoiceMode = ""
+            checkVoice.running = true
         }
     }
 
@@ -234,85 +256,28 @@ ColumnLayout {
         Layout.fillWidth: true
         icon: "󰍬"
         label: "Interacción por voz"
-        detail: root.voicePending ? "Instalando…"
-            : (root.voiceOn ? (root.voiceStatus.phase === "starting" ? "Iniciando…" : "Escuchando") : (root.voiceAvailable ? "Inactiva" : "Instalar"))
         ink: Theme.accent
         active: root.voiceOn
         onAct: root.toggleVoice()
     }
 
-    ColumnLayout {
+    RowLayout {
         Layout.fillWidth: true
-        spacing: 5
-        visible: root.voiceExpanded || root.voiceOn || root.voicePending || root.voiceStatus.phase === "error"
-
-        Text {
-            Layout.fillWidth: true
-            text: root.voiceOn ? "Micrófono activo · Reconocimiento local" : "El reconocimiento se procesa localmente."
-            color: root.voiceOn ? Theme.accent : Theme.fgDim
-            font.family: Theme.font
-            font.pixelSize: 10
-            wrapMode: Text.Wrap
-        }
-        Text {
-            Layout.fillWidth: true
-            visible: text !== ""
-            text: root.voiceStatus.phase === "error" ? (root.voiceStatus.message || "Error de dictado")
-                : (!Audio.hasInput ? "No hay micrófono disponible."
-                : (Audio.inputMuted ? "El micrófono está silenciado."
-                : (root.voiceStatus.phase === "listening" ? ((root.voiceStatus.level || 0) > 0.01 ? "El micrófono recibe sonido." : "Sin sonido detectable; habla cerca del micrófono.")
-                : (root.voiceStatus.message || ""))))
-            color: Theme.fgDim
-            font.family: Theme.font
-            font.pixelSize: 10
-            wrapMode: Text.Wrap
-        }
-        Text {
-            Layout.fillWidth: true
-            text: "Micrófono: " + Audio.inputName
-            color: Theme.fgDim
-            font.family: Theme.font
-            font.pixelSize: 10
-            elide: Text.ElideRight
-        }
+        spacing: 4
         Repeater {
-            model: Audio.inputs
+            model: [
+                { code: "mix", label: "Español" },
+                { code: "en", label: "English" }
+            ]
             delegate: MiniBtn {
                 required property var modelData
                 Layout.fillWidth: true
-                label: Audio.displayName(modelData)
-                detail: Audio.input === modelData ? "Seleccionado" : ""
-                active: Audio.input === modelData
-                enabled: !root.voiceOn
-                onAct: Audio.setDefaultInput(modelData)
+                Layout.minimumWidth: 0
+                label: modelData.label
+                active: root.voiceMode === modelData.code
+                enabled: !root.voiceOn && !root.voicePending && !voiceSelect.running
+                onAct: root.selectVoiceMode(modelData.code)
             }
-        }
-        MiniBtn {
-            Layout.fillWidth: true
-            visible: Audio.hasInput && Audio.inputMuted
-            label: "Activar micrófono"
-            onAct: Audio.setInputMuted(false)
-        }
-        MiniBtn {
-            Layout.fillWidth: true
-            visible: root.voiceStatus.phase === "error"
-            label: root.voiceAvailable ? "Reintentar dictado" : "Reintentar instalación"
-            onAct: root.voiceCommand(root.voiceAvailable ? "start" : "install")
-        }
-        MiniBtn {
-            Layout.fillWidth: true
-            visible: root.voiceStatus.phase === "error"
-            label: "Abrir registro de errores"
-            onAct: Quickshell.execDetached(["xdg-open", root.voiceStatus.log])
-        }
-        Text {
-            Layout.fillWidth: true
-            visible: root.voiceStatus.phase === "error"
-            text: "Registro: " + (root.voiceStatus.log || "")
-            color: Theme.fgMute
-            font.family: Theme.font
-            font.pixelSize: 9
-            wrapMode: Text.WrapAnywhere
         }
     }
 

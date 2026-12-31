@@ -7,6 +7,8 @@ HOME_DIR="${HOME:-$USER}"
 DATA_DIR="$HOME_DIR/.local/share/nerd-dictation"
 CONFIG_DIR="$HOME_DIR/.config/nerd-dictation"
 BIN_DIR="$HOME_DIR/.local/bin"
+MODE="${1:-es}"
+case "$MODE" in es|en|mix) ;; *) echo "Idioma no válido" >&2; exit 2 ;; esac
 MODEL_NAME="${VOICE_MODEL:-vosk-model-small-es-0.42}"
 MODEL_URL="https://alphacephei.com/vosk/models/${MODEL_NAME}.zip"
 
@@ -49,6 +51,74 @@ if [ -z "$LIBSTD" ]; then
 fi
 if [ -n "$LIBSTD" ]; then
     export LD_LIBRARY_PATH="$LIBSTD${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+fi
+
+# Each mode keeps its own model so switching does not replace an existing download.
+if [ ! -x "$DATA_DIR/venv/bin/python" ]; then
+    log "Creando entorno virtual…"
+    python3 -m venv "$DATA_DIR/venv" || exit 1
+fi
+
+if [ "$MODE" = mix ]; then
+    if ! "$DATA_DIR/venv/bin/python" -c 'import faster_whisper' >/dev/null 2>&1; then
+        log "Instalando reconocimiento multilingüe…"
+        "$DATA_DIR/venv/bin/pip" install --disable-pip-version-check faster-whisper || exit 1
+    fi
+    target="$CONFIG_DIR/model-whisper"
+    if [ ! -s "$target/model.bin" ] || [ ! -s "$target/config.json" ] || [ ! -s "$target/tokenizer.json" ]; then
+        stage="$(mktemp -d "$CONFIG_DIR/.whisper.XXXXXX")" || exit 1
+        log "Descargando modelo multilingüe…"
+        if ! "$DATA_DIR/venv/bin/python" - "$stage" <<'PYMODEL'
+import sys
+from faster_whisper.utils import download_model
+download_model('base', output_dir=sys.argv[1])
+PYMODEL
+        then
+            rm -rf "$stage"
+            exit 1
+        fi
+        if [ ! -s "$stage/model.bin" ] || [ ! -s "$stage/config.json" ] || [ ! -s "$stage/tokenizer.json" ]; then
+            rm -rf "$stage"
+            log "La descarga del modelo está incompleta."
+            exit 1
+        fi
+        rm -rf "$target"
+        mv "$stage" "$target" || exit 1
+    fi
+    exit 0
+fi
+
+if [ "$MODE" = en ]; then
+    if ! "$DATA_DIR/venv/bin/python" -c 'import vosk' >/dev/null 2>&1; then
+        "$DATA_DIR/venv/bin/pip" install --disable-pip-version-check vosk || exit 1
+    fi
+    target="$CONFIG_DIR/model-en"
+    if [ ! -s "$target/am/final.mdl" ] || [ ! -s "$target/conf/model.conf" ]; then
+        stage="$(mktemp -d "$CONFIG_DIR/.vosk-en.XXXXXX")" || exit 1
+        log "Descargando modelo de inglés…"
+        if ! curl -fL --max-time 600 https://alphacephei.com/vosk/models/vosk-model-small-en-us-0.15.zip -o "$stage/model.zip" ||
+           ! "$DATA_DIR/venv/bin/python" - "$stage/model.zip" "$stage" <<'PYMODEL'
+import sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as archive:
+    root = __import__('pathlib').Path(sys.argv[2]).resolve()
+    if any(not (root / name).resolve().is_relative_to(root) for name in archive.namelist()):
+        raise ValueError('Invalid model archive path')
+    archive.extractall(root)
+PYMODEL
+        then
+            rm -rf "$stage"
+            exit 1
+        fi
+        extracted="$stage/vosk-model-small-en-us-0.15"
+        if [ ! -s "$extracted/am/final.mdl" ] || [ ! -s "$extracted/conf/model.conf" ]; then
+            rm -rf "$stage"
+            exit 1
+        fi
+        rm -rf "$target"
+        mv "$extracted" "$target" || exit 1
+        rm -rf "$stage"
+    fi
+    exit 0
 fi
 
 # 2. Entorno virtual con vosk y sounddevice
