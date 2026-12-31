@@ -33,6 +33,37 @@ Rectangle {
         request.send()
     }
 
+    function refreshWeather() {
+        const location = new XMLHttpRequest()
+        location.open("GET", "https://ipapi.co/json/")
+        location.onload = function() {
+            if (location.status !== 200) return
+            try {
+                const place = JSON.parse(location.responseText)
+                if (place.latitude == null || place.longitude == null || !Number.isFinite(Number(place.latitude)) || !Number.isFinite(Number(place.longitude))) return
+                const weather = new XMLHttpRequest()
+                weather.open("GET", "https://api.open-meteo.com/v1/forecast?latitude=" + encodeURIComponent(place.latitude)
+                             + "&longitude=" + encodeURIComponent(place.longitude)
+                             + "&current=temperature_2m,weather_code")
+                weather.onload = function() {
+                    if (weather.status !== 200) return
+                    try {
+                        const current = JSON.parse(weather.responseText).current
+                        if (!current || !Number.isFinite(current.temperature_2m)) return
+                        const code = current.weather_code
+                        const mapped = code === 0 ? 113 : code <= 2 ? 116 : code === 3 ? 122
+                                     : code === 45 || code === 48 ? 143 : code >= 95 ? 389
+                                     : [71, 73, 75, 77, 85, 86].includes(code) ? 326
+                                     : [56, 57, 66, 67].includes(code) ? 317 : 353
+                        card.observation = { temp_C: Math.round(current.temperature_2m), weatherCode: mapped }
+                    } catch (_) {}
+                }
+                weather.send()
+            } catch (_) {}
+        }
+        location.send()
+    }
+
     implicitHeight: 92
     radius: 16
     border.color: "#66547c"
@@ -50,7 +81,7 @@ Rectangle {
         running: true
         repeat: true
         triggeredOnStart: true
-        onTriggered: card.readWeather("https://wttr.in/?format=j1", false)
+        onTriggered: card.refreshWeather()
     }
 
     RowLayout {

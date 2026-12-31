@@ -61,8 +61,8 @@ Singleton {
         command: ["bash", "-c",
             'f="/tmp/qs_weather.json"; ' +
             'if [ ! -s "$f" ] || [ $(($(date +%s) - $(stat -c %Y "$f" 2>/dev/null || echo 0))) -gt 900 ]; then ' +
-            '  curl -sf --max-time 8 "https://wttr.in/' + encodeURIComponent(root.location) + '?format=j1&lang=' + root.lang + '" -o "$f.tmp" && mv "$f.tmp" "$f"; ' +
-            'fi; cat "$f" 2>/dev/null'
+            '  python3 "$(dirname "$0")/../scripts/weather.py" "$1" > "$f.tmp" && mv "$f.tmp" "$f"; ' +
+            'fi; cat "$f" 2>/dev/null', Quickshell.shellPath("services/Weather.qml"), root.location
         ]
         stdout: StdioCollector {
             onStreamFinished: {
