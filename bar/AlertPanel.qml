@@ -9,7 +9,6 @@ ColumnLayout {
     spacing: 10
 
     required property real heightLimit
-    property bool showMore: false
 
     function sevColor(severity) {
         if (severity === "critical") return Theme.rose
@@ -21,39 +20,6 @@ ColumnLayout {
         spacing: 6
 
         Item { Layout.fillWidth: true }
-
-        Rectangle {
-            id: expandBtn
-            property real jellyX: 1
-            property real jellyY: 1
-            transform: Scale {
-                origin.x: expandBtn.width / 2
-                origin.y: expandBtn.height / 2
-                xScale: expandBtn.jellyX
-                yScale: expandBtn.jellyY
-            }
-            Layout.preferredWidth: 30
-            Layout.preferredHeight: 30
-            radius: 10
-            color: expandMa.containsMouse ? Theme.tintHover : "transparent"
-            Accessible.role: Accessible.Button
-            Accessible.name: panel.showMore ? "Mostrar menos notificaciones" : "Mostrar hasta siete notificaciones"
-            Behavior on color { ColorAnimation { duration: 140 } }
-
-            Text {
-                anchors.centerIn: parent
-                text: panel.showMore ? "󰅀" : "󰅃"
-                color: Theme.fgDim
-                font.family: Theme.font
-                font.pixelSize: 16
-            }
-            GummyMouseArea {
-                id: expandMa
-                anchors.fill: parent
-                cursorShape: Qt.PointingHandCursor
-                onClicked: panel.showMore = !panel.showMore
-            }
-        }
 
         Rectangle {
             id: dndBtn
@@ -127,16 +93,16 @@ ColumnLayout {
     Flickable {
         id: listFlick
         Layout.fillWidth: true
-        Layout.preferredHeight: Math.min(Math.max(300,
+        Layout.preferredHeight: Math.min(Math.max(85,
             Math.min(alertsCol.implicitHeight, listFlick.visibleCardsHeight)),
             Math.max(0, panel.heightLimit - 40))
         readonly property real visibleCardsHeight: {
             let height = 0
-            for (let i = 0; i < Math.min(panel.showMore ? 7 : 3, cards.count); i++) {
+            for (let i = 0; i < Math.min(5, cards.count); i++) {
                 const card = cards.itemAt(i)
                 if (card) height += card.height
             }
-            return height + Math.max(0, Math.min(panel.showMore ? 7 : 3, cards.count) - 1) * alertsCol.spacing
+            return height + Math.max(0, Math.min(5, cards.count) - 1) * alertsCol.spacing
         }
         contentHeight: alertsCol.implicitHeight
         contentWidth: width
