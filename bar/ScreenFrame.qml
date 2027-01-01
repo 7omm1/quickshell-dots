@@ -35,6 +35,12 @@ Scope {
             readonly property real rightBottom: osdGeometry ? osdGeometry.bottom : rightTop
             readonly property real rightLeft: osdGeometry ? (rightPanelsOverlap ? Math.min(osdGeometry.left, alertLeft) : osdGeometry.left) : width - edge
             readonly property real rightCorner: osdGeometry ? osdGeometry.corner : 0
+            readonly property var popoutGeometry: UIState.barPopoutGeometry[modelData.name] || null
+            readonly property real popoutLeft: popoutGeometry ? Math.max(leftEdge + corner, Math.min(popoutGeometry.left, sidebarLeft)) : leftEdge + corner
+            readonly property real popoutRight: popoutGeometry ? Math.max(popoutLeft, Math.min(popoutGeometry.right, sidebarLeft)) : popoutLeft
+            readonly property real popoutBottom: popoutGeometry ? popoutGeometry.bottom : barHeight
+            readonly property real popoutShoulder: popoutGeometry ? Math.min(popoutGeometry.shoulder, Math.max(0, (sidebarLeft - popoutRight) / 2), Math.max(0, (popoutLeft - leftEdge - corner) / 2)) : 0
+            readonly property real popoutCorner: popoutGeometry ? Math.min(popoutGeometry.corner, (popoutRight - popoutLeft) / 2) : 0
             readonly property var leftPanelGeometry: UIState.leftPanelGeometry[modelData.name] || null
             readonly property real leftTop: leftPanelGeometry ? leftPanelGeometry.top : height / 2
             readonly property real leftBottom: leftPanelGeometry ? leftPanelGeometry.bottom : height / 2
@@ -44,7 +50,7 @@ Scope {
             readonly property bool monitorFullscreen: !!(monitor && monitor.activeWorkspace && monitor.activeWorkspace.hasFullscreen)
 
             screen: modelData
-            visible: sidebarGeometry || osdGeometry || leftPanelGeometry || !monitorFullscreen
+            visible: popoutGeometry || sidebarGeometry || osdGeometry || leftPanelGeometry || !monitorFullscreen
             color: "transparent"
             anchors.top: true
             anchors.bottom: true
@@ -74,6 +80,14 @@ Scope {
                     PathLine { x: 0; y: frame.monitorFullscreen ? frame.barHeight : 0 }
 
                     PathMove { x: frame.leftEdge + frame.corner; y: frame.barHeight }
+                    PathLine { x: frame.popoutLeft - frame.popoutShoulder; y: frame.barHeight }
+                    PathArc { x: frame.popoutLeft; y: frame.barHeight + frame.popoutShoulder; radiusX: frame.popoutShoulder; radiusY: frame.popoutShoulder; direction: PathArc.Clockwise }
+                    PathLine { x: frame.popoutLeft; y: frame.popoutBottom - frame.popoutCorner }
+                    PathArc { x: frame.popoutLeft + frame.popoutCorner; y: frame.popoutBottom; radiusX: frame.popoutCorner; radiusY: frame.popoutCorner; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.popoutRight - frame.popoutCorner; y: frame.popoutBottom }
+                    PathArc { x: frame.popoutRight; y: frame.popoutBottom - frame.popoutCorner; radiusX: frame.popoutCorner; radiusY: frame.popoutCorner; direction: PathArc.Counterclockwise }
+                    PathLine { x: frame.popoutRight; y: frame.barHeight + frame.popoutShoulder }
+                    PathArc { x: frame.popoutRight + frame.popoutShoulder; y: frame.barHeight; radiusX: frame.popoutShoulder; radiusY: frame.popoutShoulder; direction: PathArc.Clockwise }
                     PathLine { x: frame.sidebarLeft - frame.sidebarCorner; y: frame.barHeight }
                     PathArc { x: frame.sidebarLeft; y: frame.barHeight + frame.sidebarCorner; radiusX: frame.sidebarCorner; radiusY: frame.sidebarCorner; direction: PathArc.Clockwise }
                     PathLine { x: frame.sidebarLeft; y: frame.sidebarBottom - frame.sidebarCorner }

@@ -165,46 +165,19 @@ Scope {
                     closeMs: 220
                 }
 
-                Shape {
-                    id: background
-                    readonly property real shoulder: frame.shoulderRadius
-                    readonly property real bottomRadius: Math.min(win.cornerRadius * frame.progress,
-                        frame.width / 2, frame.height / 2)
-                    x: -shoulder
-                    width: frame.width + 2 * shoulder
-                    height: frame.height
-                    preferredRendererType: Shape.CurveRenderer
-
-                    ShapePath {
-                        fillColor: Theme.bgShell
-                        strokeWidth: 0
-                        startX: 0; startY: 0
-                        PathLine { x: background.width; y: 0 }
-                        PathArc {
-                            x: background.width - background.shoulder; y: background.shoulder
-                            radiusX: background.shoulder; radiusY: background.shoulder
-                            direction: PathArc.Counterclockwise
-                        }
-                        PathLine { x: background.width - background.shoulder; y: background.height - background.bottomRadius }
-                        PathArc {
-                            x: background.width - background.shoulder - background.bottomRadius; y: background.height
-                            radiusX: background.bottomRadius; radiusY: background.bottomRadius
-                            direction: PathArc.Clockwise
-                        }
-                        PathLine { x: background.shoulder + background.bottomRadius; y: background.height }
-                        PathArc {
-                            x: background.shoulder; y: background.height - background.bottomRadius
-                            radiusX: background.bottomRadius; radiusY: background.bottomRadius
-                            direction: PathArc.Clockwise
-                        }
-                        PathLine { x: background.shoulder; y: background.shoulder }
-                        PathArc {
-                            x: 0; y: 0
-                            radiusX: background.shoulder; radiusY: background.shoulder
-                            direction: PathArc.Counterclockwise
-                        }
-                    }
+                function updateFrameGeometry() {
+                    UIState.setBarPopoutGeometry(win.modelData.name, progress > 0.001 ? {
+                        left: x, right: x + width, bottom: Theme.barHeight + height,
+                        shoulder: shoulderRadius,
+                        corner: Math.min(win.cornerRadius * progress, width / 2, height / 2)
+                    } : null)
                 }
+                onXChanged: updateFrameGeometry()
+                onWidthChanged: updateFrameGeometry()
+                onHeightChanged: updateFrameGeometry()
+                onShoulderRadiusChanged: updateFrameGeometry()
+                Component.onCompleted: updateFrameGeometry()
+                Component.onDestruction: UIState.setBarPopoutGeometry(win.modelData.name, null)
 
                 Item {
                     anchors.fill: parent

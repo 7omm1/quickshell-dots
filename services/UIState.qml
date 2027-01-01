@@ -74,6 +74,7 @@ Singleton {
     property bool launcherHoverManaged: false
     readonly property bool calendarOpen: barPanel === "calendar"
     property string barPanel: ""
+    property var barPopoutGeometry: ({})
     property var alertPanelGeometry: ({})
     property var osdGeometry: ({})
     property var leftPanelGeometry: ({})
@@ -96,6 +97,13 @@ Singleton {
     TextMetrics { id: weatherTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰖙 Clima" }
     TextMetrics { id: wallpaperTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰸉 Wallpaper" }
     TextMetrics { id: translateTabMetrics; font.family: Theme.font; font.pixelSize: 11; font.bold: true; text: "󰗊 Traducir" }
+
+    function setBarPopoutGeometry(name, geometry) {
+        const updated = Object.assign({}, barPopoutGeometry)
+        if (geometry) updated[name] = geometry
+        else delete updated[name]
+        barPopoutGeometry = updated
+    }
 
     function setLeftPanelGeometry(name, geometry) {
         const updated = Object.assign({}, leftPanelGeometry)
