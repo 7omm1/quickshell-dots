@@ -17,6 +17,41 @@ Singleton {
     property int selectedIndex: 0
     property var results: []
     property var iconPaths: ({})
+    property var appUsage: []
+    property var pendingLaunches: []
+
+    PersistentList {
+        id: usageStore
+        filename: "launcher_usage.json"
+        validate: function(items) {
+            return items.every(item => item && typeof item.id === "string"
+                               && Number.isSafeInteger(item.count) && item.count >= 0)
+        }
+        onLoaded: function(items) {
+            root.appUsage = items
+            for (const id of root.pendingLaunches) root.incrementUsage(id)
+            if (root.pendingLaunches.length) save(root.appUsage)
+            root.pendingLaunches = []
+            root.refresh()
+        }
+    }
+
+    function incrementUsage(id) {
+        const usage = appUsage.slice()
+        const index = usage.findIndex(item => item.id === id)
+        if (index < 0) usage.push({ id: id, count: 1 })
+        else usage[index] = { id: id, count: Math.min(usage[index].count + 1, Number.MAX_SAFE_INTEGER) }
+        appUsage = usage
+    }
+
+    function recordLaunch(id) {
+        if (!usageStore.ready) {
+            pendingLaunches = pendingLaunches.concat([id])
+            return
+        }
+        incrementUsage(id)
+        usageStore.save(appUsage)
+    }
 
     Process {
         id: iconFinder
@@ -137,6 +172,8 @@ Singleton {
         // 4. Modo Aplicaciones (muestra apps sugeridas incluso cuando está vacío)
         const ql = raw.toLowerCase()
         const es = DesktopEntries.applications.values || DesktopEntries.applications
+        const counts = Object.create(null)
+        for (const item of appUsage) counts[item.id] = item.count
         let out = []
         for (let i = 0; i < es.length; i++) {
             const e = es[i]
@@ -148,21 +185,24 @@ Singleton {
             if (match) {
                 out.push({
                     name: e.name,
+                    usage: counts[e.id] || 0,
                     icon: e.icon ? (Quickshell.iconPath(e.icon, true)
                                    || (iconPaths[e.icon] ? Quickshell.iconPath(iconPaths[e.icon], true) : "")) : "",
                     glyph: "󰣆",
                     desc: e.genericName || e.comment || "",
-                    launch: () => e.execute()
+                    launch: () => { root.recordLaunch(e.id); e.execute() }
                 })
             }
         }
-        if (ql !== "") {
-            out.sort((a, b) => {
-                const aIndex = a.name.toLowerCase().indexOf(ql)
-                const bIndex = b.name.toLowerCase().indexOf(ql)
-                return (aIndex < 0 ? Infinity : aIndex) - (bIndex < 0 ? Infinity : bIndex)
-            })
-        }
+        out.sort((a, b) => {
+            if (a.usage !== b.usage) return b.usage - a.usage
+            if (ql === "") return a.name.localeCompare(b.name)
+            const aIndex = a.name.toLowerCase().indexOf(ql)
+            const bIndex = b.name.toLowerCase().indexOf(ql)
+            const aRank = aIndex < 0 ? Infinity : aIndex
+            const bRank = bIndex < 0 ? Infinity : bIndex
+            return aRank === bRank ? a.name.localeCompare(b.name) : aRank - bRank
+        })
         results = out.slice(0, 50)
     }
 
