@@ -192,10 +192,43 @@ Scope {
                             spacing: 4
                             boundsBehavior: Flickable.StopAtBounds
                             flickableDirection: Flickable.VerticalFlick
-                            model: LauncherState.results
+                            model: resultsModel
+
+                            ListModel { id: resultsModel }
+
+                            function syncResults() {
+                                const results = LauncherState.results
+                                for (let i = 0; i < results.length; i++) {
+                                    const result = results[i]
+                                    const name = result.name || ""
+                                    const icon = result.icon || ""
+                                    const glyph = result.glyph || ""
+                                    let match = -1
+                                    for (let j = i; j < resultsModel.count; j++) {
+                                        const existing = resultsModel.get(j)
+                                        if (existing.name === name && existing.icon === icon && existing.glyph === glyph) {
+                                            match = j
+                                            break
+                                        }
+                                    }
+                                    if (match < 0)
+                                        resultsModel.insert(i, { name: name, icon: icon, glyph: glyph })
+                                    else if (match !== i)
+                                        resultsModel.move(match, i, 1)
+                                }
+                                if (resultsModel.count > results.length)
+                                    resultsModel.remove(results.length, resultsModel.count - results.length)
+                            }
+
+                            Component.onCompleted: syncResults()
+
+                            displaced: Transition {
+                                NumberAnimation { properties: "y"; duration: 180; easing.type: Easing.OutCubic }
+                            }
 
                             Connections {
                                 target: LauncherState
+                                function onResultsChanged() { resultsList.syncResults() }
                                 function onSelectedIndexChanged() {
                                     if (LauncherState.selectedIndex >= 0 && LauncherState.selectedIndex < resultsList.count)
                                         resultsList.positionViewAtIndex(LauncherState.selectedIndex, ListView.Contain)
@@ -208,10 +241,25 @@ Scope {
 
                             delegate: Item {
                                 id: rowWrap
-                                required property var modelData
+                                required property string name
+                                required property string icon
+                                required property string glyph
                                 required property int index
                                 width: resultsList.width
                                 height: 40
+                                property real entrance: 0
+                                opacity: entrance
+                                transform: Translate { y: (1 - rowWrap.entrance) * 8 }
+
+                                NumberAnimation {
+                                    id: resultEntrance
+                                    target: rowWrap
+                                    property: "entrance"
+                                    to: 1
+                                    duration: 180
+                                    easing.type: Easing.OutCubic
+                                }
+                                Component.onCompleted: resultEntrance.start()
 
                                 Rectangle {
                                     id: row
@@ -263,7 +311,7 @@ Scope {
                                             radius: Theme.radiusSm
                                             color: Theme.bgSurface
 
-                                            readonly property string iconSrc: modelData.icon || ""
+                                            readonly property string iconSrc: rowWrap.icon
 
                                             Image {
                                                 id: appIcon
@@ -284,7 +332,7 @@ Scope {
                                             Text {
                                                 anchors.centerIn: parent
                                                 visible: !appIcon.visible
-                                                text: modelData.glyph || "󰣆"
+                                                text: rowWrap.glyph || "󰣆"
                                                 color: Theme.accent
                                                 font.family: Theme.font
                                                 font.pixelSize: 15
@@ -297,7 +345,7 @@ Scope {
                                             Layout.alignment: Qt.AlignVCenter
 
                                             Text {
-                                                text: modelData.name || ""
+                                                text: rowWrap.name
                                                 color: Theme.fg
                                                 font.family: Theme.font
                                                 font.pixelSize: 12
