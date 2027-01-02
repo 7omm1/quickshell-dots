@@ -11,6 +11,12 @@ Singleton {
     // ═══ Estado del panel ═══
     readonly property bool open: UIState.barPanel === "alerts"
 
+    Timer {
+        id: autoHideTimer
+        interval: 3000
+        onTriggered: root.hide()
+    }
+
     // Id de la alerta con el detalle desplegado ("" = ninguna)
     property string expandedId: ""
 
@@ -150,6 +156,11 @@ Singleton {
             expandedId = ""
 
         if (!open) unread++
+
+        if (!UIState.dnd && (!open || autoHideTimer.running)) {
+            show()
+            autoHideTimer.restart()
+        }
     }
 
     // ═══ Acciones ═══
@@ -158,7 +169,10 @@ Singleton {
     }
 
     onOpenChanged: {
-        if (!open) return
+        if (!open) {
+            autoHideTimer.stop()
+            return
+        }
         unread = 0
         // Marca todo como leído para que el contador no descuadre al
         // desaparecer alertas resueltas más tarde.
